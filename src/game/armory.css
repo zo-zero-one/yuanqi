@@ -1,1 +1,44 @@
-.ew-forge-trigger{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:#e8d5ad;cursor:pointer;font:inherit;font-size:13px;font-weight:650;padding:10px 2px;margin-top:7px}.ew-forge-trigger small{font-size:11px;color:#b9c9be;padding-left:8px;border-left:1px solid #999072}.ew-forge-trigger:hover,.ew-forge-trigger:focus-visible{color:#fff2bf}.ew-armory .ew-lead{margin:4px 0 16px}.ew-forge-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ew-forge-list button,.ew-forge-equip{cursor:pointer;border:1px solid #76877866;background:#172b2b;color:#d0dbd2;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 4px;font:inherit;font-size:12px}.ew-forge-list [aria-pressed=true]{border-color:var(--kit);color:var(--kit);background:#263233}.ew-forge-blueprint{margin:13px 0 15px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 52% 45%,#364744,#142020 74%);border:1px solid #667d6959;color:var(--kit)}.ew-plate{height:clamp(100px,20svh,172px);display:block;width:100%}.ew-forge-blueprint small,.ew-forge-blueprint>span{position:absolute;font:9px/1.25 monospace;letter-spacing:.13em}.ew-forge-blueprint small{top:10px;left:12px}.ew-forge-blueprint i{opacity:.4}.ew-forge-blueprint>span{bottom:10px;right:12px}.ew-forge-spec{display:flex;align-items:center;gap:8px;color:var(--kit)}.ew-forge-spec h3{font-size:20px;margin:0;color:#efe7d5}.ew-forge-spec strong{font-size:11px;margin-left:auto}.ew-kit-rule{color:#e1e4d9;font-size:14px;margin:8px 0}.ew-kit-tip,.ew-journal-kit{color:#a4b6a9;font-size:12px}.ew-forge-equip{margin-top:15px;background:#d6bd94;color:#202523;font-weight:700;padding:11px 15px;min-height:42px}.ew-forge-equip svg:last-child{margin-left:12px}.ew-journal-kit{display:block;line-height:1.5}.ew-camp .ew-hero-copy .ew-forge-trigger{position:relative}.ew-forge-list button:focus-visible,.ew-forge-equip:focus-visible,.ew-forge-trigger:focus-visible{outline:2px solid #f7dab0;outline-offset:2px}@media(max-width:430px){.ew-forge-list button{font-size:11px;gap:3px}.ew-forge-list button>svg:first-child{width:13px}.ew-forge-trigger{margin-top:2px;font-size:12px;padding:7px 2px}.ew-forge-blueprint{margin-block:9px}.ew-forge-spec h3{font-size:17px}.ew-armory .ew-lead{font-size:12px}}
+.ew-forge-trigger{display:inline-flex;align-items:center;gap:8px;background:none;border:0;color:#e8d5ad;cursor:pointer;font:inherit;font-size:13px;font-weight:650;padding:10px 2px;margin-top:7px}
+.ew-forge-trigger small{font-size:11px;color:#b9c9be;padding-left:8px;border-left:1px solid #999072}
+.ew-forge-trigger:hover,.ew-forge-trigger:focus-visible{color:#fff2bf}
+.ew-camp .ew-hero-copy .ew-forge-trigger{position:relative}
+.ew-armory{min-width:0}
+.ew-armory h2{margin-bottom:4px}
+.ew-armory .ew-lead{margin:4px 0 14px}
+.ew-forge-frames,.ew-forge-list{display:grid;gap:6px}
+.ew-forge-frames{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:6px}
+.ew-forge-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ew-armory button{cursor:pointer;font:inherit;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:6px 4px;font-size:12px;line-height:1.35;border:1px solid #76877866;background:#172b2b;color:#d0dbd2}
+.ew-armory button svg,.ew-forge-spec svg{flex:none}
+.ew-armory .ew-forge-frames button{border-color:#9b896152;font-weight:650;color:#c7b99a}
+.ew-armory .ew-forge-frames [aria-pressed=true]{border-color:#d4b783;color:#f7dfaa;background:linear-gradient(140deg,#4c4230,#302e28)}
+.ew-armory .ew-forge-list [aria-pressed=true]{border-color:var(--kit);color:var(--kit);background:#263737}
+.ew-armory button:focus-visible,.ew-forge-trigger:focus-visible{outline:2px solid #f7dab0;outline-offset:2px}
+.ew-forge-blueprint{display:grid;margin:12px 0;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#374d4b,transparent 66%),repeating-linear-gradient(0deg,transparent 0 13px,#68837e0a 13px 14px),repeating-linear-gradient(90deg,transparent 0 13px,#68837e0a 13px 14px),#142322;border:1px solid #667d6970;color:var(--kit);padding:7px 11px}
+.ew-plate{display:block;width:100%;height:clamp(96px,16svh,146px)}
+.ew-forge-blueprint small,.ew-forge-blueprint>span{font:9px/1.25 monospace;letter-spacing:.13em}
+.ew-forge-blueprint i{opacity:.55}
+.ew-forge-blueprint>span{justify-self:end}
+.ew-forge-spec{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--kit)}
+.ew-forge-spec h3{font-size:20px;margin:0;color:#efe7d5}
+.ew-forge-spec strong{font-size:11px;margin-left:auto}
+.ew-kit-rule{color:#e1e4d9;font-size:14px;line-height:1.55;margin:6px 0 2px}
+.ew-kit-tip,.ew-journal-kit{color:#a4b6a9;font-size:12px;line-height:1.5}
+.ew-kit-tip{margin:0}
+.ew-forge-moves{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 10px;align-items:baseline;margin:12px 0 0;padding:10px 12px;background:#10201f;border-inline-start:2px solid var(--kit);font-size:12px;line-height:1.55;color:#c5d3ca}
+.ew-forge-moves dt{color:var(--kit);font-size:11px;font-weight:650;text-align:center}
+.ew-forge-moves dd{margin:0;overflow-wrap:anywhere}
+.ew-forge-moves b{color:#f0e4c9}
+.ew-armory .ew-forge-equip{width:100%;margin-top:13px;background:#d6bd94;color:#202523;font-weight:700;padding:10px 15px}
+.ew-forge-equip svg:last-child{margin-left:6px}
+.ew-journal-kit{display:block}
+@media(max-width:430px){
+  .ew-armory .ew-forge-list button{font-size:11px;gap:2px;padding:5px 1px}
+  .ew-forge-list button>svg:first-child{width:13px}
+  .ew-forge-list button>svg:last-child:not(:first-child){width:9px}
+  .ew-forge-trigger{margin-top:2px;font-size:12px;padding:7px 2px}
+  .ew-forge-blueprint{margin-block:9px}
+  .ew-forge-spec h3{font-size:17px}
+  .ew-armory .ew-lead{font-size:12px}
+  .ew-forge-moves{padding:8px;gap:5px 8px}
+}
