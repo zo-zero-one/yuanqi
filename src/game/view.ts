@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { itemArt, sculpt, TAU, type Model } from './art'
 import { scenery } from './environment'
+import { fieldShape, KIT_INK, type FieldShape } from './fieldArt'
+import { FIELD } from './field'
 import type { Effect, Foe, State, V } from './types'
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
@@ -55,6 +57,8 @@ const groundCode=`vec2 p=coord*2.-1.;float r=length(p);float aa=max(fwidth(r),.0
   alpha=.11+.11*t+.66*edge+.44*arrows+.67*laser+.33*progress;col=mix(ink,vec3(1.,.86,.69),max(laser*.8,edge*t*.51));
  }else if(fx.x<3.5){
   float w=fx.z;float band=1.-smoothstep(w,w+aa,abs(r-(1.-w-aa)));float inner=(1.-smoothstep(.012,.019+aa,abs(r-.84)))*step(.35,cos(ang*12.));alpha=t*(band+inner*.45);col=mix(ink,vec3(1.),band*.11);
+ }else if(fx.x>4.5){
+  float phi=atan(p.x,p.y);float sweep=fract(phi/6.2831853+1.);float edge=1.-smoothstep(.013,.026+aa,abs(r-.94));float fat=1.-smoothstep(.033,.047+aa,abs(r-.865));float tick=step(.83,cos(phi*12.));float lit=1.-smoothstep(t,t+.008,sweep);alpha=.6*edge+fat*(lit*.88+.14*tick);col=mix(ink,vec3(.88,1.,.84),lit*.5);
  }else{
   float ring=(1.-smoothstep(.022,.031+aa,abs(r-.68)))*smoothstep(-.93,-.64,cos(ang*4.));float arrow=(1.-smoothstep(.04,.095,abs(p.x)))*smoothstep(.68,.78,p.y)*(1.-smoothstep(.92,1.,p.y));
   alpha=(ring*.71+arrow)*t;
@@ -68,6 +72,7 @@ export class WorldView {
   private renderer:T.WebGLRenderer;private scene=new T.Scene();private camera=new T.OrthographicCamera(-13,13,10.5,-10.5,.1,115)
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  private field:Record<FieldShape,Batch>
   private stage=-1;private land?:ReturnType<typeof scenery>;private time=0;private elapsed=-1;private cx=0;private cz=0;private span=21;private width=0;private height=0;private dpr=0;private mobile=false;private software=false;private freed=false
   private trails=Array.from({length:18},()=>({x:0,z:0,a:0,t:-100}));private trailAt=0;private lastTrail=-100
   private walkers=new Map<number,{x:number;z:number;speed:number;tick:number}>();private tick=0
@@ -87,6 +92,7 @@ export class WorldView {
     const build=(who:Model)=>sculpt(who).map(g=>batch(g,skin,who==='ranger'?1:24));this.actors={ranger:build('ranger'),hound:build('hound'),hex:build('hex'),brute:build('brute'),stag:build('stag')}
     const item=(name:keyof typeof this.shapes,n:number)=>batch(itemArt(name),lit,n)
     this.shapes={arrow:item('arrow',128),curse:item('curse',128),ember:item('ember',96),heart:item('heart',48),spark:item('spark',512)}
+    const shape=(k:FieldShape,n:number,metal=false)=>batch(fieldShape(k),metal?skin:lit,n);this.field={rimeArm:shape('rimeArm',1,true),arcArm:shape('arcArm',1,true),rimeShot:shape('rimeShot',128),arcShot:shape('arcShot',128),lamp:shape('lamp',1,true),flame:shape('flame',1),guard:shape('guard',6,true),shard:shape('shard',256)}
     this.shadows=batch(groundQuad(),sh,168,1);this.signals=batch(groundQuad(),sig,128,2);this.glows=batch(new T.PlaneGeometry(1,1),glow,512,3);this.bars=batch(new T.PlaneGeometry(1,1),flat,192)
     const text=numberAtlas();this.glyphs=text.tex;this.materials.push(text.mat);this.digits=batch(new T.PlaneGeometry(1,1),text.mat,160,8)
     this.resize();this.cameraPose()
@@ -119,7 +125,7 @@ export class WorldView {
     for(const f of s.fx){if(f.kind==='muzzle')recoil=Math.max(recoil,(1-clamp(f.age/f.life))**2);if(f.kind==='hurt')flash=Math.max(flash,(1-clamp(f.age/f.life))*(.48+.44*Math.cos(f.age*33)))}
     const fwd=p.dx*Math.sin(p.angle)+p.dz*Math.cos(p.angle),side=p.dx*Math.cos(p.angle)-p.dz*Math.sin(p.angle),sz=1.14
     pose.position.set(p.x,.018+jump+(dash?.04:0),p.z);pose.rotation.set(dash?fwd*.32:walk*.065-recoil*.063,p.angle,dash?-side*.30:step*.038,'YXZ');pose.scale.setScalar(sz);pose.updateMatrix()
-    const body=this.actors.ranger;this.part(body[0],flash);this.part(body[1],flash,-.13,.53,0,step*.53+(dash?.35:0));this.part(body[2],flash,.13,.53,0,-step*.53-(dash?.23:0));this.part(body[3],flash,0,.93,.20,-recoil*.22,0,0,0,0,-recoil*.15);this.part(body[4],flash,0,1.15,-.17,.08*Math.sin(t*4.6)+walk*.14+(dash?.46:0),step*.09)
+    const body=this.actors.ranger;this.part(body[0],flash);this.part(body[1],flash,-.13,.53,0,step*.53+(dash?.35:0));this.part(body[2],flash,.13,.53,0,-step*.53-(dash?.23:0));this.part(s.element==='cinder'?body[3]:this.field[s.element==='rime'?'rimeArm':'arcArm'],flash,0,.93,.20,-recoil*.22,0,0,0,0,-recoil*.15);this.part(body[4],flash,0,1.15,-.17,.08*Math.sin(t*4.6)+walk*.14+(dash?.46:0),step*.09)
     this.shadow(p.x+.038,p.z+.045,1.19,1.26,p.angle,.66);this.signals.put(frame(p.x,.063,p.z,1.97,1,1.97,p.angle),p.invul>.04?ivory:'#f9c96d',4,.86)
     if(dash&&dt>0&&t-this.lastTrail>.022){this.lastTrail=t;const tr=this.trails[this.trailAt++%this.trails.length];tr.x=p.x;tr.z=p.z;tr.a=Math.atan2(p.dx,p.dz);tr.t=t}
     for(const tr of this.trails){const age=t-tr.t;if(age<0||age>.29)continue;const f=1-age/.29,dx=Math.cos(tr.a)*.23,dz=-Math.sin(tr.a)*.23;for(const d of [-1,1])this.shapes.spark.put(frame(tr.x+d*dx,.33+.18*f,tr.z+d*dz,.037*f,.04*f,.36*f,tr.a),d<0?ivory:'#fa9767');this.glow(tr.x,.58,tr.z,1.05*f,'#eaa76c',f*.42)}
@@ -136,6 +142,8 @@ export class WorldView {
       else if(k==='brute')this.part(body[3],hit,0,1.6,0,wind?-.77:Math.sin(phase)*.058,0,gait*.04)
       else this.part(body[3],hit,0,1.7,.62,Math.sin(phase)*.05)
       if(k==='stag')for(const d of [-1,1]){for(let j=0;j<2;j++){wick.set(d*(j?1.51:.89),j?3.42:3.28,j?.29:1.0).applyMatrix4(pose.matrix);this.glow(wick.x,wick.y,wick.z,wind?.90:.55,wind?'#ffc1ac':'#ffe1a1',wind?.66:.41)}}
+      if(e.elite){const g=e.guardAngle,r=e.radius+.35;if(e.guard<=0){this.field.guard.put(frame(e.x,0,e.z,1.13,1.13,1.13,g));for(let i=0;i<9;i++){const v=g+(i/8*2-1)*FIELD.guardHalfAngle;this.field.shard.put(frame(e.x+Math.sin(v)*r,.09,e.z+Math.cos(v)*r,.07,.028,.13,v),'#ffc580')}}else{for(const d of [-1,1]){const a=g+d*1.22;this.field.shard.put(frame(e.x+Math.sin(a)*r,.27,e.z+Math.cos(a)*r,.11,.19,.11,a,0,d*.46),'#897871')}}}
+      for(let i=0;i<e.heat;i++)this.field.shard.put(frame(e.x+(i-(e.heat-1)*.5)*.18,tall[k]+.40,e.z,.065,.105,.065,0,0,.12),'#ff9856');if(e.chill>0)for(let j=0;j<3;j++){const a=j*TAU/3;this.field.shard.put(frame(e.x+Math.sin(a)*e.radius,.29,e.z+Math.cos(a)*e.radius,.085,.31,.085,a,-.28),'#9aecff')}
       this.shadow(e.x+.04,e.z+.055,e.radius*2.48,e.radius*(k==='hound'||k==='stag'?3.05:2.45),e.angle,k==='hex'?.42:.65)
       if(k==='hex')this.glow(e.x,1.54+hover,e.z,.88,'#ef9dfb',.32+(wind?.24:0));if(wind&&k!=='hex')this.glow(e.x,.77,e.z,1.65,rose,.17+.12*Math.sin(t*16)**2)
       const w=k==='stag'?1.84:k==='brute'?1.26:.96,h=.085,ratio=clamp(e.hp/Math.max(1,e.maxHp)),y=tall[k]*(k==='stag'?1.14:1.02)+hover+.13
@@ -143,7 +151,13 @@ export class WorldView {
     }
     for(const [id,m] of this.walkers)if(m.tick!==this.tick)this.walkers.delete(id)
   }
+  private lamp(s:State){const b=s.beacon;if(!b)return;const c=b.lit?'#c9ffe1':'#65decc',y=1.11+.035*Math.sin(this.time*3),v=b.lit?1.14:.56+.35*b.progress;this.field.lamp.put(frame(b.x,0,b.z));this.shadow(b.x,b.z,.95,1,0);this.field.flame.put(frame(b.x,y,b.z,v,v,v,this.time*.8));this.glow(b.x,y,b.z,b.lit?2.2:1.1,c,.53);this.signals.put(frame(b.x,.057,b.z,b.radius*2,1,b.radius*2),c,5,b.progress);if(s.surge>0)this.ring(s.player.x,s.player.z,.81,c,.65,.039)}
+  private reaction(f:Effect,u:number){const a=1-u,x=f.x,z=f.z,k=f.cue;if(!k)return;const color=({ignition:'#ff9757',shatter:'#a6f1ff',chain:'#d5a8ff',parry:'#ffd390',break:'#f6bf6e',beacon:'#98ffda'})[k];this.glow(x,1,z,1.3+.7*a,color,.8*a)
+    if(k==='chain'&&f.to){const dx=f.to.x-x,dz=f.to.z-z,l=Math.hypot(dx,dz)||1;let px=x,pz=z;for(let i=1;i<=5;i++){const p=i/5,off=i===5?0:(hash(f.id+i*7)-.5)*.53,nx=x+dx*p-dz/l*off,nz=z+dz*p+dx/l*off;this.field.shard.put(frame((px+nx)/2,1.02,(pz+nz)/2,.052*a,.058*a,Math.hypot(nx-px,nz-pz)*.59,Math.atan2(nx-px,nz-pz)),color);px=nx;pz=nz}return}
+    const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
+  }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if(f.cue){this.reaction(f,u);return}
     if((k==='hit'||k==='hurt'||k==='heal')&&f.value){
       const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>e.kind==='stag'&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?4:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
       for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:bold?'#ffdf8c':'#fff6df',glyph,fade)}
@@ -165,9 +179,9 @@ export class WorldView {
       if(w.shape==='disc')this.signals.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.signals.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
-    this.player(s,dt);this.enemy(s,dt)
+    this.lamp(s);this.player(s,dt);this.enemy(s,dt)
     for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
-      this.shapes[hostile?'curse':'arrow'].put(frame(sh.x,y,sh.z,sz,sz,sz,a,0,hostile?t*7:0));this.glow(sh.x,y,sh.z,hostile?1.15:.69,hostile?rose:amber,hostile?.68:.49)
+      const bolt=hostile?this.shapes.curse:s.element==='cinder'?this.shapes.arrow:this.field[s.element==='rime'?'rimeShot':'arcShot'];bolt.put(frame(sh.x,y,sh.z,sz,sz,sz,a,0,hostile?t*7:0));this.glow(sh.x,y,sh.z,hostile?1.15:.69,hostile?rose:KIT_INK[s.element],hostile?.68:.49)
       if(sh.charged){for(let j=0;j<5;j++){const d=j*.31;this.glow(sh.x-Math.sin(a)*d,y,sh.z-Math.cos(a)*d,1.05-j*.11,jade,.78-j*.11)}}
       if(hostile)this.shadow(sh.x,sh.z,.40,.50,a,.32)
     }
