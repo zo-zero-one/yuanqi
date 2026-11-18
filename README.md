@@ -4,7 +4,7 @@
 
 ![雾松哨境实机画面](docs/mistpine.webp)
 
-工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
+工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
 ## Project Notes · 怎么玩
 
@@ -16,9 +16,11 @@
 | 连射 | 按住 J 自动锁敌，或按住鼠标左键朝光标射击 | 按住射击 |
 | 闪避 | 空格；无移动输入时沿面向突进 | 闪避按钮 |
 | 余火震荡 | E | 震荡按钮 |
+| 猎印终式 | R（猎意满时） | 点右下方猎印 |
 | 暂停 | Esc；失焦、切后台也会暂停 | 右上角暂停 |
 
 - **猎装工坊：** 火弩朝同一目标累计三支主箭引爆；霜弩先标记，再近身震荡碎冰；雷弩先闪避，再用主箭跳电。三把弩从第一局起都能选，重试会保留装备。
+- **猎印终式：** 主箭真正造成伤害、完美闪避都能积攒猎意。满印后可留到下一区域，也可边走边放：火弩「坠日」轰击一片地面，霜弩「霜脊」给直线敌人留下寒印，雷弩「巡雷」逐个追击。射击、闪避与震荡仍可照常使用。
 - **战场取舍：** 前两区的青焰灯台可以跳过。战斗中守圈两秒，回 18 生命并获得六秒疾射；遇到盾誓岩卫，绕侧输出或用震荡、烬返破盾。
 - **烬返反击：** 最后一刻穿过预警或擦过敌弹，震荡立刻就绪；3 秒内下一发主箭获得三倍伤害和贯穿能力。普通闪避同样可用来拉开距离。
 - **近身的理由：** 震荡可打断蓄力、清掉附近弹幕；靠近余烬会吸取它们并缩短震荡冷却。双生箭羽的侧箭也能在近距离打中同一目标。
@@ -43,12 +45,14 @@ bun run build
 python scripts/browser_smoke.py
 python scripts/browser_win.py
 python scripts/browser_forge.py
+python scripts/browser_skills.py
 ```
 
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。
 
 - `browser_forge.py`：用实际装备入口、移动与触屏操作检查点灯奖励、雷弩充放电、重试和本机战绩。
+- `browser_skills.py`：通过实际连射蓄满猎意，逐把武装检查终式起势、失焦暂停、释放、战绩与重试；触屏另查 320 像素宽和横屏操作区。
 
 | 位置 | 职责 |
 | --- | --- |
