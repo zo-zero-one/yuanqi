@@ -72,7 +72,7 @@ function attack(s:State,i:Input,flourish?:Shot['flourish']) {
   if(flourish){main.flourish=flourish;main.radius+=.1;formSignal(s)(flourish,p,flourish==='release'?1.7:1.3,p.angle)}
   p.riposte=0
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
-  effect(s,'muzzle',p,.65,undefined,.13);p.cd=kit.interval*(wheel?1.2:1)*(has(s,'flint')?.70:1)*(s.surge>0?FIELD.cadence:1)
+  effect(s,'muzzle',p,.65,undefined,.13).angle=p.angle;p.cd=kit.interval*(wheel?1.2:1)*(has(s,'flint')?.70:1)*(s.surge>0?FIELD.cadence:1)
 }
 function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light') {
   if(e.hp<=0)return

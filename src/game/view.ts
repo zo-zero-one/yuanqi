@@ -181,6 +181,11 @@ export class WorldView {
       const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.contact?.tone==='heavy'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>e.kind==='stag'&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?4:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
       for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:f.contact?.tone==='guard'?'#b0babe':bold?'#ffdf8c':'#fff6df',glyph,fade)}
     }
+    if(k==='muzzle'&&s.frame==='wheel'){
+      const yaw=f.angle??s.player.angle,dx=Math.sin(yaw),dz=Math.cos(yaw),xx=x+dx*.71+dz*.53,zz=z+dz*.71-dx*.53
+      this.brush.mesh('crescent',xx,1.12,zz,.77,.64,.77,yaw+(this.motion?u*.48:0),-.14,.22,KIT_INK[s.element],a*.85)
+      this.glow(xx,1.15,zz,.88,KIT_INK[s.element],a*.36);return
+    }
     if(k==='muzzle'){const dx=Math.sin(s.player.angle),dz=Math.cos(s.player.angle),xx=x+dx*.93,zz=z+dz*.93;this.glow(xx,1.10,zz,1.35*a+.25,c,.84*a);this.shapes.spark.put(frame(xx,1.08,zz,.11*a,.12*a,.32*a,s.player.angle),ivory);return}
     if(k==='hit'&&f.contact){if(f.contact.tone==='guard')return;const heavy=f.contact.tone==='heavy',burst=1-clamp(f.age/(heavy?.21:.14)),dir=f.contact.angle
       for(let i=-1;i<=1&&burst>0;i++){const g=dir+i*.48,r=(heavy?.48:.30)+(1-burst)*.45;this.field.shard.put(frame(x+Math.sin(g)*r,.84+Math.abs(i)*.16,z+Math.cos(g)*r,.054*burst,.066*burst,(heavy?.62:.32)*burst,g,-.17),i?ivory:KIT_INK[s.element])}

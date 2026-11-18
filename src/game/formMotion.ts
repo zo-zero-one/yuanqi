@@ -42,7 +42,13 @@ export function* flightMarks(sh:Shot,element:ElementId,time:number,motion:boolea
     const spin=a+(motion?time*(back?-12:12):.25),trail=size*(back?1.12:1)*(motion?1:.65)
     yield mesh(WHEEL_MESH[element],x,y,z,size,size,size,spin,'#ffffff',1,.11,back?-.14:.14)
     yield mesh('wake',x,y-.025,z,size,size,trail,a,back?moon:ink,.84,0,back?Math.PI:0)
-    if(back||flourish||sh.charged)yield mesh('wake',x,y+.018,z,size*.89,size*.84,trail*.72,a,sh.charged?moon:back?ink:pearl,.60,0,back?0:Math.PI)
+    if(back||flourish==='release'||sh.charged)yield mesh('wake',x,y+.018,z,size*.89,size*.84,trail*.72,a,sh.charged?moon:back?ink:pearl,.68,0,back?0:Math.PI)
+    if(flourish==='finisher'){
+      for(let i=0;i<3;i++){
+        const v=spin+i*tau/3,r=.65*size
+        yield mesh('star',x+Math.sin(v)*r,y+.075,z+Math.cos(v)*r,.095,.12,.15,v,pearl,.89)
+      }
+    }
     yield glow(x,y,z,size*1.24,back?moon:ink,.31)
   }else{
     const dx=Math.sin(a),dz=Math.cos(a)

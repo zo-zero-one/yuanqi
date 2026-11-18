@@ -14,7 +14,7 @@ const marks=(cue:FormCue,u=.2,motion=true,angle=.43)=>[...formMarks(signal(cue,u
 type Mark=ReturnType<typeof marks>[number]
 const meshes=(picture:Mark[],name:string)=>picture.filter(m=>m.op==='mesh').map(m=>m.args).filter(p=>p[0]===name)
 
- test('all three flight meshes have a real hole, a hittable beveled rim and distinct blade silhouettes',()=>{
+test('all three flight meshes have a real hole, a hittable beveled rim and distinct blade silhouettes',()=>{
   const mat=new MeshBasicMaterial({side:DoubleSide}),profiles=new Set<string>()
   for(const kit of kits){
     const geometry=fieldShape(WHEEL_MESH[kit]),mesh=new Mesh(geometry,mat),ray=new Raycaster(new Vector3(0,2,0),new Vector3(0,-1,0))
@@ -102,4 +102,19 @@ test('the real outbound and homing wheel use their velocity, different ribbon pr
   step(s,{...input,skill:true},1/60);expect(sh.wheel).toBe('back')
   const returning=meshes(draw(s.elapsed,true),'wake');expect(returning).toHaveLength(2);expect(returning[0][7]).toBeCloseTo(Math.atan2(sh.vx,sh.vz));expect(returning[0][9]).not.toBe(early[9])
   expect([...flightMarks({...sh,hostile:true},'cinder',0,true)]).toHaveLength(0)
+})
+
+test('both frames carry their third-beat triplet or charged double stream on the actual projectile',()=>{
+  for(const frame of ['bow','wheel'] as const)for(const flourish of ['finisher','release'] as const){
+    const s=createRun('hunt',65,'cinder',frame),input=blankInput()
+    const hold=(pressed:boolean,fire:boolean,released=false)=>step(s,{...input,aim:{x:7,z:s.player.z},pressed,fire,released},1/60)
+    if(flourish==='release'){for(let i=0;i<55;i++)hold(!i,true);hold(false,false,true)}
+    else for(let i=0;i<3;i++){while(s.player.cd>0)hold(false,false);hold(true,true)}
+    const shot=s.shots.find(sh=>sh.flourish===flourish)!,fx=s.fx.find(f=>f.formCue===flourish)!
+    expect(combatCue(fx,s.element)).toBe(flourish)
+    const pic=[...flightMarks(shot,s.element,s.elapsed,true)]
+    if(flourish==='finisher')expect(meshes(pic,'star')).toHaveLength(3)
+    else expect(meshes(pic,'wake')).toHaveLength(2)
+    expect(meshes(pic,'cinderWheel')).toHaveLength(frame==='wheel'?1:0)
+  }
 })
