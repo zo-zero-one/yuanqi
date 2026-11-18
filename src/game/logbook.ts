@@ -1,10 +1,20 @@
-import type {Mode,State} from './types'
-export interface Entry { date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[] }
+import { asElement } from './arsenal'
+import type { ElementId, Mastery, Mode, State } from './types'
+export interface Entry { date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[]; element?:ElementId; mastery?:Mastery }
 export interface Book { runs:number; wins:number; embers:number; fastest:number; entries:Entry[] }
 const key='emberward.log.v1'
+const nonneg=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0
 export function emptyBook():Book{return{runs:0,wins:0,embers:0,fastest:0,entries:[]}}
-export function loadBook():Book{try{const a=JSON.parse(localStorage.getItem(key)??'null');return a&&Array.isArray(a.entries)&&['runs','wins','embers','fastest'].every(k=>Number.isFinite(a[k]))?a:emptyBook()}catch{return emptyBook()}}
-export function addEntry(book:Book,s:State):Book{if(s.phase!=='won'&&s.phase!=='lost')return book;const won=s.phase==='won',entry={date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics]};const next={runs:book.runs+1,wins:book.wins+Number(won),embers:book.embers+s.embers,fastest:won&&(!book.fastest||s.elapsed<book.fastest)?s.elapsed:book.fastest,entries:[entry,...book.entries].slice(0,25)};try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next}
+function entry(x:unknown):Entry|null {
+  if(!x||typeof x!=='object')return null
+  const r=x as Record<string,unknown>
+  if(!nonneg(r.stage)||!Number.isInteger(r.stage)||r.stage>2||!(r.mode==='hunt'||r.mode==='nightmare')||typeof r.won!=='boolean'||!['date','kills','time','embers','perfects'].every(k=>nonneg(r[k]))||!Array.isArray(r.relics))return null
+  const m=r.mastery as Partial<Mastery>|null
+  return {...r,element:r.element==='cinder'||r.element==='rime'||r.element==='arc'?r.element:undefined,mastery:m&&nonneg(m.procs)&&nonneg(m.beacons)&&nonneg(m.breaks)?{procs:m.procs,beacons:m.beacons,breaks:m.breaks}:undefined,relics:r.relics.filter((v):v is string=>typeof v==='string')} as Entry
+}
+export function loadBook():Book{try{const a=JSON.parse(localStorage.getItem(key)??'null');if(!a||!Array.isArray(a.entries)||!['runs','wins','embers','fastest'].every(k=>nonneg(a[k])))return emptyBook();return{runs:a.runs,wins:a.wins,embers:a.embers,fastest:a.fastest,entries:a.entries.map(entry).filter(Boolean).slice(0,25)}}catch{return emptyBook()}}
+export function addEntry(book:Book,s:State):Book{if(s.phase!=='won'&&s.phase!=='lost')return book;const won=s.phase==='won',row:Entry={date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics],element:s.element,mastery:{...s.mastery}};const next={runs:book.runs+1,wins:book.wins+Number(won),embers:book.embers+s.embers,fastest:won&&(!book.fastest||s.elapsed<book.fastest)?s.elapsed:book.fastest,entries:[row,...book.entries].slice(0,25)};try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next}
 export function duration(n:number){return `${Math.floor(n/60)}:${String(Math.floor(n)%60).padStart(2,'0')}`}
 export function pref(k:string,fallback:string){try{return localStorage.getItem('emberward.'+k)??fallback}catch{return fallback}}
 export function savePref(k:string,v:string){try{localStorage.setItem('emberward.'+k,v)}catch{}}
+export function equipped(){return asElement(pref('element','cinder'))}
