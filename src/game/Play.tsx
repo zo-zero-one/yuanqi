@@ -3,10 +3,10 @@ import { ArrowRight, ArrowUpRight, AudioLines, Check, ChevronsRight, Clock3, Cro
 import { createRun, step, chooseRelic, RELICS } from './sim'
 import { WorldView } from './view'
 import { quietScore, scoreFrame, sound } from './sound'
-import { blankInput, STAGES, type FX, type Mode, type Phase, type State } from './types'
+import { blankInput, STAGES, type FX, type FieldCue, type ElementId, type Mode, type Phase, type State } from './types'
 import './play.css'
 
-type Props = { mode: Mode; onExit: () => void; onFinish: (s: State) => void; muted: boolean; onMute: () => void }
+type Props = { mode: Mode; element: ElementId; onExit: () => void; onFinish: (s: State) => void; muted: boolean; onMute: () => void }
 type Skill = 'attack' | 'dash' | 'nova'
 type Screen = Phase | 'pause' | 'error'
 const fixed = 1 / 60
@@ -55,7 +55,7 @@ class PlayLoop {
   private firstShot: 'manual' | 'auto' | null = null
   private input = blankInput()
   private fxSeen = -1
-  private played: Partial<Record<FX, number>> = {}
+  private played: Partial<Record<FX | FieldCue, number>> = {}
   private lootText = ''
   private lootUntil = 0
   private perfectUntil = 0
@@ -63,8 +63,8 @@ class PlayLoop {
   private waiting = true
   private introUntil = 3.3
 
-  constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, private publish: (h: Hud) => void, private finish: (s: State) => void) {
-    this.run = createRun(mode)
+  constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, element: ElementId, private publish: (h: Hud) => void, private finish: (s: State) => void) {
+    this.run = createRun(mode, undefined, element)
     this.canvas.setAttribute('aria-label', '逐烬，三维森林战场')
     this.canvas.dataset.control = 'world'
     mount.appendChild(this.canvas)
@@ -200,7 +200,8 @@ class PlayLoop {
     for (const f of s.fx) {
       if (f.id <= this.fxSeen) continue
       high = Math.max(high, f.id)
-      if (!(f.kind === 'clear' && s.phase === 'won') && s.elapsed - (this.played[f.kind] ?? -1) > .07) { this.played[f.kind] = s.elapsed; sound(f.kind) }
+      const cue=f.cue??f.kind
+      if (!(cue === 'clear' && s.phase === 'won') && s.elapsed - (this.played[cue] ?? -1) > .07) { this.played[cue] = s.elapsed; sound(cue) }
       if (f.kind === 'perfect') this.perfectUntil = s.elapsed + 1.1
       if (f.kind === 'hurt') this.hurtUntil = s.elapsed + .3
     }
@@ -267,16 +268,16 @@ function Action({ skill, code, label, cd, max, tap }: { skill: Skill; code: stri
 function Instructions() {
   return <div className="ew-instructions"><div><kbd>WASD / ↑↓←→</kbd><span>移动</span></div><div><kbd>J / 按住射击</kbd><span>锁定最近目标</span></div><div><kbd>鼠标左键</kbd><span>朝指针连射</span></div><div><kbd>Space / 闪避</kbd><span>穿过攻击预警</span></div><div><kbd>E / 震荡</kbd><span>打断蓄力，清除敌弹</span></div><div><kbd>Esc / Ⅱ</kbd><span>暂停或继续</span></div></div>
 }
-function PlayRun({ mode, onExit, onFinish, muted, onMute, retry }: Props & { retry: () => void }) {
+function PlayRun({ mode, element, onExit, onFinish, muted, onMute, retry }: Props & { retry: () => void }) {
   const root = useRef<HTMLElement>(null), host = useRef<HTMLDivElement>(null), modal = useRef<HTMLDivElement>(null)
   const engine = useRef<PlayLoop | null>(null), latestFinish = useRef(onFinish)
   const [h, setHud] = useState<Hud | null>(null)
   useLayoutEffect(() => { latestFinish.current = onFinish }, [onFinish])
   useLayoutEffect(() => {
-    const loop = new PlayLoop(root.current!, host.current!, mode, setHud, s => latestFinish.current(s))
+    const loop = new PlayLoop(root.current!, host.current!, mode, element, setHud, s => latestFinish.current(s))
     engine.current = loop; loop.start()
     return () => { loop.dispose(); engine.current = null }
-  }, [mode])
+  }, [mode,element])
   const screen = h?.screen, blocked = !!screen && screen !== 'fight'
   useLayoutEffect(() => {
     if (!blocked || !modal.current) return
@@ -298,7 +299,7 @@ function PlayRun({ mode, onExit, onFinish, muted, onMute, retry }: Props & { ret
   const stage = STAGES[h?.stage ?? 0], stageNo = pad((h?.stage ?? 0) + 1)
   const result = screen === 'won' || screen === 'lost'
   const leave = () => { sound('click'); onExit() }, again = () => { sound('select'); retry() }, pause = () => { sound('click'); engine.current?.togglePause() }
-  return <section ref={root} className="ew-play" tabIndex={-1} data-screen={screen ?? 'loading'} aria-label="逐烬 · 狩猎战场">
+  return <section ref={root} className="ew-play" tabIndex={-1} data-screen={screen ?? 'loading'} data-element={element} aria-label="逐烬 · 狩猎战场">
     <div className="ew-world" ref={host}/><div className="ew-vignette" aria-hidden="true"/>
     {h && <><div className="ew-interface" inert={blocked} aria-hidden={blocked || undefined}>
       <header className="ew-sector"><Crest/><div className="ew-sector-text"><div className="ew-field-eyebrow">{modeLabel(mode)}<i/>区域 {stageNo} <em>/ 03</em></div><h1>{stage.name}</h1><div className="ew-stage-en">{stage.en}</div></div></header>
@@ -322,5 +323,5 @@ function PlayRun({ mode, onExit, onFinish, muted, onMute, retry }: Props & { ret
 }
 export default function Play(props: Props) {
   const [attempt, setAttempt] = useState(0)
-  return <PlayRun key={`${props.mode}:${attempt}`} {...props} retry={() => setAttempt(n => n + 1)}/>
+  return <PlayRun key={`${props.mode}:${props.element}:${attempt}`} {...props} retry={() => setAttempt(n => n + 1)}/>
 }
