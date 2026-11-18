@@ -166,7 +166,7 @@ function advanceShots(s:State,dt:number) {
       sh.touched.push(e.id)
       if(sh.charged&&sh.primary)breakGuard(s,e,emitter(s))
       const heading=Math.atan2(sh.vx,sh.vz)
-      if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)),false,heading,'guard');if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;break}
+      if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)),false,heading,'guard');if(sh.wheel==='out'){returnWheel(sh);sh.touched.push(e.id)}else sh.ttl=0;break}
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)
       hurtEnemy(s,e,sh.damage,false,heading,sh.charged||sh.flourish||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;break}
