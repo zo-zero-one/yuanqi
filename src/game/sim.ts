@@ -7,6 +7,7 @@ import { asFrame, FORM_RULES, newTechnique } from './forms'
 import { aimAt, nextBeat, returnWheel, steerWheel, tickTechnique } from './technique'
 import type { FormCue, FrameId } from './types'
 import { FIELD, beaconFor, updateBeacon, turnGuard, guarded, breakGuard } from './field'
+import { BROODS, frontierCast, inCross } from './frontier'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
@@ -19,12 +20,12 @@ export const RELICS: Record<string, Relic> = {
 }
 
 const rooms: Foe[][][] = [
-  [['hound','hound','hex','hound'],['hound','hex','brute','hound','hex']],
-  [['brute','hex','hound','hound','hex'],['hex','brute','hound','hex','hound'],['brute','hound','hex','brute','hound','hex']],
+  [['hound','hound','hex','moth'],['moth','hex','brute','hound','moth']],
+  [['brute','weaver','hound','hound','hex'],['hex','brute','hound','weaver','hound'],['brute','hound','weaver','brute','hound','hex']],
   [['stag']],
 ]
-const hp: Record<Foe,number> = { hound: 58, hex: 72, brute: 145, stag: 1150 }
-const radius: Record<Foe,number> = { hound: .52, hex: .57, brute: .84, stag: 1.17 }
+const hp: Record<Foe,number> = { hound: 58, hex: 72, brute: 145, stag: 1150, moth: 61, weaver: 82 }
+const radius: Record<Foe,number> = { hound: .52, hex: .57, brute: .84, stag: 1.17, moth: .57, weaver: .62 }
 const clamp = (n:number) => Math.max(-LIMIT, Math.min(LIMIT,n))
 const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
 const id = (s:State) => ++s.serial
@@ -96,19 +97,25 @@ function hurtPlayer(s:State,amount:number) {
   if(p.hp===0){s.phase='lost';s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
+  if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
+  if(w.shape==='ring'){const d=dist(w,p);return d>=(w.inner??0)-pad&&d<=w.radius+pad}
   if(w.shape==='disc')return dist(w,p)<=w.radius+pad
   const x=p.x-w.x,z=p.z-w.z,along=x*w.dx+z*w.dz
   return along>=-pad&&along<=w.length+pad&&Math.abs(x*w.dz-z*w.dx)<=w.radius+pad
 }
-function warn(s:State,e:Entity,shape:'disc'|'lane',pattern:Warning['pattern'],at:V,r:number,len:number,t:number,damage:number,a=e.angle) {
+function warn(s:State,e:Entity,shape:Warning['shape'],pattern:Warning['pattern'],at:V,r:number,len:number,t:number,damage:number,a=e.angle,inner?:number) {
   const total=t*(s.mode==='nightmare'?.85:1);e.wind=Math.max(e.wind,total)
-  s.warnings.push({id:id(s),x:at.x,z:at.z,owner:e.id,shape,pattern,dx:Math.sin(a),dz:Math.cos(a),radius:r,length:len,time:total,total,damage,dodged:false})
+  s.warnings.push({id:id(s),x:at.x,z:at.z,owner:e.id,shape,pattern,dx:Math.sin(a),dz:Math.cos(a),radius:r,length:len,inner,time:total,total,damage,dodged:false})
 }
 function act(s:State,e:Entity,d:number) {
   const p=s.player;e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
   if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,13);e.cooldown=1.6 }
   else if(e.kind==='brute') { if(d>3.5)return;warn(s,e,'disc','slam',e,3.45,0,.92,24);e.cooldown=2.25 }
   else if(e.kind==='hex') { if(d>12)return;warn(s,e,'lane','volley',e,.36,13,.82,13);e.cooldown=2.85 }
+  else if(e.kind==='moth'||e.kind==='weaver'){
+    const c=frontierCast(e,p,d);if(!c)return
+    warn(s,e,c.shape,c.pattern,c,c.radius,c.length,c.wind,c.damage,c.angle,c.inner);e.cooldown=BROODS[e.kind].rest
+  }
   else {
     const f=e.hp/e.maxHp<.52,turn=e.turn%3
     if(turn===0) { warn(s,e,'lane','charge',e,1.22,Math.min(d+2,15.5),f?.75:1.02,26) }
@@ -126,7 +133,7 @@ function driveEnemies(s:State,dt:number) {
     if(e.hp<=0)continue;turnGuard(e,s,dt);e.chill=Math.max(0,e.chill-dt);e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
     if(e.stun>0||e.wind>0)continue
     const d=Math.max(.01,dist(e,p)),dx=(p.x-e.x)/d,dz=(p.z-e.z)/d;e.angle=Math.atan2(dx,dz)
-    let speed=e.kind==='hound'?2.85:e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
+    let speed=e.kind==='hound'?2.85:e.kind==='moth'?(d>3.3?2.7:0):e.kind==='weaver'?(d>7?1.8:d<4?-1:0):e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
     speed*=chillSpeed(e); if(s.mode==='nightmare')speed*=1.1
     if(e.cooldown===0)act(s,e,d)
     if(e.wind>0)continue
@@ -151,7 +158,9 @@ function resolveWarnings(s:State,dt:number) {
     }else{
       if(inside(w,s.player,.25))hurtPlayer(s,w.damage)
       if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
-      else effect(s,'blast',w,w.radius,undefined,.38)
+      else if(w.pattern==='pollen'||w.pattern==='lattice'){
+        const f=effect(s,'blast',w,w.shape==='ring'?w.radius:w.length/2,undefined,.46);f.frontierCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz)
+      }else effect(s,'blast',w,w.radius,undefined,.38)
     }
   }
   s.warnings=s.warnings.filter(w=>w.time>0)
