@@ -1,3 +1,5 @@
+import { ARMAMENTS, asElement, chillSpeed, onPrimary, shatter, type Signal } from './arsenal'
+import type { ElementId, FieldCue } from './types'
 import { LIMIT, type Drop, type Entity, type Foe, type FX, type Input, type Mode, type Shot, type State, type V, type Warning } from './types'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
@@ -23,10 +25,15 @@ const id = (s:State) => ++s.serial
 const has = (s:State,k:string) => s.relics.includes(k)
 function random(s:State) { s.seed = (Math.imul(s.seed,1664525) + 1013904223) >>> 0; return s.seed / 4294967296 }
 function effect(s:State,kind:FX,at:V,size=1,value?:number,life=.44) { s.fx.push({id:id(s),x:at.x,z:at.z,kind,size,value,life,age:0}) }
+function signal(s:State,cue:FieldCue,at:V,size:number,to?:V) {
+  const life=cue==='beacon'?.95:cue==='chain'?.32:cue==='parry'?.27:.54
+  s.fx.push({id:id(s),kind:'blast',cue,x:at.x,z:at.z,size,life,age:0,...(to?{to:{x:to.x,z:to.z}}:{})})
+}
+const emitter=(s:State):Signal=>(cue,at,size,to)=>signal(s,cue,at,size,to)
 const sum = (i:number) => rooms[i].reduce((a,w)=>a+w.length,0)
 function spawn(s:State,kind:Foe,x:number,z:number) {
   const maxHp = Math.round(hp[kind] * (s.mode==='nightmare'?1.32:1) * (s.stage===1?1.1:1))
-  const e: Entity = { id:id(s),kind,x,z,hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
+  const e: Entity = { id:id(s),kind,x,z,heat:0,chill:0,elite:false,guard:0,guardAngle:0,hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6)
 }
 function wave(s:State) {
@@ -40,23 +47,23 @@ function wave(s:State) {
   })
   s.between=-1
 }
-export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0):State {
-  const s:State={ phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder'):State {
+  const s:State={ element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:null,surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
-function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,pierce=0,charged=false) {
+function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,pierce=0,charged=false,primary=false) {
   const dx=Math.sin(a),dz=Math.cos(a)
-  s.shots.push({id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:charged?.33:.14,ttl:hostile?4.6:1.35,pierce,touched:[],charged})
+  s.shots.push({id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:charged?.33:.14,ttl:hostile?4.6:1.35,pierce,touched:[],charged,primary})
 }
 function attack(s:State,i:Input) {
   const p=s.player;let t=i.aim
   if(!t) { let best=Infinity; for(const e of s.enemies) {const d=dist(e,p);if(e.hp>0&&d<best){t=e;best=d}} }
   if(t&&dist(p,t)>.01) p.angle=Math.atan2(t.x-p.x,t.z-p.z)
-  const charged=p.riposte>0,damage=has(s,'thread')?26.25:21,pierce=has(s,'thread')?1:0
-  shoot(s,p,p.angle,charged?31:23,damage*(charged?3:1),false,pierce+(charged?2:0),charged);p.riposte=0
+  const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=kit.damage*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
+  shoot(s,p,p.angle,charged?31:23,damage*(charged?3:1),false,pierce+(charged?2:0),charged,true);p.riposte=0
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
-  effect(s,'muzzle',p,.65,undefined,.13);p.cd=has(s,'flint')?.204:.292
+  effect(s,'muzzle',p,.65,undefined,.13);p.cd=kit.interval*(has(s,'flint')?.70:1)*(s.surge>0?.72:1)
 }
 function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false) {
   if(e.hp<=0)return
@@ -70,7 +77,7 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false) {
 }
 function nova(s:State) {
   const p=s.player,r=has(s,'sun')?6.4:4.6; p.novaCd=p.novaMax;effect(s,'nova',p,r,undefined,.56)
-  for(const e of s.enemies)if(dist(p,e)<r+e.radius) hurtEnemy(s,e,has(s,'sun')?81:54,true)
+  for(const e of s.enemies)if(dist(p,e)<r+e.radius){ shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s));hurtEnemy(s,e,has(s,'sun')?81:54,true) }
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
 }
 function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;s.player.novaCd=0;s.player.riposte=3;s.player.cd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
@@ -107,11 +114,11 @@ function act(s:State,e:Entity,d:number) {
 function driveEnemies(s:State,dt:number) {
   const p=s.player
   for(const e of s.enemies) {
-    if(e.hp<=0)continue;e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
+    if(e.hp<=0)continue;e.chill=Math.max(0,e.chill-dt);e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
     if(e.stun>0||e.wind>0)continue
     const d=Math.max(.01,dist(e,p)),dx=(p.x-e.x)/d,dz=(p.z-e.z)/d;e.angle=Math.atan2(dx,dz)
     let speed=e.kind==='hound'?2.85:e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
-    if(s.mode==='nightmare')speed*=1.1
+    speed*=chillSpeed(e); if(s.mode==='nightmare')speed*=1.1
     if(e.cooldown===0)act(s,e,d)
     if(e.wind>0)continue
     const sidestep=e.kind==='hex'?Math.sin(s.elapsed*.9+e.id)*.8:0
@@ -145,7 +152,7 @@ function advanceShots(s:State,dt:number) {
     sh.ttl-=dt; const ox=sh.x,oz=sh.z;sh.x+=sh.vx*dt;sh.z+=sh.vz*dt
     const hit=(p:V,r:number)=>{ const dx=sh.x-ox,dz=sh.z-oz,t=Math.min(1,Math.max(0,((p.x-ox)*dx+(p.z-oz)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(ox+t*dx-p.x,oz+t*dz-p.z)<=r+sh.radius }
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
-    else for(const e of s.enemies){if(e.hp<=0||sh.touched.includes(e.id)||!hit(e,e.radius))continue;hurtEnemy(s,e,sh.damage);sh.touched.push(e.id);if(sh.pierce--<=0){sh.ttl=0;break}}
+    else for(const e of s.enemies){if(e.hp<=0||sh.touched.includes(e.id)||!hit(e,e.radius))continue;hurtEnemy(s,e,sh.damage);if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s));sh.touched.push(e.id);if(sh.pierce--<=0){sh.ttl=0;break}}
     if(Math.max(Math.abs(sh.x),Math.abs(sh.z))>LIMIT+2.5)sh.ttl=0
   }
   s.shots=s.shots.filter(k=>k.ttl>0)
@@ -163,15 +170,15 @@ export function chooseRelic(s:State,k:string) {
   if(s.phase!=='reward'||!s.choices.includes(k))return
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
-  s.stage++;s.wave=0;s.waves=rooms[s.stage].length;s.stageTotal=sum(s.stage);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
+  s.stage++;s.arcReady=0;s.surge=0;s.wave=0;s.waves=rooms[s.stage].length;s.stageTotal=sum(s.stage);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
 }
 export function step(s:State,i:Input,dt:number) {
   if(s.phase!=='fight'||!(dt>0))return;dt=Math.min(dt,.05)
-  const p=s.player;s.elapsed+=dt;s.comboTime=Math.max(0,s.comboTime-dt);if(!s.comboTime)s.combo=0
+  const p=s.player;s.elapsed+=dt;s.arcReady=Math.max(0,s.arcReady-dt);s.surge=Math.max(0,s.surge-dt);s.comboTime=Math.max(0,s.comboTime-dt);if(!s.comboTime)s.combo=0
   s.stagger=Math.max(0,s.stagger-dt);for(const f of s.fx)f.age+=dt;s.fx=s.fx.filter(f=>f.age<f.life)
   p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
-  if(i.dash&&p.dashCd===0){p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
+  if(i.dash&&p.dashCd===0){if(s.element==='arc')s.arcReady=3;p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
   if(i.nova&&p.novaCd===0)nova(s)
   if(p.dash>0){p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt)}else{
     p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)

@@ -1,6 +1,6 @@
-import type { FX } from './types'
+import type { FX, FieldCue } from './types'
 
-type Cue = FX | 'click' | 'select' | 'win' | 'lose'
+type Cue = FX | FieldCue | 'click' | 'select' | 'win' | 'lose'
 let ctx: AudioContext | undefined, master: GainNode | undefined, muted = false, noise: AudioBuffer | undefined
 const last: Partial<Record<Cue, number>> = {}
 export function muteSound(value: boolean) { muted = value; if (ctx && master) master.gain.setTargetAtTime(value ? 0 : .34, ctx.currentTime, .035) }
@@ -35,6 +35,12 @@ export function sound(c:Cue) {
     case 'dash':rush(.23,2900,.46);break
     case 'perfect':note(830,910,.19,.28);note(1320,1460,.33,.2,'sine',.06);break
     case 'nova':rush(.45,2200,.8);note(105,40,.48,.6);note(420,620,.36,.23,'triangle');break
+    case 'ignition':note(132,37,.26,.48,'triangle');rush(.24,1650,.61);break
+    case 'shatter':for(const [i,f] of [1010,1570,2130].entries())note(f,f*.68,.13,.14,'sine',i*.028);rush(.12,3900,.26);break
+    case 'chain':note(385,960,.085,.15,'sawtooth');note(1480,420,.13,.13,'triangle',.046);break
+    case 'parry':note(690,460,.12,.16,'square');note(1090,950,.15,.14,'sine');break
+    case 'break':rush(.23,3100,.47);note(740,190,.21,.28,'triangle');break
+    case 'beacon':[349,523,698,880].forEach((f,i)=>note(f,f,.42,.17,'sine',i*.08));break
     case 'hurt':note(125,44,.22,.5,'sawtooth');rush(.14,480,.35);break
     case 'blast':note(90,44,.24,.27);rush(.2,670,.45);break
     case 'spawn':note(115,145,.22,.12,'triangle');break
