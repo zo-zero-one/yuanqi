@@ -1,0 +1,15 @@
+{
+  "name": "yuanqi",
+  "local_port": 50863,
+  "entrypoint": "bun run dev",
+  "publish": {
+    "label": "yuanqi",
+    "type": "http",
+    "entrypoint": "bun run prod",
+    "published_port": 56034,
+    "env": {
+      "NODE_ENV": "production",
+      "ZO_CLIENT_IDENTITY_TOKEN": "none"
+    }
+  }
+}
