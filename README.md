@@ -1,6 +1,6 @@
 # 逐烬 · EMBERWARD
 
-单人 3D 动作 Roguelite。你是一名披红斗篷的猎人，沿雾松古道穿过三处战场，用手弩、闪避和余火震荡猎杀霜冠鹿王。战斗是实时 Three.js 场景，不是背景图；营地和图鉴使用另行绘制的幻想插画。无需账号或外部游戏服务。
+单人 3D 动作 Roguelite。你是一名披红斗篷的猎人，沿雾松古道穿过三处战场，带上猎弩或镜月环刃，用点射、蓄力、武技和闪避反击猎杀霜冠鹿王。战斗是实时 Three.js 场景，不是背景图；营地和图鉴使用另行绘制的幻想插画。无需账号或外部游戏服务。
 
 ![雾松哨境实机画面](docs/mistpine.webp)
 
@@ -28,6 +28,10 @@
 - **战斗遗物：** 六件遗物分别改变散射、穿透、射速、震荡、闪避和续航；一局最多携行两件。层末回血，不必为了捡最后一枚余烬而拖延清场。
 - **存档：** 只在胜负结算时写入战绩，保留最近 25 局与累计统计；中途退出不计。设置和记录使用当前浏览器的 `localStorage`，不上传，也不跨设备同步。当前进行中的战局不支持断点续玩。
 
+**镜月武装实机慢放：** [观看 13.2 秒出招短片](docs/moonwheel.mp4)（无声）：三拍收招、松手重击、星雨、移动召回、闪避反击。玩法与参数见[出招手记](docs/modules/forms.md)。
+
+![星雨、回潮与烬返的生产包实机画面](docs/moonwheel.webp)
+
 **猎印终式实机慢放：** [观看三种大招的 MP4](docs/hunter-arts.mp4)（无声；游戏内有独立起势和命中音效）。
 
 ![坠日、霜脊、巡雷在生产构建中的释放画面](docs/hunter-arts.webp)
@@ -51,6 +55,7 @@ python scripts/browser_smoke.py
 python scripts/browser_win.py
 python scripts/browser_forge.py
 python scripts/browser_skills.py
+python scripts/browser_forms.py
 ```
 
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
@@ -59,10 +64,13 @@ python scripts/browser_skills.py
 - `browser_forge.py`：用实际装备入口、移动与触屏操作检查点灯奖励、雷弩充放电、重试和本机战绩。
 - `browser_skills.py`：通过实际连射蓄满猎意，逐把武装检查终式起势、失焦暂停、释放、战绩与重试；触屏另查 320 像素宽和横屏操作区。
 
+- `browser_forms.py`：从工坊真实选装，使用鼠标、键盘与 CDP 多指触控打出三拍、松手重击、召回、星雨和完美闪避 Q；另外验证失焦、系统取消触摸，以及 320px、390px 和横屏的六个控制区。
+
 | 位置 | 职责 |
 | --- | --- |
 | `src/game/types.ts`、`sim.ts`、`sim.test.ts` | 状态协议；可播种、可无界面测试的固定步长规则与碰撞检测 |
 | `art.ts`、`environment.ts`、`view.ts`（均在 `src/game/`） | 原创分部件模型、三套地貌、实例化渲染、预警、投射物、打击数字与镜头 |
+| `src/game/forms.ts`、`technique.ts`、`formMotion.ts` | 武器形态与出招参数，点按／松手、星阵和回程规则，以及对应实例化演出 |
 | `src/game/skills.ts`、`artMotion.ts`、`ArtSeal.tsx` | 终式施放与命中时序、三种实时演出、猎意和触屏猎印 |
 | `src/game/Play.tsx`、`play.css` | 60 Hz 模拟、键鼠和多点触控、HUD、暂停与结算 |
 | `src/game/Camp.tsx`、`camp.css`、`logbook.ts` | 营地、手册、难度、图鉴与本机档案 |

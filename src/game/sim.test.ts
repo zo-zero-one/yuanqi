@@ -2,13 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { createRun, step, chooseRelic, inside, RELICS } from './sim'
 import { blankInput, LIMIT, type State } from './types'
 const dt=1/60
-function pilot(s:State) {
+function pilot(s:State, wieldWheel=false) {
   let mark=0
   for(let tick=0;tick<60*300;tick++) {
     if(s.phase==='won'||s.phase==='lost')break
     if(s.phase==='reward') { chooseRelic(s,s.choices.find(k=>['twin','thread','flint'].includes(k))??s.choices[0]);mark++;continue }
     const p=s.player,a=s.elapsed*.65,r=6.6,tx=Math.sin(a)*r,tz=Math.cos(a)*r;const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz)||1
-    step(s,{...blankInput(),mx:dx/d,mz:dz/d,fire:true,nova:s.enemies.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<4.1),dash:s.warnings.some(w=>w.time<.13&&inside(w,p,.2))},dt)
+    step(s,{...blankInput(),mx:dx/d,mz:dz/d,fire:!wieldWheel||tick%76<64,pressed:wieldWheel&&tick%76===0,released:wieldWheel&&tick%76===64,skill:wieldWheel&&tick%53===0,nova:s.enemies.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<4.1),dash:s.warnings.some(w=>w.time<.13&&inside(w,p,.2))},dt)
   }
   return mark
 }
@@ -21,3 +21,4 @@ describe('逐烬 / encounter rules',()=>{
  test('standing still can lose, and a finished run freezes',()=>{const s=createRun('nightmare',1);for(let i=0;i<60*100&&s.phase==='fight';i++)step(s,blankInput(),dt);expect(s.phase).toBe('lost');expect(s.player.hp).toBe(0);const t=s.elapsed;step(s,blankInput(),dt);expect(s.elapsed).toBe(t)})
  test('normal mode is completable by real actions through every room and boss',()=>{for(const seed of [22,71,102]){const s=createRun('hunt',seed);expect(pilot(s)).toBe(2);expect(s.phase).toBe('won');expect(s.kills).toBe(26);expect(s.embers).toBe(s.kills);expect(s.relics).toHaveLength(2);expect(s.elapsed).toBeGreaterThan(30);expect(s.elapsed).toBeLessThan(300)}})
 })
+test('all three moonwheels can clear the campaign with moving recalls and long-release attacks, without an ultimate',()=>{for(const k of ['cinder','rime','arc'] as const)for(const seed of [22,71,102]){const s=createRun('hunt',seed,k,'wheel');expect(pilot(s,true)).toBe(2);expect([s.phase,s.kills,s.art.uses]).toEqual(['won',26,0])}})
