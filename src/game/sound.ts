@@ -1,6 +1,12 @@
-import type { FX, FieldCue } from './types'
+import type { Effect, ElementId, FX, FieldCue } from './types'
 
-type Cue = FX | FieldCue | 'click' | 'select' | 'win' | 'lose'
+export type Cue = FX | FieldCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export function combatCue(f:Effect,element:ElementId):Cue|null {
+  if(f.kind==='invoke'||f.kind==='impact')return `${f.kind}-${element}`
+  if(f.contact?.tone==='guard')return null
+  if(f.contact?.tone==='heavy')return 'thump'
+  return f.cue??f.kind
+}
 let ctx: AudioContext | undefined, master: GainNode | undefined, muted = false, noise: AudioBuffer | undefined
 const last: Partial<Record<Cue, number>> = {}
 export function muteSound(value: boolean) { muted = value; if (ctx && master) master.gain.setTargetAtTime(value ? 0 : .34, ctx.currentTime, .035) }
@@ -31,6 +37,13 @@ export function sound(c:Cue) {
     case 'select':case 'heal':note(550,550,.15,.16);note(825,825,.26,.16,'sine',.075);break
     case 'muzzle':rush(.086,2600,.43);note(445,120,.075,.24,'triangle');break
     case 'hit':rush(.08,1250,.42);note(170,60,.08,.21,'triangle');break
+    case 'thump':note(148,49,.14,.31,'triangle');rush(.11,1600,.34);break
+    case 'invoke-cinder':note(138,321,.39,.19,'triangle');note(415,618,.3,.11);break
+    case 'impact-cinder':rush(.31,1920,.62);note(124,34,.39,.52);note(214,76,.17,.22,'triangle');break
+    case 'invoke-rime':note(511,770,.23,.14);note(826,1030,.19,.13,'sine',.07);break
+    case 'impact-rime':rush(.19,3100,.36);[1320,1680,2150].forEach((f,i)=>note(f,f*.73,.23,.15,'sine',i*.026));break
+    case 'invoke-arc':note(345,905,.19,.12,'triangle');note(720,1330,.14,.08,'sine',.04);break
+    case 'impact-arc':rush(.13,3050,.45);note(710,168,.11,.15,'sawtooth');note(130,55,.14,.23);break
     case 'kill':note(270,95,.17,.25,'triangle');rush(.12,2100,.35);break
     case 'dash':rush(.23,2900,.46);break
     case 'perfect':note(830,910,.19,.28);note(1320,1460,.33,.2,'sine',.06);break

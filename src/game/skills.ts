@@ -1,4 +1,4 @@
-import type { ArtStroke, ElementId, Entity, State, V } from './types'
+import type { ArtStroke, Entity, State, V } from './types'
 
 export const FOCUS_MAX = 100
 export const ARTS = {
@@ -9,7 +9,7 @@ export const ARTS = {
 export const RIME_LENGTH = 13, ARC_GAP = 6.2, ARC_BEAT = .19, ART_TAIL = .52
 const copy = (p: V): V => ({ x: p.x, z: p.z })
 const gap = (a: V, b: V) => Math.hypot(a.x-b.x, a.z-b.z)
-type Strike = (e: Entity, damage: number) => void
+type Strike = (e: Entity, damage: number, angle: number) => void
 type Cue = (kind: 'invoke' | 'impact', at: V, size: number) => void
 
 function nearest(pool: Entity[], from: V, limit = Infinity, used: number[] = []) {
@@ -55,7 +55,7 @@ export function tickArt(s: State, dt: number, strike: Strike, cue: Cue) {
     if (tether) { stroke.at.x = tether.x; stroke.at.z = tether.z }
     if (cast.age + 1e-8 < stroke.due) continue
     stroke.done = true
-    if (element === 'arc' && !tether) continue
+    if (element === 'arc' && !tether) { stroke.missed = true; continue }
     cue('impact', element === 'rime' ? origin : stroke.at, spec.radius)
     for (const e of s.enemies) {
       if (e.hp <= 0) continue
@@ -66,9 +66,9 @@ export function tickArt(s: State, dt: number, strike: Strike, cue: Cue) {
         if (Math.hypot(Math.max(-forward,0,forward-RIME_LENGTH), Math.max(0,Math.abs(side)-spec.radius)) > e.radius) continue
         e.chill = 2.4
       }
-      strike(e, element === 'arc' && strokes.length === 1 ? 132 : spec.damage)
+      const push = element === 'cinder' && gap(e, stroke.at) > .001 ? Math.atan2(e.x-stroke.at.x,e.z-stroke.at.z) : angle
+      strike(e, element === 'arc' && strokes.length === 1 ? 132 : spec.damage, push)
     }
   }
   if (cast.age >= strokes[strokes.length-1].due + ART_TAIL) s.art.cast = null
 }
-export const artName = (id: ElementId) => ARTS[id].name

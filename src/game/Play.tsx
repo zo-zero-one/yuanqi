@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, AudioLines, Check, ChevronsRight, Clock3, Crosshair, Flame, GitFork, Heart, MousePointer2, Pause, Play as PlayIcon, RotateCcw, Sparkles, Swords, VolumeX, Wind, Zap } from 'lucide-react'
 import { createRun, step, chooseRelic, RELICS } from './sim'
 import { WorldView } from './view'
-import { quietScore, scoreFrame, sound } from './sound'
-import { blankInput, STAGES, type FX, type FieldCue, type ElementId, type Mode, type Phase, type State } from './types'
+import { combatCue, quietScore, scoreFrame, sound, type Cue } from './sound'
+import { blankInput, STAGES, type FieldCue, type ElementId, type Mode, type Phase, type State } from './types'
 import { FieldNotes, LoadoutStrip, fieldSnapshot, encounterTip } from './FieldHud'
 import { ARMAMENTS } from './arsenal'
 import { ArtSeal, sealSnapshot } from './ArtSeal'
@@ -60,7 +60,7 @@ class PlayLoop {
   private firstShot: 'manual' | 'auto' | null = null
   private input = blankInput()
   private fxSeen = -1
-  private played: Partial<Record<FX | FieldCue, number>> = {}
+  private played: Partial<Record<Cue, number>> = {}
   private reaction = ''
   private reactionUntil = 0
   private lootText = ''
@@ -212,8 +212,8 @@ class PlayLoop {
     for (const f of s.fx) {
       if (f.id <= this.fxSeen) continue
       high = Math.max(high, f.id)
-      const cue=f.cue??f.kind
-      if (!(cue === 'clear' && s.phase === 'won') && s.elapsed - (this.played[cue] ?? -1) > .07) { this.played[cue] = s.elapsed; sound(cue) }
+      const cue=combatCue(f,s.element)
+      if (cue && !(cue === 'clear' && s.phase === 'won') && s.elapsed - (this.played[cue] ?? -1) > .07) { this.played[cue] = s.elapsed; sound(cue) }
       if(f.cue){this.reaction=reactionNames[f.cue];this.reactionUntil=s.elapsed+1.25}
       if (f.kind === 'perfect') this.perfectUntil = s.elapsed + 1.1
       if (f.kind === 'hurt') this.hurtUntil = s.elapsed + .3

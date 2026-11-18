@@ -6,7 +6,7 @@ from browser_smoke import load, take
 from browser_forge import FRAME_CLOCK
 
 
-def run(shots):
+def run(shots, frames):
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(args=['--enable-unsafe-swiftshader'])
@@ -39,16 +39,23 @@ def run(shots):
                 tick(4)
                 if seal.get_attribute('data-state')=='ready': break
             assert seal.get_attribute('data-state')=='ready', page.locator('.ew-play').inner_text()
+            index = 0
+            def advance(n):
+                nonlocal index
+                if not frames:
+                    tick(n); return
+                for _ in range(n):
+                    tick(1); take(page,frames/kit,f'{index:03}'); index += 1
             if mobile: cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); click(seal)
             else: page.keyboard.up('j'); page.keyboard.press('r')
-            tick(3); assert seal.get_attribute('data-state')=='wind'; take(page,shots,kit+'-wind')
+            advance(3); assert seal.get_attribute('data-state')=='wind'; take(page,shots,kit+'-wind')
             page.evaluate("window.dispatchEvent(new Event('blur'))"); tick(40)
             assert page.locator('[data-screen="pause"]').is_visible() and seal.get_attribute('data-state')=='wind'
             assert name in page.locator('.ew-field-dialog').inner_text(); click(page.get_by_role('button',name='继续狩猎'))
             for _ in range(12):
-                tick(1)
+                advance(1)
                 if seal.get_attribute('data-state')=='release': break
-            assert seal.get_attribute('data-state')=='release'; tick(2); take(page,shots,kit+'-strike'); tick(22)
+            assert seal.get_attribute('data-state')=='release'; advance(2); take(page,shots,kit+'-strike'); advance(16); tick(6)
             assert seal.get_attribute('data-state')=='charging' and '100%' not in seal.inner_text()
             for _ in range(75):
                 tick(10)
@@ -62,4 +69,5 @@ def run(shots):
     assert not errors, errors
 
 if __name__ == '__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('--shots',type=Path); run(ap.parse_args().shots)
+    ap=argparse.ArgumentParser(); ap.add_argument('--shots',type=Path); ap.add_argument('--frames',type=Path)
+    opts=ap.parse_args(); run(opts.shots, opts.frames)

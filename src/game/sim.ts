@@ -1,5 +1,5 @@
 import { ARMAMENTS, asElement, chillSpeed, onPrimary, shatter, type Signal } from './arsenal'
-import type { ElementId, FieldCue } from './types'
+import type { Contact, Effect, ElementId, FieldCue } from './types'
 import { LIMIT, type Drop, type Entity, type Foe, type FX, type Input, type Mode, type Shot, type State, type V, type Warning } from './types'
 
 import { gainFocus, startArt, tickArt } from './skills'
@@ -27,7 +27,7 @@ const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
 const id = (s:State) => ++s.serial
 const has = (s:State,k:string) => s.relics.includes(k)
 function random(s:State) { s.seed = (Math.imul(s.seed,1664525) + 1013904223) >>> 0; return s.seed / 4294967296 }
-function effect(s:State,kind:FX,at:V,size=1,value?:number,life=.44) { s.fx.push({id:id(s),x:at.x,z:at.z,kind,size,value,life,age:0}) }
+function effect(s:State,kind:FX,at:V,size=1,value?:number,life=.44) { const fx:Effect={id:id(s),x:at.x,z:at.z,kind,size,value,life,age:0};s.fx.push(fx);return fx }
 function signal(s:State,cue:FieldCue,at:V,size:number,to?:V) {
   const life=cue==='beacon'?.95:cue==='chain'?.32:cue==='parry'?.27:.54
   s.fx.push({id:id(s),kind:'blast',cue,x:at.x,z:at.z,size,life,age:0,...(to?{to:{x:to.x,z:to.z}}:{})})
@@ -68,9 +68,9 @@ function attack(s:State,i:Input) {
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
   effect(s,'muzzle',p,.65,undefined,.13);p.cd=kit.interval*(has(s,'flint')?.70:1)*(s.surge>0?FIELD.cadence:1)
 }
-function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false) {
+function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light') {
   if(e.hp<=0)return
-  e.hp=Math.max(0,e.hp-damage);e.flash=.12;effect(s,'hit',e,e.radius,Math.round(damage),.49)
+  e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone}
   if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id);e.stun=e.kind==='stag'?.45:.85;e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
@@ -159,9 +159,10 @@ function advanceShots(s:State,dt:number) {
       if(e.hp<=0||sh.touched.includes(e.id)||!hit(e,e.radius))continue
       sh.touched.push(e.id)
       if(sh.charged&&sh.primary)breakGuard(s,e,emitter(s))
-      if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)));sh.ttl=0;break}
+      const heading=Math.atan2(sh.vx,sh.vz)
+      if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)),false,heading,'guard');sh.ttl=0;break}
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)
-      hurtEnemy(s,e,sh.damage);if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
+      hurtEnemy(s,e,sh.damage,false,heading,sh.charged||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){sh.ttl=0;break}
     }
     if(Math.max(Math.abs(sh.x),Math.abs(sh.z))>LIMIT+2.5)sh.ttl=0
@@ -190,7 +191,7 @@ export function step(s:State,i:Input,dt:number) {
   p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
   if(i.dash&&p.dashCd===0){if(s.element==='arc')s.arcReady=3;p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
-  if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n)=>hurtEnemy(s,e,n),cue)}
+  if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n,angle)=>hurtEnemy(s,e,n,false,angle,'heavy'),cue)}
   if(i.nova&&p.novaCd===0)nova(s)
   if(p.dash>0){p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt)}else{
     p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)
