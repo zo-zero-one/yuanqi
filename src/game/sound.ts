@@ -1,7 +1,8 @@
-import type { Effect, ElementId, FX, FieldCue, FormCue } from './types'
+import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue } from './types'
 
-export type Cue = FX | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = FX | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
+  if(f.frontierCue)return f.frontierCue
   if(f.formCue)return f.formCue
   if(f.kind==='invoke'||f.kind==='impact')return `${f.kind}-${element}`
   if(f.contact?.tone==='guard')return null
@@ -44,6 +45,10 @@ export function sound(c:Cue) {
     case 'starAim':note(880,880,.13,.105);note(1320,1320,.17,.08,'sine',.042);break
     case 'starRain':note(1661,698,.095,.105);note(1245,466,.12,.10,'triangle',.028);break
     case 'recall':note(293,587,.14,.12,'triangle');note(587,294,.20,.12,'sine',.064);break
+    case 'bloom':rush(.18,2800,.33);[523,784,1046].forEach((f,i)=>note(f,f*1.08,.21,.12,'sine',i*.036));break
+    case 'prism':note(392,196,.26,.19,'triangle');[784,1175,1568].forEach((f,i)=>note(f,f*.98,.32,.12,'sine',i*.052));break
+    case 'pollen':rush(.22,2100,.27);note(659,440,.23,.16,'triangle');note(988,660,.24,.10,'sine',.045);break
+    case 'lattice':note(1109,554,.16,.13,'triangle');note(1661,830,.21,.11,'sine',.045);break
     case 'reversal':note(196,98,.23,.16);note(587,784,.16,.105,'triangle');note(1175,1568,.23,.085,'sine',.052);break
     case 'invoke-cinder':note(138,321,.39,.19,'triangle');note(415,618,.3,.11);break
     case 'impact-cinder':rush(.31,1920,.62);note(124,34,.39,.52);note(214,76,.17,.22,'triangle');break

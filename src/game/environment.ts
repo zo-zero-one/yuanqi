@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Brush, crown, TAU, type Pt } from './art'
+import { landmarkFor } from './landmarks'
+import { buildLandmark } from './landmarkArt'
 
 const W=60,H=48, S=20, PI=Math.PI
 function rng(seed:number) { return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296} }
@@ -134,6 +136,7 @@ export function scenery(stage:number) {
     const big=edge>10.95,m=big?.95:.38, flower=r()<.22
     for(let j=0;j<3+r()*4;j++){const xx=x+(r()-.5)*.48,zz=z+(r()-.5)*.42,h=(.12+r()*.37)*m,w=(.036+r()*.08)*m,tip:Pt=[xx+(r()-.35)*.19,h,zz-.04-r()*.07];b.tri([xx-w,.018,zz],[xx+w,.018,zz+.035],tip,r()<.45?p.turf:p.low);if(flower&&j%2===0)b.solid('gem',tip,[.053*m,.061*m,.045*m],stage===0?'#deb77a':p.bloom)}
   }
+  const site=landmarkFor(stage);if(site)buildLandmark(b,site)
   const tex=ground.texture(),gm=new T.MeshBasicMaterial({map:tex}),floor=new T.Mesh(new T.PlaneGeometry(W,H),gm);floor.rotation.x=-PI/2;floor.position.y=-.022;root.add(floor)
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});const objects=new T.Mesh(b.bake(),mat);root.add(objects)
   const backdrop=new T.Mesh(new T.PlaneGeometry(220,180),new T.MeshBasicMaterial({color:p.edge}));backdrop.rotation.x=-PI/2;backdrop.position.y=-.09;root.add(backdrop)

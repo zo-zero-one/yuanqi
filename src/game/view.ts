@@ -4,6 +4,8 @@ import { scenery } from './environment'
 import { fieldShape, KIT_INK, WHEEL_MESH, type FieldShape, type SilkMesh } from './fieldArt'
 import { chargeMarks, flightMarks, formMarks, paintForm, type FormBrush } from './formMotion'
 import { FIELD } from './field'
+import { paintFrontier } from './frontierArt'
+import { paintLandmark, paintDischarge } from './landmarkArt'
 import { paintArt } from './artMotion'
 import type { Effect, Foe, State, V } from './types'
 
@@ -59,6 +61,9 @@ const groundCode=`vec2 p=coord*2.-1.;float r=length(p);float aa=max(fwidth(r),.0
   alpha=.11+.11*t+.66*edge+.44*arrows+.67*laser+.33*progress;col=mix(ink,vec3(1.,.86,.69),max(laser*.8,edge*t*.51));
  }else if(fx.x<3.5){
   float w=fx.z;float band=1.-smoothstep(w,w+aa,abs(r-(1.-w-aa)));float inner=(1.-smoothstep(.012,.019+aa,abs(r-.84)))*step(.35,cos(ang*12.));alpha=t*(band+inner*.45);col=mix(ink,vec3(1.),band*.11);
+ }else if(fx.x>5.5){
+  float inner=fx.z;float cover=smoothstep(inner-aa,inner+aa,r)*(1.-smoothstep(1.-aa,1.,r));float rims=1.-smoothstep(.012,.025+aa,min(abs(r-inner),abs(r-.98)));float moving=1.-smoothstep(.011,.025+aa,abs(r-mix(inner+.025,.96,t)));float teeth=step(.64,cos(ang*20.))*smoothstep(.81,.95,r);
+  alpha=cover*(.19+.12*t+.60*rims+.57*moving+.32*teeth);col=mix(ink,vec3(1.,.86,.61),rims*.65);
  }else if(fx.x>4.5){
   float phi=atan(p.x,p.y);float sweep=fract(phi/6.2831853+1.);float edge=1.-smoothstep(.013,.026+aa,abs(r-.94));float fat=1.-smoothstep(.033,.047+aa,abs(r-.865));float tick=step(.83,cos(phi*12.));float lit=1.-smoothstep(t,t+.008,sweep);alpha=.6*edge+fat*(lit*.88+.14*tick);col=mix(ink,vec3(.88,1.,.84),lit*.5);
  }else{
@@ -67,7 +72,7 @@ const groundCode=`vec2 p=coord*2.-1.;float r=length(p);float aa=max(fwidth(r),.0
  }gl_FragColor=vec4(col,clamp(alpha,0.,1.));`
 function groundQuad(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));g.setIndex([0,2,1,0,3,2]);return g}
 const amber='#ffcc78',ivory='#fff2bf',rose='#ff657d',jade='#8bf1d6'
-const tall:Record<Foe,number>={hound:1.26,hex:2.14,brute:2.31,stag:3.65}
+const tall:Record<Foe,number>={hound:1.26,hex:2.14,brute:2.31,stag:3.65,moth:1.62,weaver:2.32}
 const sparkColor:Record<Effect['kind'],string>={muzzle:ivory,hit:'#ffe7a9',kill:'#eda88d',dash:'#ec9f64',perfect:jade,nova:'#ffc575',hurt:'#ff727e',spawn:'#b3a0cb',heal:'#c7f8bc',blast:'#ff9479',clear:'#ffdb92',invoke:'#e6d4a0',impact:'#fff1c5'}
 
 export class WorldView {
@@ -98,7 +103,7 @@ export class WorldView {
     }
     this.materials.push(skin,lit,flat,sh,glow,sig,silk)
     const batch=(g:T.BufferGeometry,m:T.Material,n:number,order=0)=>{const b=new Batch(this.scene,g,m,n,order);this.batches.push(b);return b}
-    const build=(who:Model)=>sculpt(who).map(g=>batch(g,skin,who==='ranger'?1:24));this.actors={ranger:build('ranger'),hound:build('hound'),hex:build('hex'),brute:build('brute'),stag:build('stag')}
+    const build=(who:Model)=>sculpt(who).map(g=>batch(g,skin,who==='ranger'?1:24));this.actors={ranger:build('ranger'),hound:build('hound'),hex:build('hex'),brute:build('brute'),stag:build('stag'),moth:build('moth'),weaver:build('weaver')}
     const item=(name:keyof typeof this.shapes,n:number)=>batch(itemArt(name),lit,n)
     this.shapes={arrow:item('arrow',128),curse:item('curse',128),ember:item('ember',96),heart:item('heart',48),spark:item('spark',512)}
     const shape=(k:FieldShape,n:number,metal=false)=>batch(fieldShape(k),metal?skin:lit,n),ribbon=(k:SilkMesh,n:number)=>batch(fieldShape(k),silk,n,3)
@@ -149,12 +154,12 @@ export class WorldView {
   private enemy(s:State,dt:number){const t=this.time;this.tick++
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=clamp(e.flash/.12),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
-      const hover=k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
+      const hover=k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const contact=this.contacts.get(e.id),magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
       pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
-      for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
-      if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
+      for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='moth')this.part(body[i],hit,-d*.12,1.07,.02,0,0,d*(wind?.60:this.motion?.40*Math.sin(phase*3):.1));else if(k==='weaver')this.part(body[i],hit,-d*.30,.87,0,wind?-.16:0,0,d*(wind?.27:.05));else if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
+      if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
       else if(k==='hex')this.part(body[3],hit,0,1.57,-.17,0,Math.sin(phase*.46)*.4,Math.sin(phase*.55)*.26)
       else if(k==='brute')this.part(body[3],hit,0,1.6,0,wind?-.77:Math.sin(phase)*.058,0,gait*.04)
       else this.part(body[3],hit,0,1.7,.62,Math.sin(phase)*.05)
@@ -174,6 +179,8 @@ export class WorldView {
     const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if(f.frontierCue==='bloom'||f.frontierCue==='prism'){paintDischarge(this.brush,f,this.motion);return}
+    if(f.frontierCue){paintFrontier(this.brush,f,this.motion);return}
     if(f.formCue){paintForm(this.brush,formMarks(f,s.element,this.motion));return}
     if(k==='invoke'||k==='impact')return
     if(f.cue){this.reaction(f,u);return}
@@ -204,9 +211,12 @@ export class WorldView {
     for(const b of this.batches)b.n=0
     this.contacts.clear();for(const f of s.fx)if(f.contact&&f.contact.tone!=='guard'&&f.age<.16){const old=this.contacts.get(f.contact.target);if(!old||old.age>f.age||f.contact.tone==='heavy')this.contacts.set(f.contact.target,f)}
     for(const w of s.warnings){const progress=1-clamp(w.time/Math.max(.001,w.total)),color=w.dodged?jade:w.pattern==='volley'?'#f078b8':'#ff775c',a=Math.atan2(w.dx,w.dz)
-      if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
+      if(w.shape==='ring')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius),color,6,progress,(w.inner??0)/w.radius)
+      else if(w.shape==='cross'){for(const axis of [a,a+Math.PI/2])this.danger.put(frame(w.x,.079,w.z,2*w.radius,1,w.length,axis),w.dodged?jade:'#ef7998',2,progress,w.radius,w.length)}
+      else if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
+    if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
     for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
       if(!hostile&&(sh.wheel||sh.flourish)){

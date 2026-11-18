@@ -48,3 +48,7 @@ flowchart LR
 
 规则层用 Bun 独立构造确定性遭遇，验证正常路径与边界；渲染、输入和存档用 Playwright 加载真实生产包，保留 WebGL 2，不通过测试钩子改血和跳关。视觉检查需覆盖战斗中、选装、临时效果与窄屏触控；主观手感另以真人试玩衡量，不能用脚本胜率代替。
 模块入口：[双形态出招与回刃](modules/forms.md) · [猎印终式与演出](modules/skills.md) · [元素与命中链](modules/combat.md) · [灯台和盾卫](modules/encounters.md) · [工坊、战场呈现与战绩](modules/presentation.md)。
+
+## 边境异动
+
+`frontier.ts` 生成新敌人的锁定几何；`sim.ts` 使用同一个 `inside` 判定猎人是否受伤、敌招是否真的扫过机关中心。棘铃蛾的安全内圈和十字裁线的四块空地不能在渲染时填成危险区。`landmarks.ts` 保存本波机关的 `ready → primed → spent` 状态与触发来源；新波重置，鹿王庭不创建。`broodArt.ts`、`frontierArt.ts`、`landmarkArt.ts` 只读规则，地物底座合入场景网格，花瓣、星梭和星轨复用实例批次。区域图鉴和战斗目标均说明如何反制与借招。具体范围和时序见[遭遇编排](modules/encounters.md)。
