@@ -2,7 +2,11 @@ This file provides guidance when working with code in this repository. The READM
 
 # Project Notes
 
-<!-- Documentation for this specific project goes here. This will include both an articulation of what this project aims to accomplish as well as technical details about how it works. This means explaining the purpose of the project as a whole along with an overview of the design choices. -->
+## 逐烬 · EMBERWARD
+
+原创非像素风 3D 俯视角动作游戏。红斗篷猎人深入苍青边境，用弩箭和余火对抗霜冠鹿王。项目为单人、本地优先的网页游戏；Three.js 负责场景，React 负责营地与 HUD，战斗规则不依赖 DOM 或渲染帧率。
+
+开发按可验证的增量推送到 `zo-zero-one/yuanqi` 的 `main` 分支。`src/game/types.ts` 是模拟、渲染、HUD 的共同协议；站点保留 `/_design` 组件页与原有 Bun/Hono 预览入口。
 
 ---
 

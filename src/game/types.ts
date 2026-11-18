@@ -1,0 +1,21 @@
+export type V = { x: number; z: number }
+export type Foe = 'hound' | 'hex' | 'brute' | 'stag'
+export type Phase = 'fight' | 'reward' | 'won' | 'lost'
+export type Mode = 'hunt' | 'nightmare'
+export type Zone = 'disc' | 'lane'
+export type FX = 'muzzle' | 'hit' | 'kill' | 'dash' | 'perfect' | 'nova' | 'hurt' | 'spawn' | 'heal' | 'blast' | 'clear'
+export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number }
+export type Entity = V & { id: number; kind: Foe; hp: number; maxHp: number; angle: number; flash: number; cooldown: number; wind: number; turn: number; radius: number; stun: number; target: V }
+export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; ttl: number; damage: number; radius: number; pierce: number; touched: number[] }
+export type Warning = V & { id: number; owner: number; shape: Zone; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' }
+export type Drop = V & { id: number; kind: 'ember' | 'heart'; age: number }
+export type Player = V & { hp: number; maxHp: number; angle: number; invul: number; dash: number; dashCd: number; dashMax: number; dx: number; dz: number; cd: number; novaCd: number; novaMax: number; moving: boolean }
+export type State = { phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
+export type Input = { mx: number; mz: number; fire: boolean; aim: V | null; dash: boolean; nova: boolean }
+export const LIMIT = 10.8
+export const STAGES = [
+  { name: '雾松哨境', en: 'MISTPINE WATCH', tag: '森林', line: '沿着余火，穿过迷雾松林。' },
+  { name: '沉星祭坛', en: 'STARFALL SHRINE', tag: '遗迹', line: '破碎的石环中，星火仍在低鸣。' },
+  { name: '鹿王庭', en: 'THE ANTLER COURT', tag: '领主', line: '在苍蓝极光之下，直面霜冠鹿王。' },
+] as const
+export const blankInput = (): Input => ({ mx: 0, mz: 0, fire: false, aim: null, dash: false, nova: false })
