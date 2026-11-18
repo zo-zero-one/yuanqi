@@ -1,3 +1,5 @@
+import type { Landmark } from './landmarks'
+
 export type V = { x: number; z: number }
 export type Foe = 'hound' | 'hex' | 'brute' | 'stag' | 'moth' | 'weaver'
 export type Phase = 'fight' | 'reward' | 'won' | 'lost'
@@ -22,7 +24,7 @@ export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; t
 export type Warning = V & { id: number; owner: number; shape: Zone; inner?: number; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' | 'pollen' | 'lattice' }
 export type Drop = V & { id: number; kind: 'ember' | 'heart'; age: number }
 export type Player = V & { hp: number; maxHp: number; angle: number; invul: number; dash: number; dashCd: number; dashMax: number; dx: number; dz: number; cd: number; riposte: number; novaCd: number; novaMax: number; moving: boolean }
-export type State = { frame:FrameId; technique:Technique; art: HunterArt; element: ElementId; mastery: Mastery; beacon: Beacon | null; surge: number; arcReady: number; phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
+export type State = { landmark:Landmark|null; frame:FrameId; technique:Technique; art: HunterArt; element: ElementId; mastery: Mastery; beacon: Beacon | null; surge: number; arcReady: number; phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
 export type Input = { mx: number; mz: number; fire: boolean; aim: V | null; dash: boolean; nova: boolean; ultimate: boolean; pressed?:boolean; released?:boolean; skill?:boolean }
 export const LIMIT = 10.8
 export const STAGES = [

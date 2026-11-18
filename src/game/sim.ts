@@ -8,6 +8,7 @@ import { aimAt, nextBeat, returnWheel, steerWheel, tickTechnique } from './techn
 import type { FormCue, FrameId } from './types'
 import { FIELD, beaconFor, updateBeacon, turnGuard, guarded, breakGuard } from './field'
 import { BROODS, frontierCast, inCross } from './frontier'
+import { brushBloom, landmarkFor, strikePrism, tickLandmark } from './landmarks'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
@@ -45,6 +46,7 @@ function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6)
 }
 function wave(s:State) {
+  s.landmark=landmarkFor(s.stage)
   const kinds=rooms[s.stage][s.wave++]; const bias=random(s)*Math.PI*2
   kinds.forEach((kind,j)=>{
     if(kind==='stag') return spawn(s,kind,0,-6.6)
@@ -56,7 +58,7 @@ function wave(s:State) {
   s.between=-1
 }
 export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow'):State {
-  const s:State={ frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+  const s:State={ landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
@@ -87,6 +89,7 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
 }
 function nova(s:State) {
   const p=s.player,r=has(s,'sun')?6.4:4.6; p.novaCd=p.novaMax;effect(s,'nova',p,r,undefined,.56)
+  strikePrism(s,r)
   for(const e of s.enemies)if(dist(p,e)<r+e.radius){ breakGuard(s,e,emitter(s));shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s));hurtEnemy(s,e,has(s,'sun')?81:54,true) }
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
 }
@@ -210,12 +213,12 @@ export function step(s:State,i:Input,dt:number) {
   if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n,angle)=>hurtEnemy(s,e,n,false,angle,'heavy'),cue)}
   const heavy=tickTechnique(s,i,dt,(e,n,interrupt)=>hurtEnemy(s,e,n,interrupt,undefined,'heavy'),formSignal(s))
   if(i.nova&&p.novaCd===0)nova(s)
-  if(p.dash>0){p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt)}else{
+  if(p.dash>0){const ox=p.x,oz=p.z;p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt);brushBloom(s,ox,oz)}else{
     p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)
     if(heavy){s.technique.buffer=s.technique.beat=s.technique.window=0;attack(s,i,'release')}
     else if((i.fire||s.technique.buffer>0)&&p.cd===0)attack(s,i.aim||!s.technique.bufferAim?i:{...i,aim:s.technique.bufferAim},nextBeat(s)?'finisher':undefined);else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
-  driveEnemies(s,dt);resolveWarnings(s,dt);advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
+  tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   updateBeacon(s,dt,emitter(s))
   const remain:Drop[]=[];for(const d of s.drops){d.age+=dt;let r=dist(d,p);if(r<4.15&&d.age>.16){const t=Math.min(1,dt*8);d.x+=(p.x-d.x)*t;d.z+=(p.z-d.z)*t;r=dist(d,p)}if(r<.6&&d.age>.14)pick(s,d);else remain.push(d)}s.drops=remain

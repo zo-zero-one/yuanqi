@@ -5,6 +5,7 @@ import { fieldShape, KIT_INK, WHEEL_MESH, type FieldShape, type SilkMesh } from 
 import { chargeMarks, flightMarks, formMarks, paintForm, type FormBrush } from './formMotion'
 import { FIELD } from './field'
 import { paintFrontier } from './frontierArt'
+import { paintLandmark, paintDischarge } from './landmarkArt'
 import { paintArt } from './artMotion'
 import type { Effect, Foe, State, V } from './types'
 
@@ -178,6 +179,7 @@ export class WorldView {
     const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if(f.frontierCue==='bloom'||f.frontierCue==='prism'){paintDischarge(this.brush,f,this.motion);return}
     if(f.frontierCue){paintFrontier(this.brush,f,this.motion);return}
     if(f.formCue){paintForm(this.brush,formMarks(f,s.element,this.motion));return}
     if(k==='invoke'||k==='impact')return
@@ -210,10 +212,11 @@ export class WorldView {
     this.contacts.clear();for(const f of s.fx)if(f.contact&&f.contact.tone!=='guard'&&f.age<.16){const old=this.contacts.get(f.contact.target);if(!old||old.age>f.age||f.contact.tone==='heavy')this.contacts.set(f.contact.target,f)}
     for(const w of s.warnings){const progress=1-clamp(w.time/Math.max(.001,w.total)),color=w.dodged?jade:w.pattern==='volley'?'#f078b8':'#ff775c',a=Math.atan2(w.dx,w.dz)
       if(w.shape==='ring')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius),color,6,progress,(w.inner??0)/w.radius)
-      else if(w.shape==='cross'){for(const axis of [a,a+Math.PI/2])this.danger.put(frame(w.x,.079,w.z,2*w.radius,1,w.length,axis),'#ef7998',2,progress,w.radius,w.length)}
+      else if(w.shape==='cross'){for(const axis of [a,a+Math.PI/2])this.danger.put(frame(w.x,.079,w.z,2*w.radius,1,w.length,axis),w.dodged?jade:'#ef7998',2,progress,w.radius,w.length)}
       else if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
+    if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
     for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
       if(!hostile&&(sh.wheel||sh.flourish)){
