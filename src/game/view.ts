@@ -3,6 +3,7 @@ import { itemArt, sculpt, TAU, type Model } from './art'
 import { scenery } from './environment'
 import { fieldShape, KIT_INK, type FieldShape } from './fieldArt'
 import { FIELD } from './field'
+import { paintArt, type ArtBrush } from './artMotion'
 import type { Effect, Foe, State, V } from './types'
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
@@ -66,13 +67,14 @@ const groundCode=`vec2 p=coord*2.-1.;float r=length(p);float aa=max(fwidth(r),.0
 function groundQuad(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));g.setIndex([0,2,1,0,3,2]);return g}
 const amber='#ffcc78',ivory='#fff2bf',rose='#ff657d',jade='#8bf1d6'
 const tall:Record<Foe,number>={hound:1.26,hex:2.14,brute:2.31,stag:3.65}
-const sparkColor:Record<Effect['kind'],string>={muzzle:ivory,hit:'#ffe7a9',kill:'#eda88d',dash:'#ec9f64',perfect:jade,nova:'#ffc575',hurt:'#ff727e',spawn:'#b3a0cb',heal:'#c7f8bc',blast:'#ff9479',clear:'#ffdb92'}
+const sparkColor:Record<Effect['kind'],string>={muzzle:ivory,hit:'#ffe7a9',kill:'#eda88d',dash:'#ec9f64',perfect:jade,nova:'#ffc575',hurt:'#ff727e',spawn:'#b3a0cb',heal:'#c7f8bc',blast:'#ff9479',clear:'#ffdb92',invoke:'#e6d4a0',impact:'#fff1c5'}
 
 export class WorldView {
   private renderer:T.WebGLRenderer;private scene=new T.Scene();private camera=new T.OrthographicCamera(-13,13,10.5,-10.5,.1,115)
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
-  private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  private field:Record<FieldShape,Batch>
+  private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
+  private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
+  private brush:ArtBrush={ring:(...p)=>this.ring(...p),glow:(...p)=>this.glow(...p),shard:(x,y,z,w,h,d,a,b,c,ink)=>this.field.shard.put(frame(x,y,z,w,h,d,a,b,c),ink)}
   private stage=-1;private land?:ReturnType<typeof scenery>;private time=0;private elapsed=-1;private cx=0;private cz=0;private span=21;private width=0;private height=0;private dpr=0;private mobile=false;private software=false;private freed=false
   private trails=Array.from({length:18},()=>({x:0,z:0,a:0,t:-100}));private trailAt=0;private lastTrail=-100
   private walkers=new Map<number,{x:number;z:number;speed:number;tick:number}>();private tick=0
@@ -93,7 +95,7 @@ export class WorldView {
     const item=(name:keyof typeof this.shapes,n:number)=>batch(itemArt(name),lit,n)
     this.shapes={arrow:item('arrow',128),curse:item('curse',128),ember:item('ember',96),heart:item('heart',48),spark:item('spark',512)}
     const shape=(k:FieldShape,n:number,metal=false)=>batch(fieldShape(k),metal?skin:lit,n);this.field={rimeArm:shape('rimeArm',1,true),arcArm:shape('arcArm',1,true),rimeShot:shape('rimeShot',128),arcShot:shape('arcShot',128),lamp:shape('lamp',1,true),flame:shape('flame',1),guard:shape('guard',6,true),shard:shape('shard',256)}
-    this.shadows=batch(groundQuad(),sh,168,1);this.signals=batch(groundQuad(),sig,128,2);this.glows=batch(new T.PlaneGeometry(1,1),glow,512,3);this.bars=batch(new T.PlaneGeometry(1,1),flat,192)
+    this.shadows=batch(groundQuad(),sh,168,1);this.signals=batch(groundQuad(),sig,128,2);this.danger=batch(groundQuad(),sig,48,5);this.glows=batch(new T.PlaneGeometry(1,1),glow,512,3);this.bars=batch(new T.PlaneGeometry(1,1),flat,192)
     const text=numberAtlas();this.glyphs=text.tex;this.materials.push(text.mat);this.digits=batch(new T.PlaneGeometry(1,1),text.mat,160,8)
     this.resize();this.cameraPose()
   }
@@ -101,7 +103,7 @@ export class WorldView {
     if(w===this.width&&h===this.height&&Math.abs(ratio-this.dpr)<.001)return false
     this.width=w;this.height=h;this.dpr=ratio;this.renderer.setPixelRatio(ratio);this.renderer.setSize(w,h,false);return true
   }
-  private cameraPose(){const a=this.width/this.height||1;this.camera.top=this.span/2;this.camera.bottom=-this.camera.top;this.camera.right=this.camera.top*a;this.camera.left=-this.camera.right;this.camera.updateProjectionMatrix();this.camera.position.set(this.cx,28,this.cz+17.5);this.camera.lookAt(this.cx,0,this.cz);this.camera.updateMatrixWorld()}
+  private cameraPose(){const a=this.width/this.height||1;this.camera.top=this.span/2;this.camera.bottom=-this.camera.top;this.camera.right=this.camera.top*a;this.camera.left=-this.camera.right;this.camera.updateProjectionMatrix();this.camera.position.set(this.cx,28,this.cz+17.5);this.camera.lookAt(this.cx,0,this.cz);this.camera.updateMatrixWorld();this.aimCamera.copy(this.camera,false)}
   private cameraFor(s:State,dt:number,snap:boolean){const p=s.player,a=this.width/this.height,near=s.enemies.reduce<typeof s.enemies[number]|undefined>((best,e)=>!best||e.kind==='stag'||best.kind!=='stag'&&Math.hypot(e.x-p.x,e.z-p.z)<Math.hypot(best.x-p.x,best.z-p.z)?e:best,undefined)
     const portrait=a<.96,wish=Math.max(s.stage===2?23.3:22.65,(portrait?15.1:17.5)/a),gap=near?Math.abs(near.x-p.x):0,span=Math.max(wish,near?Math.min((gap+4.3)/a,24.6/a):0)
     this.span=snap?span:this.span+(span-this.span)*(1-Math.exp(-5*dt));const half=this.span*a*.5,deep=this.span*.5/.848
@@ -112,7 +114,7 @@ export class WorldView {
     const follow=snap?1:1-Math.exp(-8*dt);this.cx+=(x-this.cx)*follow;this.cz+=(z-this.cz)*follow;this.cameraPose()
   }
   aim(clientX:number,clientY:number):V|null {if(this.freed||!Number.isFinite(clientX+clientY))return null;const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height||clientX<r.left||clientY<r.top||clientX>r.right||clientY>r.bottom)return null
-    this.point.set((clientX-r.left)/r.width*2-1,1-(clientY-r.top)/r.height*2);this.ray.setFromCamera(this.point,this.camera);return this.ray.ray.intersectPlane(groundPlane,hit)?{x:hit.x,z:hit.z}:null
+    this.point.set((clientX-r.left)/r.width*2-1,1-(clientY-r.top)/r.height*2);this.ray.setFromCamera(this.point,this.aimCamera);return this.ray.ray.intersectPlane(groundPlane,hit)?{x:hit.x,z:hit.z}:null
   }
   private billboard(x:number,y:number,z:number,w:number,h:number){dummy.position.set(x,y,z);dummy.quaternion.copy(this.camera.quaternion);dummy.scale.set(w,h,1);dummy.updateMatrix();return dummy.matrix}
   private glow(x:number,y:number,z:number,size:number,color:string,alpha:number){this.glows.put(this.billboard(x,y,z,size,size),color,alpha)}
@@ -123,9 +125,10 @@ export class WorldView {
   }
   private player(s:State,dt:number){const p=s.player,t=this.time,walk=p.moving?1:0,dash=p.dash>0,step=Math.sin(t*13.5)*walk,jump=.043*Math.abs(step);let recoil=0,flash=0
     for(const f of s.fx){if(f.kind==='muzzle')recoil=Math.max(recoil,(1-clamp(f.age/f.life))**2);if(f.kind==='hurt')flash=Math.max(flash,(1-clamp(f.age/f.life))*(.48+.44*Math.cos(f.age*33)))}
+    const cast=s.art.cast,wind=cast?.strokes[0].due??1,raise=!cast||!this.motion?0:cast.age<wind?Math.sin(cast.age/wind*Math.PI*.5):Math.max(0,1-(cast.age-wind)/.24)
     const fwd=p.dx*Math.sin(p.angle)+p.dz*Math.cos(p.angle),side=p.dx*Math.cos(p.angle)-p.dz*Math.sin(p.angle),sz=1.14
-    pose.position.set(p.x,.018+jump+(dash?.04:0),p.z);pose.rotation.set(dash?fwd*.32:walk*.065-recoil*.063,p.angle,dash?-side*.30:step*.038,'YXZ');pose.scale.setScalar(sz);pose.updateMatrix()
-    const body=this.actors.ranger;this.part(body[0],flash);this.part(body[1],flash,-.13,.53,0,step*.53+(dash?.35:0));this.part(body[2],flash,.13,.53,0,-step*.53-(dash?.23:0));this.part(s.element==='cinder'?body[3]:this.field[s.element==='rime'?'rimeArm':'arcArm'],flash,0,.93,.20,-recoil*.22,0,0,0,0,-recoil*.15);this.part(body[4],flash,0,1.15,-.17,.08*Math.sin(t*4.6)+walk*.14+(dash?.46:0),step*.09)
+    pose.position.set(p.x,.018+jump+(dash?.04:0),p.z);pose.rotation.set(dash?fwd*.32:walk*.065-recoil*.063-raise*.16,p.angle,dash?-side*.30:step*.038,'YXZ');pose.scale.setScalar(sz);pose.updateMatrix()
+    const body=this.actors.ranger;this.part(body[0],flash);this.part(body[1],flash,-.13,.53,0,step*.53+(dash?.35:0));this.part(body[2],flash,.13,.53,0,-step*.53-(dash?.23:0));this.part(s.element==='cinder'?body[3]:this.field[s.element==='rime'?'rimeArm':'arcArm'],flash,0,.93,.20,-recoil*.22-raise*.7,0,-raise*.12,0,raise*.10,-recoil*.15);this.part(body[4],flash,0,1.15,-.17,.08*Math.sin(t*4.6)+walk*.14+(dash?.46:0)+raise*.35,step*.09+raise*.11)
     this.shadow(p.x+.038,p.z+.045,1.19,1.26,p.angle,.66);this.signals.put(frame(p.x,.063,p.z,1.97,1,1.97,p.angle),p.invul>.04?ivory:'#f9c96d',4,.86)
     if(dash&&dt>0&&t-this.lastTrail>.022){this.lastTrail=t;const tr=this.trails[this.trailAt++%this.trails.length];tr.x=p.x;tr.z=p.z;tr.a=Math.atan2(p.dx,p.dz);tr.t=t}
     for(const tr of this.trails){const age=t-tr.t;if(age<0||age>.29)continue;const f=1-age/.29,dx=Math.cos(tr.a)*.23,dz=-Math.sin(tr.a)*.23;for(const d of [-1,1])this.shapes.spark.put(frame(tr.x+d*dx,.33+.18*f,tr.z+d*dz,.037*f,.04*f,.36*f,tr.a),d<0?ivory:'#fa9767');this.glow(tr.x,.58,tr.z,1.05*f,'#eaa76c',f*.42)}
@@ -134,7 +137,8 @@ export class WorldView {
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=clamp(e.flash/.12),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
       const hover=k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
-      pose.position.set(e.x,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045),e.z);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
+      const contact=this.contacts.get(e.id),magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
+      pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
       for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
       if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
@@ -157,12 +161,16 @@ export class WorldView {
     const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if(k==='invoke'||k==='impact')return
     if(f.cue){this.reaction(f,u);return}
     if((k==='hit'||k==='hurt'||k==='heal')&&f.value){
-      const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>e.kind==='stag'&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?4:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
-      for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:bold?'#ffdf8c':'#fff6df',glyph,fade)}
+      const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.contact?.tone==='heavy'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>e.kind==='stag'&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?4:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
+      for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:f.contact?.tone==='guard'?'#b0babe':bold?'#ffdf8c':'#fff6df',glyph,fade)}
     }
     if(k==='muzzle'){const dx=Math.sin(s.player.angle),dz=Math.cos(s.player.angle),xx=x+dx*.93,zz=z+dz*.93;this.glow(xx,1.10,zz,1.35*a+.25,c,.84*a);this.shapes.spark.put(frame(xx,1.08,zz,.11*a,.12*a,.32*a,s.player.angle),ivory);return}
+    if(k==='hit'&&f.contact){if(f.contact.tone==='guard')return;const heavy=f.contact.tone==='heavy',burst=1-clamp(f.age/(heavy?.21:.14)),dir=f.contact.angle
+      for(let i=-1;i<=1&&burst>0;i++){const g=dir+i*.48,r=(heavy?.48:.30)+(1-burst)*.45;this.field.shard.put(frame(x+Math.sin(g)*r,.84+Math.abs(i)*.16,z+Math.cos(g)*r,.054*burst,.066*burst,(heavy?.62:.32)*burst,g,-.17),i?ivory:KIT_INK[s.element])}
+    }
     if(k==='hit')this.glow(x,.72,z,1.32*a+.2,c,a*.78)
     const ground=k!=='hit'&&k!=='dash';if(ground){const wave=k==='spawn'?.45+.6*u:k==='heal'?.32+.58*u:.13+.87*(1-a*a);this.ring(x,z,Math.max(.25,sz)*wave,c,a**.68,k==='nova'||k==='blast'?.032:.045,f.id);if(k==='nova'||k==='perfect'||k==='clear')this.ring(x,z,sz*(.06+.80*u),k==='perfect'?jade:ivory,a*.8,.019,-t*.2)}
     const n=k==='nova'?26:k==='clear'?22:k==='blast'?16:k==='hit'?7:k==='dash'?6:k==='spawn'?8:12
@@ -173,13 +181,14 @@ export class WorldView {
   }
   draw(s:State,dt:number):void {if(this.freed)return;dt=Number.isFinite(dt)?clamp(dt,0,.13):0;const stage=clamp(Math.floor(s.stage),0,2),fresh=stage!==this.stage||s.elapsed<this.elapsed
     if(stage!==this.stage){if(this.land){this.scene.remove(this.land.root);this.land.dispose()}this.stage=stage;this.land=scenery(stage);this.scene.add(this.land.root);this.scene.background=new T.Color(this.land.sky);this.scene.fog=new T.Fog(this.land.mist,43,65);this.rim.color.set(stage===1?'#dbb6f4':stage===2?'#92eedc':'#b2ddd6');this.sun.color.set(stage===1?'#ffdfda':stage===2?'#fff0d6':'#ffe4bf')}
-    if(fresh){this.time=0;this.walkers.clear();this.lastTrail=-100;for(const tr of this.trails)tr.t=-100}this.elapsed=s.elapsed;this.time+=dt;const t=this.time,resize=this.resize();this.cameraFor(s,dt,resize||fresh);if(this.motion){let impact=0;for(const f of s.fx){if(f.age<.16&&(f.kind==='hurt'||f.kind==='nova'||f.kind==='perfect'))impact=Math.max(impact,(1-f.age/.16)**2*(f.kind==='hurt'?.14:.075))}if(impact){this.camera.position.x+=Math.sin(t*91)*impact;this.camera.position.z+=Math.sin(t*72)*impact*.66;this.camera.updateMatrixWorld()}}this.land!.update(t)
+    if(fresh){this.time=0;this.walkers.clear();this.lastTrail=-100;for(const tr of this.trails)tr.t=-100}this.elapsed=s.elapsed;this.time+=dt;const t=this.time,resize=this.resize();this.cameraFor(s,dt,resize||fresh);if(this.motion){let impact=0;for(const f of s.fx){if(f.age<.16){const force=f.kind==='impact'?.18:f.kind==='hurt'?.14:f.kind==='nova'||f.kind==='perfect'?.075:f.contact?.tone==='heavy'?.052:0;impact=Math.max(impact,(1-f.age/.16)**2*force)}}if(impact){this.camera.position.x+=Math.sin(t*91)*impact;this.camera.position.z+=Math.sin(t*72)*impact*.66;this.camera.updateMatrixWorld()}}this.land!.update(t)
     for(const b of this.batches)b.n=0
+    this.contacts.clear();for(const f of s.fx)if(f.contact&&f.contact.tone!=='guard'&&f.age<.16){const old=this.contacts.get(f.contact.target);if(!old||old.age>f.age||f.contact.tone==='heavy')this.contacts.set(f.contact.target,f)}
     for(const w of s.warnings){const progress=1-clamp(w.time/Math.max(.001,w.total)),color=w.dodged?jade:w.pattern==='volley'?'#f078b8':'#ff775c',a=Math.atan2(w.dx,w.dz)
-      if(w.shape==='disc')this.signals.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
-      else {const l=Math.max(.015,w.length);this.signals.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
+      if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
+      else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
-    this.lamp(s);this.player(s,dt);this.enemy(s,dt)
+    this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
     for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
       const bolt=hostile?this.shapes.curse:s.element==='cinder'?this.shapes.arrow:this.field[s.element==='rime'?'rimeShot':'arcShot'];bolt.put(frame(sh.x,y,sh.z,sz,sz,sz,a,0,hostile?t*7:0));this.glow(sh.x,y,sh.z,hostile?1.15:.69,hostile?rose:KIT_INK[s.element],hostile?.68:.49)
       if(sh.charged){for(let j=0;j<5;j++){const d=j*.31;this.glow(sh.x-Math.sin(a)*d,y,sh.z-Math.cos(a)*d,1.05-j*.11,jade,.78-j*.11)}}

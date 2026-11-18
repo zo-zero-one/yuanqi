@@ -4,22 +4,26 @@ export type Phase = 'fight' | 'reward' | 'won' | 'lost'
 export type Mode = 'hunt' | 'nightmare'
 export type Zone = 'disc' | 'lane'
 export type ElementId = 'cinder' | 'rime' | 'arc'
+export type ArtStroke = { at: V; due: number; done: boolean; target?: number; missed?: boolean }
+export type ArtCast = { element: ElementId; origin: V; angle: number; age: number; strokes: ArtStroke[] }
+export type HunterArt = { focus: number; uses: number; cast: ArtCast | null }
 export type FieldCue = 'ignition' | 'shatter' | 'chain' | 'beacon' | 'parry' | 'break'
 export type Beacon = V & { radius: number; progress: number; lit: boolean }
 export type Mastery = { procs: number; beacons: number; breaks: number }
-export type FX = 'muzzle' | 'hit' | 'kill' | 'dash' | 'perfect' | 'nova' | 'hurt' | 'spawn' | 'heal' | 'blast' | 'clear'
-export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; cue?: FieldCue; to?: V }
+export type FX = 'muzzle' | 'hit' | 'kill' | 'dash' | 'perfect' | 'nova' | 'hurt' | 'spawn' | 'heal' | 'blast' | 'clear' | 'invoke' | 'impact'
+export type Contact = { target: number; angle: number; tone: 'light' | 'heavy' | 'guard' }
+export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; contact?: Contact; cue?: FieldCue; to?: V }
 export type Entity = V & { id: number; kind: Foe; hp: number; maxHp: number; angle: number; flash: number; cooldown: number; wind: number; turn: number; radius: number; stun: number; target: V; heat: number; chill: number; elite: boolean; guard: number; guardAngle: number }
 export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; ttl: number; damage: number; radius: number; pierce: number; touched: number[]; charged?: boolean; primary?: boolean }
 export type Warning = V & { id: number; owner: number; shape: Zone; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' }
 export type Drop = V & { id: number; kind: 'ember' | 'heart'; age: number }
 export type Player = V & { hp: number; maxHp: number; angle: number; invul: number; dash: number; dashCd: number; dashMax: number; dx: number; dz: number; cd: number; riposte: number; novaCd: number; novaMax: number; moving: boolean }
-export type State = { element: ElementId; mastery: Mastery; beacon: Beacon | null; surge: number; arcReady: number; phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
-export type Input = { mx: number; mz: number; fire: boolean; aim: V | null; dash: boolean; nova: boolean }
+export type State = { art: HunterArt; element: ElementId; mastery: Mastery; beacon: Beacon | null; surge: number; arcReady: number; phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
+export type Input = { mx: number; mz: number; fire: boolean; aim: V | null; dash: boolean; nova: boolean; ultimate: boolean }
 export const LIMIT = 10.8
 export const STAGES = [
   { name: '雾松哨境', en: 'MISTPINE WATCH', tag: '森林', line: '沿着余火，穿过迷雾松林。' },
   { name: '沉星祭坛', en: 'STARFALL SHRINE', tag: '遗迹', line: '破碎的石环中，星火仍在低鸣。' },
   { name: '鹿王庭', en: 'THE ANTLER COURT', tag: '领主', line: '在苍蓝极光之下，直面霜冠鹿王。' },
 ] as const
-export const blankInput = (): Input => ({ mx: 0, mz: 0, fire: false, aim: null, dash: false, nova: false })
+export const blankInput = (): Input => ({ mx: 0, mz: 0, fire: false, aim: null, dash: false, nova: false, ultimate: false })

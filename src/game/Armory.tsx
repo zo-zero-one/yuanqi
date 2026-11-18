@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Anvil, ArrowRight, Check, Flame, Snowflake, Zap } from 'lucide-react'
 import { ARMAMENTS, ELEMENTS } from './arsenal'
+import { ARTS } from './skills'
 import type { ElementId } from './types'
 import './armory.css'
 
@@ -13,5 +14,5 @@ function Plate({ id }: {id:ElementId}) {
 }
 export function Armory({current,equip}:{current:ElementId;equip:(id:ElementId)=>void}){
   const [id,set]=useState(current),kit=ARMAMENTS[id],Mark=KIT_MARK[id]
-  return <div className="ew-armory" style={{'--kit':kit.color} as CSSProperties}><div className="ew-eyebrow"><i/> HUNTER’S WORKSHOP</div><h2 id="ew-dialog-title">猎装工坊</h2><p className="ew-lead">三把弩，三种出手时机。点选查看，整备后从营地出征。</p><div className="ew-forge-list" role="group" aria-label="选择猎装">{ELEMENTS.map(k=>{const M=KIT_MARK[k];return <button type="button" key={k} aria-pressed={id===k} onClick={()=>set(k)} data-kit={k}><M size={17}/><span>{ARMAMENTS[k].name}</span>{current===k&&<Check size={12} aria-label="已装备"/>}</button>})}</div><div className="ew-forge-blueprint"><small>FIELD ARMOURY <i>/</i> {codes[id]}</small><Plate id={id}/><span>{kit.en}</span></div><div className="ew-forge-spec"><Mark size={20}/><h3>{kit.name}</h3><strong>{kit.role}</strong></div><p className="ew-kit-rule">{kit.action}</p><p className="ew-kit-tip">猎人笔记　{kit.hint}</p><button className="ew-forge-equip" onClick={()=>equip(id)}><Anvil size={17}/>{current===id?'保持装备，返回营地':'装备'+kit.name}<ArrowRight size={16}/></button></div>
+  return <div className="ew-armory" style={{'--kit':kit.color} as CSSProperties}><div className="ew-eyebrow"><i/> HUNTER’S WORKSHOP</div><h2 id="ew-dialog-title">猎装工坊</h2><p className="ew-lead">三把弩，三种出手时机。点选查看，整备后从营地出征。</p><div className="ew-forge-list" role="group" aria-label="选择猎装">{ELEMENTS.map(k=>{const M=KIT_MARK[k];return <button type="button" key={k} aria-pressed={id===k} onClick={()=>set(k)} data-kit={k}><M size={17}/><span>{ARMAMENTS[k].name}</span>{current===k&&<Check size={12} aria-label="已装备"/>}</button>})}</div><div className="ew-forge-blueprint"><small>FIELD ARMOURY <i>/</i> {codes[id]}</small><Plate id={id}/><span>{kit.en}</span></div><div className="ew-forge-spec"><Mark size={20}/><h3>{kit.name}</h3><strong>{kit.role}</strong></div><p className="ew-kit-rule">{kit.action}</p><p className="ew-kit-tip">猎人笔记　{kit.hint}</p><p className="ew-kit-rule"><b>R · {ARTS[id].name}</b>　{ARTS[id].hint}</p><button className="ew-forge-equip" onClick={()=>equip(id)}><Anvil size={17}/>{current===id?'保持装备，返回营地':'装备'+kit.name}<ArrowRight size={16}/></button></div>
 }

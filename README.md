@@ -4,7 +4,7 @@
 
 ![雾松哨境实机画面](docs/mistpine.webp)
 
-工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
+工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
 ## Project Notes · 怎么玩
 
@@ -16,14 +16,20 @@
 | 连射 | 按住 J 自动锁敌，或按住鼠标左键朝光标射击 | 按住射击 |
 | 闪避 | 空格；无移动输入时沿面向突进 | 闪避按钮 |
 | 余火震荡 | E | 震荡按钮 |
+| 猎印终式 | R（猎意满时） | 点右下方猎印 |
 | 暂停 | Esc；失焦、切后台也会暂停 | 右上角暂停 |
 
 - **猎装工坊：** 火弩朝同一目标累计三支主箭引爆；霜弩先标记，再近身震荡碎冰；雷弩先闪避，再用主箭跳电。三把弩从第一局起都能选，重试会保留装备。
+- **猎印终式：** 主箭真正造成伤害、完美闪避都能积攒猎意。满印后可留到下一区域，也可边走边放：火弩「坠日」轰击一片地面，霜弩「霜脊」给直线敌人留下寒印，雷弩「巡雷」逐个追击。射击、闪避与震荡仍可照常使用。
 - **战场取舍：** 前两区的青焰灯台可以跳过。战斗中守圈两秒，回 18 生命并获得六秒疾射；遇到盾誓岩卫，绕侧输出或用震荡、烬返破盾。
 - **烬返反击：** 最后一刻穿过预警或擦过敌弹，震荡立刻就绪；3 秒内下一发主箭获得三倍伤害和贯穿能力。普通闪避同样可用来拉开距离。
 - **近身的理由：** 震荡可打断蓄力、清掉附近弹幕；靠近余烬会吸取它们并缩短震荡冷却。双生箭羽的侧箭也能在近距离打中同一目标。
 - **战斗遗物：** 六件遗物分别改变散射、穿透、射速、震荡、闪避和续航；一局最多携行两件。层末回血，不必为了捡最后一枚余烬而拖延清场。
 - **存档：** 只在胜负结算时写入战绩，保留最近 25 局与累计统计；中途退出不计。设置和记录使用当前浏览器的 `localStorage`，不上传，也不跨设备同步。当前进行中的战局不支持断点续玩。
+
+**猎印终式实机慢放：** [观看三种大招的 MP4](docs/hunter-arts.mp4)（无声；游戏内有独立起势和命中音效）。
+
+![坠日、霜脊、巡雷在生产构建中的释放画面](docs/hunter-arts.webp)
 
 ![霜冠鹿王实机画面](docs/frostcrown.webp)
 
@@ -43,17 +49,20 @@ bun run build
 python scripts/browser_smoke.py
 python scripts/browser_win.py
 python scripts/browser_forge.py
+python scripts/browser_skills.py
 ```
 
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。
 
 - `browser_forge.py`：用实际装备入口、移动与触屏操作检查点灯奖励、雷弩充放电、重试和本机战绩。
+- `browser_skills.py`：通过实际连射蓄满猎意，逐把武装检查终式起势、失焦暂停、释放、战绩与重试；触屏另查 320 像素宽和横屏操作区。
 
 | 位置 | 职责 |
 | --- | --- |
 | `src/game/types.ts`、`sim.ts`、`sim.test.ts` | 状态协议；可播种、可无界面测试的固定步长规则与碰撞检测 |
 | `art.ts`、`environment.ts`、`view.ts`（均在 `src/game/`） | 原创分部件模型、三套地貌、实例化渲染、预警、投射物、打击数字与镜头 |
+| `src/game/skills.ts`、`artMotion.ts`、`ArtSeal.tsx` | 终式施放与命中时序、三种实时演出、猎意和触屏猎印 |
 | `src/game/Play.tsx`、`play.css` | 60 Hz 模拟、键鼠和多点触控、HUD、暂停与结算 |
 | `src/game/Camp.tsx`、`camp.css`、`logbook.ts` | 营地、手册、难度、图鉴与本机档案 |
 | `src/game/sound.ts` | 实时合成音效与三套分区域配乐；尊重静音、暂停和首次用户手势 |
@@ -62,6 +71,6 @@ python scripts/browser_forge.py
 
 ## 素材
 
-- `public/art/`：本项目生成、剪裁与压缩的营地主视觉和三张区域插画，随仓库本地提供。两张 README 配图均截自可玩构建。
+- `public/art/`：本项目生成、剪裁与压缩的营地主视觉和三张区域插画，随仓库本地提供。README 的战场截图、终式三联图与实机短片均取自可玩构建。
 - 角色、树木、鹿角、遗迹、地形材质、粒子、乐句和音效均由项目代码生成；没有使用《元气骑士前传》的模型、贴图、角色或音频。
 - 标题字体 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) 以 WOFF2 子集随包提供；SIL Open Font License 在 `public/fonts/`。界面图标使用 Lucide。
