@@ -27,6 +27,10 @@
 - **战斗遗物：** 六件遗物分别改变散射、穿透、射速、震荡、闪避和续航；一局最多携行两件。层末回血，不必为了捡最后一枚余烬而拖延清场。
 - **存档：** 只在胜负结算时写入战绩，保留最近 25 局与累计统计；中途退出不计。设置和记录使用当前浏览器的 `localStorage`，不上传，也不跨设备同步。当前进行中的战局不支持断点续玩。
 
+**猎印终式实机慢放：** [观看三种大招的 MP4](docs/hunter-arts.mp4)（无声；游戏内有独立起势和命中音效）。
+
+![坠日、霜脊、巡雷在生产构建中的释放画面](docs/hunter-arts.webp)
+
 ![霜冠鹿王实机画面](docs/frostcrown.webp)
 
 ## 开发与验证
@@ -58,6 +62,7 @@ python scripts/browser_skills.py
 | --- | --- |
 | `src/game/types.ts`、`sim.ts`、`sim.test.ts` | 状态协议；可播种、可无界面测试的固定步长规则与碰撞检测 |
 | `art.ts`、`environment.ts`、`view.ts`（均在 `src/game/`） | 原创分部件模型、三套地貌、实例化渲染、预警、投射物、打击数字与镜头 |
+| `src/game/skills.ts`、`artMotion.ts`、`ArtSeal.tsx` | 终式施放与命中时序、三种实时演出、猎意和触屏猎印 |
 | `src/game/Play.tsx`、`play.css` | 60 Hz 模拟、键鼠和多点触控、HUD、暂停与结算 |
 | `src/game/Camp.tsx`、`camp.css`、`logbook.ts` | 营地、手册、难度、图鉴与本机档案 |
 | `src/game/sound.ts` | 实时合成音效与三套分区域配乐；尊重静音、暂停和首次用户手势 |
@@ -66,6 +71,6 @@ python scripts/browser_skills.py
 
 ## 素材
 
-- `public/art/`：本项目生成、剪裁与压缩的营地主视觉和三张区域插画，随仓库本地提供。两张 README 配图均截自可玩构建。
+- `public/art/`：本项目生成、剪裁与压缩的营地主视觉和三张区域插画，随仓库本地提供。README 的战场截图、终式三联图与实机短片均取自可玩构建。
 - 角色、树木、鹿角、遗迹、地形材质、粒子、乐句和音效均由项目代码生成；没有使用《元气骑士前传》的模型、贴图、角色或音频。
 - 标题字体 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) 以 WOFF2 子集随包提供；SIL Open Font License 在 `public/fonts/`。界面图标使用 Lucide。
