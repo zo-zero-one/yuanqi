@@ -1,0 +1,57 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Compass, Crown, Crosshair, Flag, Flame, Footprints, Gamepad2, History, Landmark, Map, Maximize, Minimize, Moon, Mouse, Mountain, ScrollText, Shield, Sparkles, Swords, Tent, Trees, Trophy, Volume2, VolumeX, Wind, X } from 'lucide-react'
+import { STAGES, type Mode, type State } from './types'
+import { RELICS } from './sim'
+import { addEntry, duration, loadBook, pref, savePref } from './logbook'
+import { muteSound, sound, unlockSound } from './sound'
+import './camp.css'
+const Play = lazy(() => import('./Play'))
+const locations = [
+  { bio:'森林哨站的炉火熄灭了。雾下的群兽正沿旧巡道逼近，林深处偶尔闪过巡林人的灯。', tactic:'影狼会沿直线扑咬。看准它蓄力时的红线，向侧面闪避。', threat:'影狼 · 咒灵 · 岩卫', icon:Trees, rune:'I', tint:'fir' },
+  { bio:'陨星击碎了林间圣所。如今符文依然旋转，游荡的咒灵与岩卫守着通往王庭的石阶。', tactic:'先击破远程咒灵。岩卫砸地前贴近释放余火震荡，可以打断攻击。', threat:'咒灵 · 岩卫 · 影狼', icon:Landmark, rune:'II', tint:'star' },
+  { bio:'长冬的主人立在月光之下。它每一次低头，都让林中的古树随之弯腰。', tactic:'横移避开鹿角冲锋；生命降至约一半后，留意接连落下的冰印与扇形弹幕。', threat:'领主 · 霜冠鹿王', icon:Crown, rune:'III', tint:'ice' },
+] as const
+const controls = [['W A S D','移动','方向键同样可用。与兽群保持距离。'],['鼠标左键','弩箭','按住朝指针射击；按住 J 自动瞄准最近的敌人。'],['空格','闪避','沿移动方向突进。攻击命中前一瞬闪避，立即刷新余火震荡。'],['E','余火震荡','发出环形冲击，打断蓄力并清除附近敌弹。'],['Esc','暂停','调整节奏或返回营地。离开页面将自动暂停。']]
+type Panel = null | 'guide' | 'journal' | 'mode' | 'atlas' | number
+function Sigil({small=false}:{small?:boolean}) {return <svg className={small?'ew-sigil small':'ew-sigil'} viewBox="0 0 58 62" fill="none" aria-hidden="true"><path d="M29 3 23 15l2 11L12 18 4 6l3 18 12 11-16-5 9 13 12 6 5 11 5-11 12-6 9-13-16 5 12-11 3-18-8 12-13 8 2-11z" fill="currentColor"/><path d="m29 31-6 8 6 13 6-13z" fill="#172022"/><path d="m29 34-3 6 3 6 3-6z" fill="#ee7650"/></svg>}
+function Eyebrow({children}:{children:React.ReactNode}){return <div className="ew-eyebrow"><i/>{children}</div>}
+const modeTitle=(m:Mode)=>m==='hunt'?'标准狩猎':'梦魇狩猎'
+export default function Camp() {
+  const [play,setPlay]=useState(false),[panel,setPanel]=useState<Panel>(null),[guide,setGuide]=useState<'controls'|'relics'>('controls'),[mode,setMode]=useState<Mode>(()=>pref('mode','hunt')==='nightmare'?'nightmare':'hunt'),[muted,setMuted]=useState(()=>pref('mute','0')==='1'),[book,setBook]=useState(loadBook),[full,setFull]=useState(false),[notice,setNotice]=useState('')
+  const dialog=useRef<HTMLDialogElement>(null),bookRef=useRef(book)
+  useEffect(()=>{muteSound(muted)},[muted])
+  useEffect(()=>{const change=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change)},[])
+  useEffect(()=>{const d=dialog.current;if(!d)return;if(panel!==null&&!d.open)d.showModal();if(panel===null&&d.open)d.close()},[panel])
+  useEffect(()=>{if(!notice)return;const id=setTimeout(()=>setNotice(''),3500);return()=>clearTimeout(id)},[notice])
+  function cue(){unlockSound();sound('click')}
+  function open(p:Panel){cue();setPanel(p)}
+  function toggleMute(){const next=!muted;setMuted(next);savePref('mute',next?'1':'0');muteSound(next);if(!next){unlockSound();sound('select')}}
+  function start(){unlockSound();sound('select');setPanel(null);setPlay(true)}
+  function finish(s:State){const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)}
+  async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
+  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play mode={mode} muted={muted} onMute={toggleMute} onFinish={finish} onExit={()=>setPlay(false)}/></Suspense>
+  const region=typeof panel==='number'?locations[panel]:null
+  return <div className="ew-camp">
+    <header className="ew-head"><div className="ew-wrap ew-head-inner"><button type="button" className="ew-brand" onClick={()=>open(null)} aria-label="逐烬，返回营地"><Sigil/><span><b>逐烬</b><small>EMBERWARD</small></span></button>
+      <nav aria-label="营地导航"><button className={panel!=='journal'&&panel!=='guide'?'active':''} onClick={()=>open(null)}><Tent/>远征营地</button><button className={panel==='guide'?'active':''} onClick={()=>open('guide')}><BookOpen/>猎人手册</button><button className={panel==='journal'?'active':''} onClick={()=>open('journal')}><ScrollText/>远征记录</button></nav>
+      <div className="ew-tools"><span className="ew-online"><i/>营地在线</span><button onClick={toggleMute} aria-label={muted?'开启声音':'关闭声音'} title={muted?'开启声音':'关闭声音'}>{muted?<VolumeX/>:<Volume2/>}</button><button onClick={zoom} title={full?'退出全屏':'全屏'} aria-label={full?'退出全屏':'全屏'}>{full?<Minimize/>:<Maximize/>}</button></div></div></header>
+    <main>
+      <section className="ew-hero" aria-label="逐烬，苍青边境"><div className="ew-scape"/><div className="ew-veil"/><div className="ew-motes" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{left:`${(13+i*17)%91}%`,top:`${30+(i*19)%65}%`,animationDelay:`-${i*1.3}s`}}/>)}</div>
+        <div className="ew-wrap ew-hero-inner"><div className="ew-hero-copy"><div className="ew-vol"><span className="ew-star">✧</span> 第一卷 <i/> 苍青边境</div><h1>逐烬</h1><div className="ew-english">EMBERWARD</div><div className="ew-orn" aria-hidden="true"><i/><b/> <i/></div><p>极光之下，古老的鹿王已经苏醒。<br/>披上斗篷，执弩入林，寻回最后一簇余火。</p>
+        <div className="ew-actions"><button className="ew-launch" onClick={start}><Swords size={21}/><strong>开始远征</strong><ArrowRight size={19}/></button><button className="ew-difficulty" onClick={()=>open('mode')}><Shield size={17}/>{modeTitle(mode)}<ChevronDown size={14}/></button></div></div>
+        <div className="ew-art-label" aria-hidden="true"><span/>FIG. 01 <b>/</b> THE FROSTCROWN</div></div>
+      </section>
+      <section className="ew-route"><div className="ew-wrap"><div className="ew-section-head"><div className="ew-section-titles"><Compass className="ew-section-icon"/><h2>远征路线</h2><span>EXPEDITION ROUTE</span></div><button className="ew-atlas" onClick={()=>open('atlas')}>查看图鉴 <ArrowUpRight size={15}/></button></div>
+      <div className="ew-cards">{STAGES.map((st,i)=>{const zone=locations[i];return <button onClick={()=>open(i)} className={'ew-card '+zone.tint} key={st.en} aria-label={`查看${st.name}区域情报`}><img src={'/art/chapter-'+(i+1)+'.webp'} alt=""/><div className="ew-card-shade"/><div className="ew-card-content"><div className="ew-card-kicker"><i/> CHAPTER 0{i+1}</div><h3>{st.name}</h3><span className="ew-card-sub"><zone.icon/>{i===2?'领主挑战':i===1?'古代遗迹':'起始区域'}</span></div><i className="ew-card-go"><ChevronRight size={15}/></i></button>})}</div></div></section>
+    </main>
+    <footer className="ew-foot"><div className="ew-wrap"><span><span className="ew-foot-glyph">✧</span> 逐烬 <i/> EMBERWARD</span><span><i className="ew-dot"/> 本地存档 <b>·</b> V 1.0</span></div></footer>
+    {notice&&<div role="status" className="ew-notice">{notice}</div>}
+    <dialog ref={dialog} className="ew-dialog" onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null)}} aria-labelledby="ew-dialog-title"><div className={'ew-sheet '+(region?'region':'')}><button onClick={()=>open(null)} className="ew-close" aria-label="关闭"><X size={19}/></button>
+      {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>穿越三个区域，击败霜冠鹿王。清场后，从三件遗物中挑选一件带进下一区域。</div><div className="ew-control-list">{controls.map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：使用左侧摇杆移动，右侧按钮攻击、闪避与震荡。</small></>:<div className="ew-relics">{Object.values(RELICS).map((r,i)=>{const Icon=[Footprints,Crosshair,Wind,Flame,Compass,Shield][i];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}
+      {panel==='journal'&&<><Eyebrow>EXPEDITION LOG</Eyebrow><h2 id="ew-dialog-title">远征记录</h2><div className="ew-stats">{[[Flag,'出征',book.runs],[Trophy,'胜利',book.wins],[Clock3,'最快通关',book.fastest?duration(book.fastest):'—']].map(([I,label,value])=>{const Icon=I as typeof Flag;return <div key={String(label)}><Icon/><strong>{String(value)}</strong><small>{String(label)}</small></div>})}</div>{!book.entries.length?<div className="ew-empty"><History/><h3>第一页，留给你的远征。</h3><p>完成一次狩猎后，胜负、用时和战果会记在这里。</p><button className="ew-link-btn" onClick={start}>踏入雾松哨境 <ArrowRight size={16}/></button></div>:<div className="ew-log">{book.entries.map((r,i)=><div key={r.date+'-'+i}><span className={r.won?'won':'lost'}>{r.won?<Trophy size={16}/>:<Flag size={16}/>}</span><span><strong>{r.won?'狩猎成功':'远征失利'} · {STAGES[r.stage].name}</strong><small>{new Date(r.date).toLocaleDateString('zh-CN')}　{modeTitle(r.mode)}</small></span><span>{r.kills} 击败<br/><small>{duration(r.time)}</small></span></div>)}</div>}</>}
+      {panel==='mode'&&<><Eyebrow>EXPEDITION CONTRACT</Eyebrow><h2 id="ew-dialog-title">选择狩猎难度</h2><p className="ew-lead">同一条远征路线，两种应战节奏。</p><div className="ew-modes">{(['hunt','nightmare'] as const).map(m=><button key={m} onClick={()=>{setMode(m);savePref('mode',m);open(null)}} className={mode===m?'selected':''}>{m==='hunt'?<Shield/>:<Moon/>}<span><small>{m==='hunt'?'THE HUNT':'NIGHTMARE'}</small><strong>{modeTitle(m)}</strong><p>{m==='hunt'?'标准敌人强度与预警时间，适合首次出征。':'敌人更坚韧、伤害更高，留给闪避的时间更短。'}</p></span>{mode===m?<Check size={18}/>:<ChevronRight size={16}/>}</button>)}</div></>}
+      {panel==='atlas'&&<><Eyebrow>FRONTIER ATLAS</Eyebrow><h2 id="ew-dialog-title">苍青边境图鉴</h2><p className="ew-lead">循着余火依次深入三个区域。选择区域，查阅目标与战术。</p><div className="ew-index">{STAGES.map((st,i)=><button key={st.en} onClick={()=>open(i)}><img src={`/art/chapter-${i+1}.webp`} alt=""/><span><small>CHAPTER 0{i+1}</small><strong>{st.name}</strong></span><ChevronRight size={18}/></button>)}</div></>}
+      {typeof panel==='number'&&region&&<><div className="ew-region-art" style={{backgroundImage:`url('/art/chapter-${panel+1}.webp')`}}/><div className="ew-region-body"><Eyebrow>CHAPTER 0{panel+1} / {STAGES[panel].en}</Eyebrow><h2 id="ew-dialog-title">{STAGES[panel].name}</h2><p className="ew-lead">{region.bio}</p><div className="ew-dossier"><span><Swords/>区域威胁</span><p>{region.threat}</p><span><Compass/>猎人笔记</span><p>{region.tactic}</p></div><div className="ew-region-nav"><button onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button><button onClick={()=>open((panel+1)%3)}>下一区域 <ArrowRight size={15}/></button></div></div></>}
+    </div></dialog>
+  </div>
+}

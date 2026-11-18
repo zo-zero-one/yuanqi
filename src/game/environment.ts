@@ -45,6 +45,19 @@ function paint(stage:number) {
     const grassy=r()>.45, col=grassy?p.turf:p.low;c.globalAlpha=.17+r()*.25
     for(let k=0;k<2+r()*3;k++){let xx=x+r()*.28,zz=z+r()*.2;segment(c,xx,zz,xx+.035+r()*.12,zz-.055-r()*.13,col,.025+r()*.03)}
   }
+  function slab(x:number,z:number,w:number,h:number,angle:number,carve=false){
+    const chips=Array.from({length:8},(_,i)=>{const a=(i+.35)*TAU/8,j=.86+.16*r();return [w*Math.cos(a)*j,h*Math.sin(a)*j]});c.save();c.translate(x,z);c.rotate(angle);c.lineJoin='round';
+    for(let layer=0;layer<2;layer++){c.beginPath();for(let i=0;i<chips.length;i++){const [xx,zz]=chips[i],y=zz+(layer?0:.075);if(i)c.lineTo(xx,y);else c.moveTo(xx,y)}c.closePath();c.globalAlpha=layer?.65:.58;c.fillStyle=layer?(r()<.52?p.shale:p.trail):p.low;c.fill()}
+    c.globalAlpha=.52;segment(c,chips[4][0],chips[4][1],chips[5][0],chips[5][1],p.turf,.048);if(carve){c.globalAlpha=.6;segment(c,-w*.35,0,0,-h*.4,p.low,.048);segment(c,0,-h*.4,w*.35,0,p.low,.048);segment(c,0,-h*.25,0,h*.39,p.low,.04)}c.restore()
+  }
+  if(stage===0){
+    for(let i=0;i<42;i++){const z=-12+i*.52+r()*.21;if(i%11===6||r()<.23)continue;slab(pathX(z)+(r()-.5)*1.54,z,.29+r()*.37,.16+r()*.17,(r()-.5)*.74,i%9===0)}
+    for(let i=0;i<400;i++){const x=(r()-.5)*26,z=(r()-.5)*25;if(Math.abs(x-river(z))<1.8||Math.sin(x*.81+z*.48)+Math.cos(z*.73)<.55)continue;daub(x,z,.055+r()*.075,.023+r()*.027,r()<.5?'#ce9762':'#bb9b76',.42+r()*.28,r()*PI)}
+  }else if(stage===1){
+    for(let sector=0;sector<5;sector++){const a=sector*TAU/5+.15,pts=[[0,4],[.63,3.62],[1.26,4.18],[1.41,5.11],[2.13,5.44]];c.save();c.rotate(a);for(let k=0;k<pts.length;k++){const [x,z]=pts[k];if(k){c.globalAlpha=.36;segment(c,pts[k-1][0],pts[k-1][1],x,z,'#c8a7b6',.034)}daub(x,z,.07,.07,'#e1bec5',.67);if(k===2)daub(x,z,.031,.116,'#ecd1cb',.78)}c.restore()}
+  }
+  for(let i=-9;i<=9;i+=1.55){for(const d of [-1,1]){slab(i,d*10.98,.30,.15,(r()-.5)*.36);if(stage!==0||Math.abs(d*10.98-river(i))>1.72)slab(d*10.98,i,.14,.29,(r()-.5)*.40)}}
+  for(const x of [-9.96,9.96])for(const z of [-10,10]){c.save();c.translate(x,z);c.rotate(Math.atan2(z,x)+PI/2);c.globalAlpha=.40;c.strokeStyle=stage===0?'#d1b77e':p.trail;c.lineWidth=.072;c.beginPath();c.moveTo(-.57,.26);c.lineTo(0,-.33);c.lineTo(.57,.26);c.stroke();c.restore()}
   const shade=(x:number,z:number,h:number,side:number)=>{c.save();c.translate(x,z);c.rotate(-.78);c.scale(.66,1);c.globalAlpha=.14;c.fillStyle='#122933';c.beginPath();c.moveTo(-.13,.12);c.lineTo(-.16,-h*.33);for(const d of [-1,1]){if(d>0)c.lineTo(.035,-h*1.13);for(let j=0;j<3;j++){const k=d<0?j:2-j;c.lineTo(d*(.83-k*.2)*side,-h*(.3+.19*k));c.lineTo(d*(.45-k*.14)*side,-h*(.43+.19*k))}}c.lineTo(.09,.12);c.closePath();c.fill();c.restore()}
   const texture=()=>{const t=new T.CanvasTexture(cn);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t};return {shade,texture,daub}
 }
