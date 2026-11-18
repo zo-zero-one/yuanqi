@@ -42,3 +42,31 @@ export function sound(c:Cue) {
     case 'lose':[330,294,220,165].forEach((f,i)=>note(f,f,.42,.19,'triangle',i*.14));break
   }
 }
+
+const scores = [
+  { beat: .38, root: 146.83, path: [0,7,-1,12,3,-1,10,-1,0,-1,7,5,3,-1,-1,10] },
+  { beat: .34, root: 138.59, path: [0,-1,7,8,-1,3,-1,12,0,7,-1,3,-1,10,8,-1] },
+  { beat: .245, root: 130.81, path: [0,-1,7,3,0,10,7,-1,0,3,5,7,0,10,8,7] },
+]
+let scoreBus: GainNode | undefined, lastRoom=-1, nextBeat=0, beatNumber=0
+function voice(bus:GainNode,t:number,hz:number,life:number,peak:number,wave:OscillatorType,drop=1){
+  if(!ctx)return
+  const osc=ctx.createOscillator(), env=ctx.createGain();osc.type=wave;osc.frequency.setValueAtTime(hz,t);if(drop!==1)osc.frequency.exponentialRampToValueAtTime(hz*drop,t+life)
+  env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(peak,t+Math.min(.035,life/5));env.gain.exponentialRampToValueAtTime(.0001,t+life);osc.connect(env);env.connect(bus);osc.start(t);osc.stop(t+life+.01);osc.onended=()=>{osc.disconnect();env.disconnect()}
+}
+export function quietScore(){
+  if(ctx&&scoreBus){const old=scoreBus;old.gain.setTargetAtTime(0,ctx.currentTime,.035);setTimeout(()=>old.disconnect(),210)}
+  scoreBus=undefined;lastRoom=-1
+}
+export function scoreFrame(room:number){
+  if(!ctx||!master||muted||ctx.state!=='running'){if(scoreBus)quietScore();return}
+  if(lastRoom!==room||!scoreBus){quietScore();scoreBus=ctx.createGain();scoreBus.gain.value=.58;scoreBus.connect(master);nextBeat=ctx.currentTime+.12;beatNumber=0;lastRoom=room}
+  const score=scores[room];if(nextBeat<ctx.currentTime)nextBeat=ctx.currentTime+.025
+  while(nextBeat<=ctx.currentTime+.19){
+    const b=beatNumber%16,phrase=Math.floor(beatNumber/16)%4,root=score.root*2**([0,-2,-5,0][phrase]/12),n=score.path[b],t=nextBeat
+    if(n>=0){const hz=root*2**(n/12);voice(scoreBus,t,hz*2,room===2?.33:.72,.105,'triangle');voice(scoreBus,t+.012,hz*4,.26,.032,'sine');if(room===1&&b%3===0)voice(scoreBus,t+.17,hz*3,.72,.035,'sine')}
+    if(b===0||b===8){voice(scoreBus,t,root*.5,score.beat*6.8,.14,'sine');voice(scoreBus,t+.04,root*.75,score.beat*5.3,.045,'triangle')}
+    if(room===2&&b%4===0)voice(scoreBus,t,93,.24,b%8===0?.26:.16,'sine',.48)
+    nextBeat+=score.beat;beatNumber++
+  }
+}

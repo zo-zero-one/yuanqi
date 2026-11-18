@@ -25,6 +25,14 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/three/build/three.core.js")) return "three-core";
+          if (id.includes("/three/build/three.module.js")) return "three-webgl";
+        },
+      },
+    },
     emptyOutDir: true,
   },
 });

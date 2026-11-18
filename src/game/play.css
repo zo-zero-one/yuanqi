@@ -51,7 +51,7 @@
 .ew-play .ew-meter i { background: linear-gradient(90deg,#9e412e,#e49162); }
 .ew-play .ew-meter::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#06131e81 calc(25% - 1px) 25%); }
 .ew-play .ew-vitals { position: absolute; left: var(--left); bottom: var(--bottom); padding: 11px 15px 9px; width: clamp(200px, 20vw, 292px); border-top: 1px solid var(--etch); border-left: 2px solid var(--gold); background: linear-gradient(110deg,#0d2831ed,#091d25d9 75%,#0a202876); }
-.ew-play .ew-life-title { gap: 7px; margin-bottom: 6px; }
+.ew-play .ew-life-title { gap: 7px; margin-bottom: 6px; white-space: nowrap; }
 .ew-play .ew-life-title svg { color: #f0a27d; width: 14px; height: 14px; }
 .ew-play .ew-life-title strong { font-size: 12px; letter-spacing: .09em; }
 .ew-play .ew-life-title b { font: 700 17px/1 var(--num); margin-left: auto; }
@@ -68,7 +68,7 @@
 .ew-play .ew-action svg { grid-area: icon; width: 18px; height: 18px; color: var(--gold); }
 .ew-play .ew-action kbd { grid-area: key; justify-self: end; padding: 1px 3px; color: var(--silver); border: 1px solid #c5c8b446; border-radius: 2px; font-size: 9px; }
 .ew-play .ew-action strong { grid-area: name; letter-spacing: .09em; font-size: 13px; }
-.ew-play .ew-action small { grid-area: hint; color: var(--jade); font-size: 9px; font-weight: 550; letter-spacing: .05em; }
+.ew-play .ew-action small { grid-area: hint; white-space: nowrap; line-height: 1; color: var(--jade); font-size: 9px; font-weight: 550; letter-spacing: .05em; }
 .ew-play .ew-action.ew-attack small { color: #f3c499; }
 .ew-play .ew-action.ew-cooling { border-bottom-color: #647c80; }
 .ew-play .ew-cooling small { color: var(--paper); font-family: var(--num); }
@@ -179,7 +179,13 @@
 .ew-play .ew-intro-keys { display: var(--desktop-keys,block); }
 .ew-play .ew-intro-touch { display: var(--touch-ui,none); }
 @media (max-width:700px), (any-pointer:coarse) {
-  .ew-play .ew-vitals { width: 168px; padding: 7px 9px 6px; }
+  .ew-play { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .ew-play .ew-vitals { width: 172px; padding: 7px 9px 6px; }
+  .ew-play .ew-life-title { gap: 4px; }
+  .ew-play .ew-life-title strong { font-size: 11px; letter-spacing: .035em; }
+  .ew-play .ew-life-title small { font-size: 10px; }
+  .ew-play .ew-action { padding-inline: 6px; }
+  .ew-play .ew-action strong { white-space: nowrap; line-height: 1.1; }
   .ew-play .ew-feedback { bottom: calc(var(--bottom) + var(--touch-life) + 67px); }
   .ew-play .ew-field-tools button { min-width: 44px; height: 44px; }
   .ew-play .ew-clock { height: 44px; }

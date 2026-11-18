@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, AudioLines, Check, ChevronsRight, Clock3, Crosshair, Flame, GitFork, Heart, MousePointer2, Pause, Play as PlayIcon, RotateCcw, Sparkles, Swords, VolumeX, Wind, Zap } from 'lucide-react'
 import { createRun, step, chooseRelic, RELICS } from './sim'
 import { WorldView } from './view'
-import { sound } from './sound'
+import { quietScore, scoreFrame, sound } from './sound'
 import { blankInput, STAGES, type FX, type Mode, type Phase, type State } from './types'
 import './play.css'
 
@@ -98,7 +98,7 @@ class PlayLoop {
     if (!this.paused) { this.focus(); this.wake() }
   }
   private focus() { this.root.focus({ preventScroll: true }) }
-  private stop() { cancelAnimationFrame(this.frame); this.frame = this.previous = this.debt = this.lastDraw = this.nextDraw = this.lastHud = 0 }
+  private stop() { quietScore(); cancelAnimationFrame(this.frame); this.frame = this.previous = this.debt = this.lastDraw = this.nextDraw = this.lastHud = 0 }
   private engage() { if (this.waiting && this.screen === 'fight') { this.waiting = false; this.introUntil = 1.4; this.sync(); this.wake() } }
   private wake() { if (!this.waiting && !this.frame && !this.gone && this.screen === 'fight') this.frame = requestAnimationFrame(this.tick) }
   private fail() { if (this.gone || this.failed) return; this.failed = true; this.stop(); this.clear(); this.sync() }
@@ -226,6 +226,7 @@ class PlayLoop {
       }
     }
     const transition = this.run.phase !== 'fight'
+    if (!transition) scoreFrame(this.run.stage)
     if (transition || now + .4 >= this.nextDraw) {
       const sinceDraw = this.lastDraw ? Math.min(.1, (now - this.lastDraw) / 1000) : dt
       const period = fixed * 1000
