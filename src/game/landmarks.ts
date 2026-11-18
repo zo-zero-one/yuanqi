@@ -1,6 +1,6 @@
-import type { Entity, State, V } from './types'
+import type { Entity, State, V, Warning } from './types'
 
-export type Landmark = V & { kind:'bloom'|'prism'; angle:number; phase:'ready'|'primed'|'spent'; left:number }
+export type Landmark = V & { kind:'bloom'|'prism'; angle:number; phase:'ready'|'primed'|'spent'; source:'hunter'|'enemy'|null; left:number }
 export const LANDMARKS = {
   bloom:{name:'爆萤花',x:3.8,z:2,angle:0,touch:1.1,delay:.58,reach:4.15,width:0,damage:72},
   prism:{name:'折星棱镜',x:-3.6,z:2.4,angle:Math.PI*2/3,touch:0,delay:.42,reach:8.8,width:.96,damage:86},
@@ -9,11 +9,11 @@ export const LANDMARKS = {
 export function landmarkFor(stage:number):Landmark|null {
   const kind=stage===0?'bloom':stage===1?'prism':null
   if(!kind)return null
-  const {x,z,angle}=LANDMARKS[kind];return {kind,x,z,angle,phase:'ready',left:0}
+  const {x,z,angle}=LANDMARKS[kind];return {kind,x,z,angle,phase:'ready',source:null,left:0}
 }
-function prime(s:State,k:Landmark['kind']){
+function prime(s:State,k:Landmark['kind'],source:'hunter'|'enemy'='hunter'){
   const m=s.landmark;if(!m||m.kind!==k||m.phase!=='ready'||s.phase!=='fight'||!s.enemies.some(e=>e.hp>0))return
-  m.phase='primed';m.left=LANDMARKS[k].delay
+  m.phase='primed';m.source=source;m.left=LANDMARKS[k].delay
 }
 export function brushBloom(s:State,ox:number,oz:number){
   const m=s.landmark;if(!m||m.kind!=='bloom'||m.phase!=='ready'||s.player.dash<=0)return
@@ -24,6 +24,10 @@ export function brushBloom(s:State,ox:number,oz:number){
 }
 export function strikePrism(s:State,novaRadius:number){
   const m=s.landmark;if(m&&m.kind==='prism'&&Math.hypot(m.x-s.player.x,m.z-s.player.z)<=novaRadius)prime(s,'prism')
+}
+export function borrowCast(s:State,w:Warning,contains:(w:Warning,p:V)=>boolean){
+  const m=s.landmark;if(!m||m.phase!=='ready'||!contains(w,m))return
+  if((m.kind==='bloom'&&w.pattern==='pollen')||(m.kind==='prism'&&w.pattern==='lattice'))prime(s,m.kind,'enemy')
 }
 export function landmarkHits(m:Landmark,e:Entity){
   const c=LANDMARKS[m.kind],x=e.x-m.x,z=e.z-m.z

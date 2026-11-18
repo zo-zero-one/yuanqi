@@ -8,7 +8,7 @@ import { aimAt, nextBeat, returnWheel, steerWheel, tickTechnique } from './techn
 import type { FormCue, FrameId } from './types'
 import { FIELD, beaconFor, updateBeacon, turnGuard, guarded, breakGuard } from './field'
 import { BROODS, frontierCast, inCross } from './frontier'
-import { brushBloom, landmarkFor, strikePrism, tickLandmark } from './landmarks'
+import { borrowCast, brushBloom, landmarkFor, strikePrism, tickLandmark } from './landmarks'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
@@ -162,6 +162,7 @@ function resolveWarnings(s:State,dt:number) {
       if(inside(w,s.player,.25))hurtPlayer(s,w.damage)
       if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
       else if(w.pattern==='pollen'||w.pattern==='lattice'){
+        borrowCast(s,w,inside)
         const f=effect(s,'blast',w,w.shape==='ring'?w.radius:w.length/2,undefined,.46);f.frontierCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz)
       }else effect(s,'blast',w,w.radius,undefined,.38)
     }

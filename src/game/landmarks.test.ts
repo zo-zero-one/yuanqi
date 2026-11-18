@@ -41,3 +41,20 @@ test('all four frontier scores have distinct finite and bounded marks, dedicated
   }
   expect(signatures.size).toBe(4);for(const i of [0,1]){const m=landmarkFor(i)!;for(const phase of ['ready','primed','spent'] as const){m.phase=phase;const before=JSON.stringify(m);marks.length=0;paintLandmark(brush,m,1,false);expect(marks.length).toBeGreaterThan(0);expect(JSON.stringify(m)).toBe(before)}}
 })
+
+test('a resolving enemy cast can be baited onto its local landmark; the player can leave before impact',()=>{
+  for(const kind of ['moth','weaver'] as const){
+    const s=createRun('hunt',71);if(kind==='weaver')next(s);const m=s.landmark!,e=s.enemies.find(e=>e.kind===kind)!;s.enemies=[e]
+    Object.assign(e,{x:m.x-3.6,z:m.z,cooldown:0,stun:0,hp:250,maxHp:250});Object.assign(s.player,{x:m.x,z:m.z,invul:0});ticks(s,1)
+    expect(m.phase).toBe('ready');expect(s.warnings).toHaveLength(1);Object.assign(s.player,{x:10,z:10});ticks(s,69)
+    expect([m.phase,m.source,s.player.hp]).toEqual(['primed','enemy',100]);ticks(s,40);expect(m.phase).toBe('spent');expect(s.fx.filter(f=>f.frontierCue===m.kind)).toHaveLength(1)
+  }
+})
+test('the quiet center, diagonal gaps and an interrupted cast never spend a ready device',()=>{
+  for(const kind of ['moth','weaver'] as const){for(const interrupt of [false,true]){
+    const s=createRun('hunt',71);if(kind==='weaver')next(s);const m=s.landmark!,e=s.enemies.find(e=>e.kind===kind)!;s.enemies=[e]
+    Object.assign(e,{x:m.x-(interrupt?3:1),z:m.z,cooldown:0,stun:0});Object.assign(s.player,{x:m.x+1.4,z:m.z+1.4});ticks(s,1);expect(s.warnings).toHaveLength(1)
+    if(interrupt){e.hp=1;const a=s.warnings[0];s.shots.push({id:++s.serial,x:e.x,z:e.z,vx:0,vz:0,damage:3,ttl:1,radius:.2,touched:[],primary:true,hostile:false,pierce:0});ticks(s,1);expect(s.warnings.some(w=>w.id===a.id)).toBe(false)}
+    ticks(s,80);expect([m.phase,m.source]).toEqual(['ready',null])
+  }}
+})
