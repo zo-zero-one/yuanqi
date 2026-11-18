@@ -141,7 +141,7 @@ class PlayLoop {
   choose(id: string) {
     if (this.gone || this.screen !== 'reward' || !this.run.choices.includes(id)) return
     chooseRelic(this.run, id); sound('select'); this.introUntil = this.run.elapsed + 2.6
-    this.perfectUntil = this.hurtUntil = this.lootUntil = this.reactionUntil = this.formUntil = 0; this.clear()
+    this.perfectUntil = this.hurtUntil = this.lootUntil = this.reactionUntil = this.formUntil = this.bellPickupUntil = this.bellBurstUntil = 0; this.clear()
     if (!this.draw(0)) return
     this.sync(); this.focus(); this.wake()
   }

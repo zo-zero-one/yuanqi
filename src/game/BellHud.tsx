@@ -11,7 +11,7 @@ export function bellSnapshot(s: State) {
   return { state, direction, left: b.seed?.left ?? 0, bursts: b.bursts }
 }
 type Reading = ReturnType<typeof bellSnapshot>
-const instruction = `完美闪避在起点留下 ${BELL.life} 秒萤种。主箭或去程主刃穿种，引爆半径 ${BELL.radius} 米内的敌人。`
+const instruction = `完美闪避后，萤种在起点停留 ${BELL.life} 秒。主箭或飞出的主刃穿种引爆，只伤半径 ${BELL.radius} 米内的敌人。`
 
 export function BellStrip({bell, burst}: {bell: Reading; burst: boolean}) {
   const {state, left, direction, bursts} = bell, seed = state === 'seed'
@@ -29,6 +29,6 @@ export function BellPickup({sessionOnly}: {sessionOnly: boolean}) {
   </aside>
 }
 export function BellNote({bell}: {bell: Reading}) {
-  const text = bell.state === 'unseen' ? '雾松哨境的首只棘铃蛾会掉落此物。' : bell.state === 'ground' ? `铃在${bell.direction}方。靠近即可佩戴，清场也会自动收取。` : bell.state === 'stored' ? '已收存。本局不留萤种，可回工坊重新佩戴。' : `${instruction} 萤种附近有敌人时，J 或触屏射击会优先瞄种；左键可手动瞄准。`
+  const text = bell.state === 'unseen' ? '雾松哨境的首只棘铃蛾会掉落此物。' : bell.state === 'ground' ? `铃在${bell.direction}方。靠近即可佩戴，清场也会自动收取。` : bell.state === 'stored' ? '已收存。本局不留萤种，可回工坊重新佩戴。' : `${instruction} 距萤种不超过 ${BELL.autoRange} 米且能炸到敌人时，J 或触屏射击优先瞄种；鼠标左键仍瞄向指针。`
   return <p className="ew-bell-note"><Bell size={14} aria-hidden="true"/><span><b>棘羽铃</b>　{text}</span></p>
 }
