@@ -14,10 +14,10 @@ const mixPt=(a:Pt,b:Pt,t:number):Pt=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]
 function enamelWing(b:Brush,side:number){
   const p=(x:number,y:number,z:number):Pt=>[side*x,y,z]
   const fan=(root:Pt,jewel:Pt,edge:Pt[])=>{
-    const outline=[root,...edge],inks=[brass,amber,honey,'#d38b3c','#ffe9a2','#c98638']
+    const outline=[root,...edge],inks=['#246f68',amber,'#85e1c5','#d99a4d','#f4e5a5','#3c9180']
     for(let i=0;i<outline.length;i++){
       const a=outline[i],c=outline[(i+1)%outline.length],lo=mixPt(a,jewel,.12),hi=mixPt(c,jewel,.12)
-      b.quad(a,c,hi,lo,i%2?pearl:brass)
+      b.quad(a,c,hi,lo,i%2?pearl:honey)
       if(i!==1)b.tri(lo,hi,jewel,inks[i%inks.length])
     }
     for(const i of [0,1,edge.length-1])b.stick(root,edge[i],.020,.009,honey,4)
@@ -25,7 +25,7 @@ function enamelWing(b:Brush,side:number){
   const root=p(.05,.03,0),eye=p(.59,.16,-.18)
   fan(root,eye,[p(.31,.14,-.34),p(.97,.22,-.61),p(.90,.14,-.19),p(.76,.10,-.015),p(.45,.065,.09)])
   fan(p(.055,.015,.09),p(.36,.10,.29),[p(.55,.07,.12),p(.73,.12,.20),p(.56,.11,.47),p(.48,.13,.79),p(.24,.035,.49)])
-  b.solid('gem',eye,[.123,.045,.108],patina);b.solid('gem',p(.59,.205,-.18),[.055,.026,.047],pearl)
+  b.solid('gem',eye,[.134,.045,.11],honey);b.solid('gem',p(.59,.189,-.18),[.097,.035,.08],patina);b.solid('gem',p(.59,.214,-.18),[.043,.023,.038],pearl)
   b.stick(p(.48,.13,.79),p(.48,.085,.89),.016,.008,brass,4);b.solid('gem',p(.48,.073,.90),[.038,.052,.043],honey)
 }
 export function bellShape(id:BellShape){
@@ -33,6 +33,8 @@ export function bellShape(id:BellShape){
   if(id==='leftWing'||id==='rightWing')enamelWing(b,id==='leftWing'?-1:1)
   else if(id==='pendant'){
     b.form([[-.18,.208,.16,0,.16],[-.135,.22,.18,0,.13],[-.08,.166,.129,0,.08],[.12,.127,.10,0,-.04],[.20,.063,.059,0,-.10]],[pearl,brass,amber,honey],8,Math.PI/8)
+    const bail=(i:number):Pt=>{const a=i*TAU/8,h=(1-Math.cos(a))*.5;return [.115*Math.sin(a)*(.72+.28*h),.19+.33*h,-.10-.15*h]}
+    for(let i=0;i<8;i++)b.stick(bail(i),bail(i+1),.021,.021,i<4?pearl:brass,4)
     b.solid('gem',[0,-.225,.245],[.078,.116,.087],teal);b.solid('gem',[0,.14,-.025],[.07,.074,.08],pearl)
     for(const d of [-1,1]){
       const knee:Pt=[d*.125,.27,-.16],tip:Pt=[d*.17,.29,-.31]

@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { Object3D, Vector3 } from 'three'
 import { bellShape, paintBellCue, paintBellFloor, paintBellSeed, paintWornBell, type BellBrush, type BellShape } from './bellArt'
-import { BELL, type BellCue } from './bell'
+import { BELL, burstBell, collectBell, dropBell, plantBell, type BellCue } from './bell'
+import { createRun } from './sim'
 import { combatCue } from './sound'
 import type { Effect } from './types'
 
@@ -102,10 +103,25 @@ test('transformed eruption triangles stay inside the actual damage radius even o
   }finally{for(const g of meshes.values())g.dispose()}
 })
 
-test('combatCue selects a distinct bell score once per tagged blast and preserves untagged combat routing',()=>{
+test('combatCue selects a distinct bell score for each tagged blast and preserves untagged combat routing',()=>{
   for(const k of cues)expect(combatCue(signal(k,0),'cinder')).toBe(k)
   const f=signal('burst',0);delete f.bellCue
   expect(combatCue(f,'rime')).toBe('blast');expect(combatCue({...f,frontierCue:'bloom'},'rime')).toBe('bloom')
   expect(combatCue({...f,formCue:'reversal'},'rime')).toBe('reversal');expect(combatCue({...f,kind:'impact'},'rime')).toBe('impact-rime')
   expect(combatCue({...f,kind:'hit',contact:{tone:'guard',target:1,angle:0}},'arc')).toBeNull()
+})
+
+test('live rule events render at their own recorded anchors even after pickup, movement and seed removal',()=>{
+  const s=createRun('hunt',29),moth=s.enemies.find(e=>e.kind==='moth')!
+  Object.assign(moth,at);dropBell(s,moth)
+  const seedAt={x:-6.5,z:3.75},equipAt={x:2,z:1.5}
+  Object.assign(s.player,equipAt);collectBell(s);s.bell.origin=seedAt;plantBell(s);burstBell(s,()=>{})
+  Object.assign(s.player,{x:9,z:-8});const before=JSON.stringify(s)
+  const expected={drop:at,equip:equipAt,plant:seedAt,burst:seedAt},events=s.fx.filter(f=>f.bellCue)
+  expect(events.map(f=>f.bellCue)).toEqual(cues);expect(s.bell.seed).toBeNull();expect(s.bell.floor).toBeNull()
+  for(const f of events){
+    const {x,z}=expected[f.bellCue!];expect(combatCue(f,s.element)).toBe(f.bellCue!)
+    for(const motion of [true,false]){const [glow]=score(f,motion).glows;expect([glow[0],glow[2]]).toEqual([x,z])}
+  }
+  expect(JSON.stringify(s)).toBe(before)
 })

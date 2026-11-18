@@ -31,6 +31,10 @@
 - **战斗遗物：** 六件遗物分别改变散射、穿透、射速、震荡、闪避和续航；一局最多携行两件。层末回血，不必为了捡最后一枚余烬而拖延清场。
 - **存档：** 只有胜负才写入战绩，保留最近 25 局与累计统计；中途退出不计。护符收藏独立，拾取即存，下次远征或重试均沿用上次穿戴选择。设置和记录使用当前浏览器的 `localStorage`，不上传，也不跨设备同步。当前进行中的战局不支持断点续玩。
 
+**棘羽铃实机：** [观看 9.5 秒含铃音的拾取与引爆短片](docs/thornwing-bell.mp4)。工坊画像使用 GPT 生图；铃光、萤种和爆发不是预渲染贴片。下图左上为护符原画，其余为局内画面。
+
+![从棘铃蛾身上取铃，完闪留种，回身穿种引爆](docs/thornwing-bell.webp)
+
 **边境异动实机：** [观看粉环、借招开花、十字裁线和折星反击](docs/frontier.mp4)（带招式说明，无声）。[敌人与场地规则](docs/modules/encounters.md)列有安全区、打断窗口与机关范围。
 
 ![棘羽群与星织会：读懂敌招，再借场景反击](docs/frontier.webp)
@@ -64,6 +68,7 @@ python scripts/browser_forge.py
 python scripts/browser_skills.py
 python scripts/browser_forms.py
 python scripts/browser_frontier.py
+python scripts/browser_bell.py
 ```
 
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
@@ -75,6 +80,8 @@ python scripts/browser_frontier.py
 - `browser_forms.py`：从工坊真实选装，使用鼠标、键盘与 CDP 多指触控打出三拍、松手重击、召回、星雨和完美闪避 Q；另外验证失焦、系统取消触摸，以及 320px、390px 和横屏的六个控制区。
 
 - `browser_frontier.py`：通过键鼠引诱两种敌招触发各自的场景机关，检查暂停保留引信、双指穿花及减少动态效果模式。`--shots` 取实机图；`--frames` 保存短片的连续帧。
+
+- `browser_bell.py`：从空收藏实际击败首只棘铃蛾、跟随方位拾取、主动离场和刷新，检查摘戴不改战绩，验证键盘猎弩与减少动态效果的触屏月轮都能穿种引爆。`--shots`、`--frames` 可导出画面。
 
 | 位置 | 职责 |
 | --- | --- |
