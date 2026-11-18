@@ -7,7 +7,7 @@ const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
 const fract=(v:number)=>v-Math.floor(v)
 const hash=(n:number)=>fract(Math.sin(n*127.13+31.19)*43758.5453)
 const tint=new T.Color(), dummy=new T.Object3D(), pose=new T.Object3D(), limb=new T.Object3D(), mat4=new T.Matrix4()
-const groundPlane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3()
+const groundPlane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3(),wick=new T.Vector3()
 function frame(x:number,y:number,z:number,sx=1,sy=1,sz=1,ay=0,ax=0,az=0) {
   dummy.position.set(x,y,z);dummy.rotation.set(ax,ay,az,'YXZ');dummy.scale.set(sx,sy,sz);dummy.updateMatrix();return dummy.matrix
 }
@@ -32,6 +32,13 @@ void main(){coord=uv;fx=brushFx;ink=instanceColor;gl_Position=projectionMatrix*m
 function decals(fragment:string,add=false) {
   return new T.ShaderMaterial({vertexShader:vertex,fragmentShader:`varying vec2 coord; varying vec4 fx; varying vec3 ink;
   void main(){${fragment}\n#include <colorspace_fragment>\n}`,transparent:true,side:T.DoubleSide,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending,forceSinglePass:true})
+}
+function numberAtlas(){
+  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=64
+  const c=canvas.getContext('2d')!;c.font='bold 48px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=6
+  Array.from('0123456789+-').forEach((n,i)=>{c.strokeStyle='#231e22';c.strokeText(n,32+i*64,34);c.fillStyle='#fff';c.fillText(n,32+i*64,34)})
+  const tex=new T.CanvasTexture(canvas);tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
+  const mat=new T.ShaderMaterial({uniforms:{digits:{value:tex}},vertexShader:vertex,fragmentShader:`uniform sampler2D digits; varying vec2 coord; varying vec4 fx; varying vec3 ink; void main(){vec4 glyph=texture2D(digits,vec2((fx.x+coord.x)/12.,coord.y));gl_FragColor=vec4(mix(vec3(.035,.032,.039),ink,glyph.r),glyph.a*fx.y);\n#include <colorspace_fragment>\n}`,transparent:true,depthWrite:false,depthTest:false});return {tex,mat}
 }
 const shadowCode=`vec2 p=2.*coord-1.;float r=dot(p,p);float opacity=(1.-smoothstep(.06,1.,r))*(.76+.24*(1.-smoothstep(.01,.39,r)));gl_FragColor=vec4(ink,opacity*fx.x);`
 const glowCode=`vec2 p=2.*coord-1.;float r=dot(p,p);float f=max(0.,1.-r);float a=f*f*f*(.22+.78*exp(-r*9.));gl_FragColor=vec4(ink,fx.x*a);`
@@ -60,7 +67,7 @@ const sparkColor:Record<Effect['kind'],string>={muzzle:ivory,hit:'#ffe7a9',kill:
 export class WorldView {
   private renderer:T.WebGLRenderer;private scene=new T.Scene();private camera=new T.OrthographicCamera(-13,13,10.5,-10.5,.1,115)
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
-  private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch
+  private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches
   private stage=-1;private land?:ReturnType<typeof scenery>;private time=0;private elapsed=-1;private cx=0;private cz=0;private span=21;private width=0;private height=0;private dpr=0;private mobile=false;private software=false;private freed=false
   private trails=Array.from({length:18},()=>({x:0,z:0,a:0,t:-100}));private trailAt=0;private lastTrail=-100
   private walkers=new Map<number,{x:number;z:number;speed:number;tick:number}>();private tick=0
@@ -81,6 +88,7 @@ export class WorldView {
     const item=(name:keyof typeof this.shapes,n:number)=>batch(itemArt(name),lit,n)
     this.shapes={arrow:item('arrow',128),curse:item('curse',128),ember:item('ember',96),heart:item('heart',48),spark:item('spark',512)}
     this.shadows=batch(groundQuad(),sh,168,1);this.signals=batch(groundQuad(),sig,128,2);this.glows=batch(new T.PlaneGeometry(1,1),glow,512,3);this.bars=batch(new T.PlaneGeometry(1,1),flat,192)
+    const text=numberAtlas();this.glyphs=text.tex;this.materials.push(text.mat);this.digits=batch(new T.PlaneGeometry(1,1),text.mat,160,8)
     this.resize();this.cameraPose()
   }
   private resize(){const box=this.canvas.getBoundingClientRect(),w=Math.max(1,Math.round(box.width)),h=Math.max(1,Math.round(box.height)),ratio=Math.min(window.devicePixelRatio||1,this.mobile?1.14:1.45,Math.sqrt((this.software?860000:this.mobile?1080000:2100000)/(w*h)))
@@ -127,6 +135,7 @@ export class WorldView {
       else if(k==='hex')this.part(body[3],hit,0,1.57,-.17,0,Math.sin(phase*.46)*.4,Math.sin(phase*.55)*.26)
       else if(k==='brute')this.part(body[3],hit,0,1.6,0,wind?-.77:Math.sin(phase)*.058,0,gait*.04)
       else this.part(body[3],hit,0,1.7,.62,Math.sin(phase)*.05)
+      if(k==='stag')for(const d of [-1,1]){for(let j=0;j<2;j++){wick.set(d*(j?1.51:.89),j?3.42:3.28,j?.29:1.0).applyMatrix4(pose.matrix);this.glow(wick.x,wick.y,wick.z,wind?.90:.55,wind?'#ffc1ac':'#ffe1a1',wind?.66:.41)}}
       this.shadow(e.x+.04,e.z+.055,e.radius*2.48,e.radius*(k==='hound'||k==='stag'?3.05:2.45),e.angle,k==='hex'?.42:.65)
       if(k==='hex')this.glow(e.x,1.54+hover,e.z,.88,'#ef9dfb',.32+(wind?.24:0));if(wind&&k!=='hex')this.glow(e.x,.77,e.z,1.65,rose,.17+.12*Math.sin(t*16)**2)
       const w=k==='stag'?1.84:k==='brute'?1.26:.96,h=.085,ratio=clamp(e.hp/Math.max(1,e.maxHp)),y=tall[k]*(k==='stag'?1.14:1.02)+hover+.13
@@ -135,6 +144,10 @@ export class WorldView {
     for(const [id,m] of this.walkers)if(m.tick!==this.tick)this.walkers.delete(id)
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if((k==='hit'||k==='hurt'||k==='heal')&&f.value){
+      const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>e.kind==='stag'&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?4:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
+      for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:bold?'#ffdf8c':'#fff6df',glyph,fade)}
+    }
     if(k==='muzzle'){const dx=Math.sin(s.player.angle),dz=Math.cos(s.player.angle),xx=x+dx*.93,zz=z+dz*.93;this.glow(xx,1.10,zz,1.35*a+.25,c,.84*a);this.shapes.spark.put(frame(xx,1.08,zz,.11*a,.12*a,.32*a,s.player.angle),ivory);return}
     if(k==='hit')this.glow(x,.72,z,1.32*a+.2,c,a*.78)
     const ground=k!=='hit'&&k!=='dash';if(ground){const wave=k==='spawn'?.45+.6*u:k==='heal'?.32+.58*u:.13+.87*(1-a*a);this.ring(x,z,Math.max(.25,sz)*wave,c,a**.68,k==='nova'||k==='blast'?.032:.045,f.id);if(k==='nova'||k==='perfect'||k==='clear')this.ring(x,z,sz*(.06+.80*u),k==='perfect'?jade:ivory,a*.8,.019,-t*.2)}
@@ -146,15 +159,16 @@ export class WorldView {
   }
   draw(s:State,dt:number):void {if(this.freed)return;dt=Number.isFinite(dt)?clamp(dt,0,.13):0;const stage=clamp(Math.floor(s.stage),0,2),fresh=stage!==this.stage||s.elapsed<this.elapsed
     if(stage!==this.stage){if(this.land){this.scene.remove(this.land.root);this.land.dispose()}this.stage=stage;this.land=scenery(stage);this.scene.add(this.land.root);this.scene.background=new T.Color(this.land.sky);this.scene.fog=new T.Fog(this.land.mist,43,65);this.rim.color.set(stage===1?'#dbb6f4':stage===2?'#92eedc':'#b2ddd6');this.sun.color.set(stage===1?'#ffdfda':stage===2?'#fff0d6':'#ffe4bf')}
-    if(fresh){this.time=0;this.walkers.clear();this.lastTrail=-100;for(const tr of this.trails)tr.t=-100}this.elapsed=s.elapsed;this.time+=dt;const t=this.time,resize=this.resize();this.cameraFor(s,dt,resize||fresh);this.land!.update(t)
+    if(fresh){this.time=0;this.walkers.clear();this.lastTrail=-100;for(const tr of this.trails)tr.t=-100}this.elapsed=s.elapsed;this.time+=dt;const t=this.time,resize=this.resize();this.cameraFor(s,dt,resize||fresh);if(this.motion){let impact=0;for(const f of s.fx){if(f.age<.16&&(f.kind==='hurt'||f.kind==='nova'||f.kind==='perfect'))impact=Math.max(impact,(1-f.age/.16)**2*(f.kind==='hurt'?.14:.075))}if(impact){this.camera.position.x+=Math.sin(t*91)*impact;this.camera.position.z+=Math.sin(t*72)*impact*.66;this.camera.updateMatrixWorld()}}this.land!.update(t)
     for(const b of this.batches)b.n=0
     for(const w of s.warnings){const progress=1-clamp(w.time/Math.max(.001,w.total)),color=w.dodged?jade:w.pattern==='volley'?'#f078b8':'#ff775c',a=Math.atan2(w.dx,w.dz)
       if(w.shape==='disc')this.signals.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.signals.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
     this.player(s,dt);this.enemy(s,dt)
-    for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):1
+    for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
       this.shapes[hostile?'curse':'arrow'].put(frame(sh.x,y,sh.z,sz,sz,sz,a,0,hostile?t*7:0));this.glow(sh.x,y,sh.z,hostile?1.15:.69,hostile?rose:amber,hostile?.68:.49)
+      if(sh.charged){for(let j=0;j<5;j++){const d=j*.31;this.glow(sh.x-Math.sin(a)*d,y,sh.z-Math.cos(a)*d,1.05-j*.11,jade,.78-j*.11)}}
       if(hostile)this.shadow(sh.x,sh.z,.40,.50,a,.32)
     }
     for(const d of s.drops){const heart=d.kind==='heart',y=.32+.075*Math.sin(d.age*4+d.id)+.18*Math.max(0,1-d.age*3),a=heart?.28*Math.sin(t*2+d.id):t*2+d.id;this.shapes[d.kind].put(frame(d.x,y,d.z,1.12,1.12,1.12,a));this.shadow(d.x,d.z,.51,.47,0,.37);this.glow(d.x,y,d.z,.97,heart?'#ff91a5':amber,.47);this.ring(d.x,d.z,.26,heart?'#ffd1c0':'#ffdc8f',.51,.055)}
@@ -163,5 +177,5 @@ export class WorldView {
     for(let i=0;i<this.motes.length;i++){const m=this.motes[i],x=m.x+.35*Math.sin(t*.49+m.a),z=m.z+.29*Math.cos(t*.43+m.a),y=m.y+.19*Math.sin(t*.71+m.a),f=.5+.5*Math.sin(t*.96+m.a*4);if(f<.13)continue;const c=stage===1?'#d4b8ed':stage===2?'#c2ece1':'#ffdf8a';this.shapes.spark.put(frame(x,y,z,.026*f,.043*f,.023*f,t+m.a),c);if(i%3===0)this.glow(x,y,z,.41,c,.28*f)}
     for(const b of this.batches)b.flush();this.renderer.render(this.scene,this.camera)
   }
-  dispose():void {if(this.freed)return;this.freed=true;this.land?.dispose();this.walkers.clear();for(const b of this.batches)b.dispose();for(const m of this.materials)m.dispose();this.scene.clear();this.renderer.dispose()}
+  dispose():void {if(this.freed)return;this.freed=true;this.land?.dispose();this.walkers.clear();this.glyphs.dispose();for(const b of this.batches)b.dispose();for(const m of this.materials)m.dispose();this.scene.clear();this.renderer.dispose();this.renderer.forceContextLoss()}
 }

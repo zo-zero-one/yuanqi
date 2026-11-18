@@ -42,25 +42,25 @@ function wave(s:State) {
 }
 export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0):State {
   const s:State={ phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
-    player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
+    player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
-function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,pierce=0) {
+function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,pierce=0,charged=false) {
   const dx=Math.sin(a),dz=Math.cos(a)
-  s.shots.push({id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:.14,ttl:hostile?4.6:1.35,pierce,touched:[]})
+  s.shots.push({id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:charged?.33:.14,ttl:hostile?4.6:1.35,pierce,touched:[],charged})
 }
 function attack(s:State,i:Input) {
   const p=s.player;let t=i.aim
   if(!t) { let best=Infinity; for(const e of s.enemies) {const d=dist(e,p);if(e.hp>0&&d<best){t=e;best=d}} }
   if(t&&dist(p,t)>.01) p.angle=Math.atan2(t.x-p.x,t.z-p.z)
-  const damage=has(s,'thread')?26.25:21,pierce=has(s,'thread')?1:0
-  shoot(s,p,p.angle,23,damage,false,pierce)
+  const charged=p.riposte>0,damage=has(s,'thread')?26.25:21,pierce=has(s,'thread')?1:0
+  shoot(s,p,p.angle,charged?31:23,damage*(charged?3:1),false,pierce+(charged?2:0),charged);p.riposte=0
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
   effect(s,'muzzle',p,.65,undefined,.13);p.cd=has(s,'flint')?.204:.292
 }
 function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false) {
   if(e.hp<=0)return
-  e.hp=Math.max(0,e.hp-damage);e.flash=.12;effect(s,'hit',e,e.radius,Math.round(damage),.23)
+  e.hp=Math.max(0,e.hp-damage);e.flash=.12;effect(s,'hit',e,e.radius,Math.round(damage),.49)
   if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id);e.stun=e.kind==='stag'?.45:.85;e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
@@ -73,7 +73,7 @@ function nova(s:State) {
   for(const e of s.enemies)if(dist(p,e)<r+e.radius) hurtEnemy(s,e,has(s,'sun')?81:54,true)
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
 }
-function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;s.player.novaCd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
+function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;s.player.novaCd=0;s.player.riposte=3;s.player.cd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
 function hurtPlayer(s:State,amount:number) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   const damage=Math.round(amount*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
@@ -162,14 +162,14 @@ function clear(s:State) {
 export function chooseRelic(s:State,k:string) {
   if(s.phase!=='reward'||!s.choices.includes(k))return
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
-  p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=0;p.invul=.8;p.moving=false;p.angle=Math.PI
+  p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
   s.stage++;s.wave=0;s.waves=rooms[s.stage].length;s.stageTotal=sum(s.stage);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
 }
 export function step(s:State,i:Input,dt:number) {
   if(s.phase!=='fight'||!(dt>0))return;dt=Math.min(dt,.05)
   const p=s.player;s.elapsed+=dt;s.comboTime=Math.max(0,s.comboTime-dt);if(!s.comboTime)s.combo=0
   s.stagger=Math.max(0,s.stagger-dt);for(const f of s.fx)f.age+=dt;s.fx=s.fx.filter(f=>f.age<f.life)
-  p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
+  p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
   if(i.dash&&p.dashCd===0){p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
   if(i.nova&&p.novaCd===0)nova(s)

@@ -11,7 +11,7 @@ const locations = [
   { bio:'陨星击碎了林间圣所。如今符文依然旋转，游荡的咒灵与岩卫守着通往王庭的石阶。', tactic:'先击破远程咒灵。岩卫砸地前贴近释放余火震荡，可以打断攻击。', threat:'咒灵 · 岩卫 · 影狼', icon:Landmark, rune:'II', tint:'star' },
   { bio:'长冬的主人立在月光之下。它每一次低头，都让林中的古树随之弯腰。', tactic:'横移避开鹿角冲锋；生命降至约一半后，留意接连落下的冰印与扇形弹幕。', threat:'领主 · 霜冠鹿王', icon:Crown, rune:'III', tint:'ice' },
 ] as const
-const controls = [['W A S D','移动','方向键同样可用。与兽群保持距离。'],['鼠标左键','弩箭','按住朝指针射击；按住 J 自动瞄准最近的敌人。'],['空格','闪避','沿移动方向突进。攻击命中前一瞬闪避，立即刷新余火震荡。'],['E','余火震荡','发出环形冲击，打断蓄力并清除附近敌弹。'],['Esc','暂停','调整节奏或返回营地。离开页面将自动暂停。']]
+const controls = [['W A S D','移动','方向键同样可用。与兽群保持距离。'],['鼠标左键','弩箭','按住朝指针射击；按住 J 自动瞄准最近的敌人。'],['空格','闪避','沿移动方向突进。擦过攻击可触发完美闪避：震荡立刻就绪，3 秒内下一弩变为三倍伤害的贯穿反击。'],['E','余火震荡','发出环形冲击，打断蓄力并清除附近敌弹。靠近拾取余烬可缩短冷却。'],['Esc','暂停','调整节奏或返回营地。离开页面将自动暂停。']]
 type Panel = null | 'guide' | 'journal' | 'mode' | 'atlas' | number
 function Sigil({small=false}:{small?:boolean}) {return <svg className={small?'ew-sigil small':'ew-sigil'} viewBox="0 0 58 62" fill="none" aria-hidden="true"><path d="M29 3 23 15l2 11L12 18 4 6l3 18 12 11-16-5 9 13 12 6 5 11 5-11 12-6 9-13-16 5 12-11 3-18-8 12-13 8 2-11z" fill="currentColor"/><path d="m29 31-6 8 6 13 6-13z" fill="#172022"/><path d="m29 34-3 6 3 6 3-6z" fill="#ee7650"/></svg>}
 function Eyebrow({children}:{children:React.ReactNode}){return <div className="ew-eyebrow"><i/>{children}</div>}

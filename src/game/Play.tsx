@@ -17,12 +17,12 @@ const modeLabel = (m: Mode) => m === 'hunt' ? '狩猎' : '梦魇'
 const hotkeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'KeyJ', 'Space', 'KeyE'])
 const relicIcons = { split: GitFork, pierce: ArrowUpRight, rapid: ChevronsRight, nova: Sparkles, dash: Wind, heart: Heart }
 
-function snapshot(s: State, screen: Screen, intro: boolean, loot: string, perfect: boolean, hurt: boolean) {
+function snapshot(s: State, screen: Screen, intro: boolean, loot: string, perfect: boolean, hurt: boolean, waiting: boolean) {
   const p = s.player, boss = s.enemies.find(e => e.kind === 'stag')
   return { screen, stage: s.stage, wave: s.wave, waves: s.waves, total: s.stageTotal, slain: s.stageKills, between: s.between >= 0,
     hp: Math.ceil(p.hp), maxHp: p.maxHp, dash: p.dashCd, dashMax: p.dashMax, nova: p.novaCd, novaMax: p.novaMax,
     time: clock(s.elapsed), kills: s.kills, embers: s.embers, best: s.bestCombo, combo: s.combo, perfects: s.perfects,
-    choices: [...s.choices], relics: [...s.relics], boss: boss && { hp: Math.ceil(boss.hp), max: boss.maxHp }, intro, perfect, hurt, loot }
+    choices: [...s.choices], relics: [...s.relics], boss: boss && { hp: Math.ceil(boss.hp), max: boss.maxHp }, intro, perfect, hurt, loot, waiting, riposte: p.riposte }
 }
 type Hud = ReturnType<typeof snapshot>
 
@@ -60,6 +60,7 @@ class PlayLoop {
   private lootUntil = 0
   private perfectUntil = 0
   private hurtUntil = 0
+  private waiting = true
   private introUntil = 3.3
 
   constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, private publish: (h: Hud) => void, private finish: (s: State) => void) {
@@ -71,7 +72,7 @@ class PlayLoop {
   private get screen(): Screen { return this.failed ? 'error' : this.paused ? 'pause' : this.run.phase }
   private sync() {
     const t = this.run.elapsed
-    this.publish(snapshot(this.run, this.screen, t < this.introUntil, t < this.lootUntil ? this.lootText : '', t < this.perfectUntil, t < this.hurtUntil))
+    this.publish(snapshot(this.run, this.screen, t < this.introUntil, t < this.lootUntil ? this.lootText : '', t < this.perfectUntil, t < this.hurtUntil, this.waiting))
   }
   start() {
     const opts = { signal: this.events.signal }
@@ -89,7 +90,7 @@ class PlayLoop {
     this.root.addEventListener('lostpointercapture', this.pointerUp, opts)
     this.canvas.addEventListener('contextmenu', e => e.preventDefault(), opts)
     if (typeof ResizeObserver !== 'undefined') {
-      this.size = new ResizeObserver(() => { if (!this.gone && !this.failed && this.screen !== 'fight') this.draw(0) })
+      this.size = new ResizeObserver(() => { if (!this.gone && !this.failed && (this.screen !== 'fight' || this.waiting)) this.draw(0) })
       this.size.observe(this.root)
     }
     this.paused = document.hidden
@@ -98,7 +99,8 @@ class PlayLoop {
   }
   private focus() { this.root.focus({ preventScroll: true }) }
   private stop() { cancelAnimationFrame(this.frame); this.frame = this.previous = this.debt = this.lastDraw = this.nextDraw = this.lastHud = 0 }
-  private wake() { if (!this.frame && !this.gone && this.screen === 'fight') this.frame = requestAnimationFrame(this.tick) }
+  private engage() { if (this.waiting && this.screen === 'fight') { this.waiting = false; this.introUntil = 1.4; this.sync(); this.wake() } }
+  private wake() { if (!this.waiting && !this.frame && !this.gone && this.screen === 'fight') this.frame = requestAnimationFrame(this.tick) }
   private fail() { if (this.gone || this.failed) return; this.failed = true; this.stop(); this.clear(); this.sync() }
   private draw(dt: number) {
     try { this.scene?.draw(this.run, dt); return true } catch { this.fail(); return false }
@@ -127,6 +129,7 @@ class PlayLoop {
   }
   tap(skill: Skill) {
     if (this.gone || this.screen !== 'fight') return
+    this.engage()
     if (skill === 'attack') this.firstShot = 'auto'
     else this.input[skill] = true
   }
@@ -142,7 +145,7 @@ class PlayLoop {
     if (this.screen !== 'fight' || !hotkeys.has(e.code)) return
     if (e.code === 'Space' && e.target instanceof Element && e.target.closest('button')) return
     e.preventDefault(); if (e.repeat || this.keys.has(e.code)) return
-    this.keys.add(e.code)
+    this.keys.add(e.code); this.engage()
     if (e.code === 'Space') this.tap('dash')
     if (e.code === 'KeyE') this.tap('nova')
     if (e.code === 'KeyJ') this.tap('attack')
@@ -161,7 +164,7 @@ class PlayLoop {
       this.attack = e.pointerId; this.tap('attack'); this.root.dataset.firing = 'true'
     } else if (kind === 'dash' || kind === 'nova') this.tap(kind)
     else if (kind === 'world') { this.focus(); return } else return
-    e.preventDefault(); this.focus()
+    e.preventDefault(); this.focus(); this.engage()
     try { target.setPointerCapture(e.pointerId) } catch { /* The window release listener also handles uncaptured pointers. */ }
   }
   private moveStick(e: PointerEvent) {
@@ -305,8 +308,8 @@ function PlayRun({ mode, onExit, onFinish, muted, onMute, retry }: Props & { ret
       <div className="ew-stick" data-control="stick" aria-label="移动摇杆"><span>▲</span><i/><small>移动</small></div>
       <div className="ew-abilities"><Action skill="attack" label="射击" code="J" cd={0} max={1} tap={() => engine.current?.tap('attack')}/><Action skill="dash" label="闪避" code="Space" cd={h.dash} max={h.dashMax} tap={() => engine.current?.tap('dash')}/><Action skill="nova" label="震荡" code="E" cd={h.nova} max={h.novaMax} tap={() => engine.current?.tap('nova')}/></div>
       <div className="ew-keyline"><kbd>WASD / ↑↓←→</kbd> 移动 <i/><MousePointer2/> 按住左键定向射击</div>
-      {h.intro && screen === 'fight' && <div className="ew-intro" key={h.stage}><span>进入区域 <i/> SECTOR {stageNo}</span><strong>{stage.name}</strong>{h.stage === 0 ? <><p className="ew-intro-keys">按住 J 自动瞄准，空格闪避红色预警。</p><p className="ew-intro-touch">左侧摇杆移动，按住射击自动瞄准。</p></> : <p>{stage.line}</p>}</div>}
-      <div className="ew-feedback">{h.perfect && <div className="ew-perfect"><Zap/>完美闪避 <small>震荡已就绪</small></div>}{h.combo >= 2 && <div className="ew-combo"><b>×{h.combo}</b> 连斩</div>}{h.loot && <div className="ew-loot">{h.loot}</div>}</div>
+      {h.intro && screen === 'fight' && <div className="ew-intro" key={h.stage}><span>进入区域 <i/> SECTOR {stageNo}</span><strong>{stage.name}</strong>{h.stage === 0 ? <><p className="ew-intro-keys">{h.waiting?'按 WASD 移动或按住 J 射击，开始狩猎。':'空格闪避红色预警，E 打断敌人蓄力。'}</p><p className="ew-intro-touch">{h.waiting?'推动摇杆或按住射击，开始狩猎。':'按住射击自动瞄准，闪避穿过红色预警。'}</p></> : <p>{stage.line}</p>}</div>}
+      <div className="ew-feedback">{(h.perfect || h.riposte > 0) && <div className="ew-perfect"><Zap/>{h.riposte > 0 ? '烬返已装填' : '完美闪避'} <small>{h.riposte > 0 ? `三倍贯穿 · ${h.riposte.toFixed(1)}s` : '震荡已就绪'}</small></div>}{h.combo >= 2 && <div className="ew-combo"><b>×{h.combo}</b> 连斩</div>}{h.loot && <div className="ew-loot">{h.loot}</div>}</div>
     </div>{screen === 'fight' && (h.hurt || h.perfect) && <div className={h.perfect ? 'ew-flash is-perfect' : 'ew-flash'} aria-hidden="true"/>}
     {blocked && <div className="ew-scrim"><div className={`ew-field-dialog${screen === 'reward' ? ' ew-reward' : ''}`} ref={modal} role="dialog" aria-modal="true" aria-labelledby="ew-field-dialog-title" key={screen}>
       <div className="ew-field-dialog-rule"><span>逐烬 <i/> EMBERWARD</span><b>{stageNo} / 03</b></div>
