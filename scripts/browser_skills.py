@@ -46,8 +46,17 @@ def run(shots, frames):
                     tick(n); return
                 for _ in range(n):
                     tick(1); take(page,frames/kit,f'{index:03}'); index += 1
-            if mobile: cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); click(seal)
-            else: page.keyboard.up('j'); page.keyboard.press('r')
+            if mobile: cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+            else: page.keyboard.up('j')
+            tick(18)
+            for _ in range(12):
+                if seal.get_attribute('data-state') == 'ready': break
+                tick(3)
+            assert seal.get_attribute('data-state') == 'ready'
+            vitals=page.locator('.ew-vitals').bounding_box(); feedback=page.locator('.ew-feedback').bounding_box()
+            assert feedback['y'] + feedback['height'] <= vitals['y'] - 3
+            if mobile: click(seal)
+            else: page.keyboard.press('r')
             advance(3); assert seal.get_attribute('data-state')=='wind'; take(page,shots,kit+'-wind')
             page.evaluate("window.dispatchEvent(new Event('blur'))"); tick(40)
             assert page.locator('[data-screen="pause"]').is_visible() and seal.get_attribute('data-state')=='wind'
@@ -60,6 +69,7 @@ def run(shots, frames):
             for _ in range(75):
                 tick(10)
                 if page.locator('[data-screen="lost"]').count(): break
+                if page.locator('[data-screen="reward"]').count(): click(page.locator('.ew-field-card').first)
             assert '终式 1' in page.locator('.ew-runstats').inner_text(timeout=4000)
             click(page.get_by_role('button',name='再次出猎')); assert '0%' in seal.inner_text()
             click(page.get_by_role('button',name='暂停游戏')); click(page.get_by_role('button',name='返回营地')); page.reload()
