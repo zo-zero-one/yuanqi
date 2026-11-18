@@ -23,11 +23,11 @@ flowchart LR
 
 | 层 | 主入口（`src/game/`） | 持有 / 禁止 |
 |---|---|---|
-| 营地与本机档案 | `Camp.tsx`、`logbook.ts` | 选择出征参数、保存偏好及终局摘要；不保存半场快照，不上传 |
+| 营地与本机档案 | `Camp.tsx`、`Armory.tsx`、`logbook.ts` | 选择出征参数、保存偏好及终局摘要；不保存半场快照，不上传 |
 | 会话与输入 | `Play.tsx` 的 `PlayLoop` | 将键盘、指针和触屏转换为同一 `Input`；暂停、失焦或切后台清输入并冻结时钟 |
 | 合约与规则 | `types.ts`、`sim.ts` | `State`、可播种随机数、序号、移动/射击/预警/掉落/转场；不得使用 DOM、音频时钟 |
 | 本轮领域模块 | `arsenal.ts`、`field.ts` | 元素触发与场地判定单独实现；调用战斗内核提供的伤害与表现回调，避免重复结算 |
-| 表现 | `art.ts`、`environment.ts`、`view.ts`、`sound.ts` | 世界单位显示范围、时间和方向；消费规则事件。不从粒子碰撞反推伤害 |
+| 表现 | `art.ts`、`fieldArt.ts`、`environment.ts`、`view.ts`、`FieldHud.tsx`、`sound.ts` | 世界单位显示范围、时间和方向；消费规则事件。不从粒子碰撞反推伤害 |
 | 宿主 | `server.ts`、`vite.config.ts`、`src/App.tsx` | 本地 Bun/Hono 提供入口；战斗包按需载入。无联机或游戏后端要求 |
 
 ## 一局的生命周期
@@ -47,3 +47,4 @@ flowchart LR
 ## 验收分层
 
 规则层用 Bun 独立构造确定性遭遇，验证正常路径与边界；渲染、输入和存档用 Playwright 加载真实生产包，保留 WebGL 2，不通过测试钩子改血和跳关。视觉检查需覆盖战斗中、选装、临时效果与窄屏触控；主观手感另以真人试玩衡量，不能用脚本胜率代替。
+模块入口：[元素与命中链](modules/combat.md) · [灯台和盾卫](modules/encounters.md) · [工坊、战场呈现与战绩](modules/presentation.md)。
