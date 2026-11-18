@@ -41,11 +41,19 @@ export function paintDischarge(b:FormBrush,f:Effect,motion:boolean){
   const {x,z,size:r}=f,u=Math.min(1,f.age/f.life),fade=1-u,a=f.angle??0
   if(f.frontierCue==='bloom'){
     const travel=motion?(1-fade**3):1;b.ring(x,z,r*travel,jade,fade,.045)
+    b.glow(x,.46,z,2.5+1.6*fade,gold,fade*.75)
+    for(let q=0;q<3;q++)b.mesh('crescent',x,.18,z,r*travel*.85,.7,r*travel*.85,q*tau/3+(motion?u*.9:0),0,0,q===1?gold:jade,.78*fade)
     for(let i=0;i<14;i++){
       const v=i*tau/14,dist=(i%2?.70:.98)*r*travel,xx=x+Math.sin(v)*dist,zz=z+Math.cos(v)*dist,y=.28+(motion?Math.sin(u*Math.PI)*(i%2?1.60:.83):.40)
       b.mesh('petal',xx,y,zz,.58,.53,.84,v,-.28,0,i%2?gold:jade,fade);b.glow(xx,y,zz,.92,i%2?gold:jade,fade*.70)
+      if(i%2===0)b.shard(xx,y+.12,zz,.095*fade,.17*fade,.36*fade,v,-.54,0,'#fff6b0')
     }
   }else{
+    b.glow(x,.80,z,2.8,'#d3f7ff',fade*.82)
+    for(const side of [-1,1]){
+      const d=(motion?.48+.51*Math.min(1,u*3):.86)*r,xx=x+side*Math.sin(a)*d,zz=z+side*Math.cos(a)*d
+      b.mesh('star',xx,.55,zz,.48,.55,.65,a,0,.20,'#fff0bc',fade);b.glow(xx,.52,zz,1.7,azure,fade*.75)
+    }
     for(const offset of [-.63,0,.63]){const xx=x+Math.cos(a)*offset,zz=z-Math.sin(a)*offset;b.shard(xx,.40,zz,.08*fade,.13*fade,r,a,0,0,offset?azure:'#f6ffef')}
     for(const side of [-1,1])for(let i=1;i<=4;i++){
       const d=side*i*r/4*(motion?.72+.28*Math.min(1,u*3):1),xx=x+Math.sin(a)*d,zz=z+Math.cos(a)*d

@@ -219,6 +219,7 @@ class PlayLoop {
   }
   private feedback(oldEmbers: number, oldHp: number) {
     const s = this.run
+    if(s.elapsed<this.introUntil && s.warnings.some(w=>w.pattern==='pollen'||w.pattern==='lattice'))this.introUntil=s.elapsed
     let high = this.fxSeen
     for (const f of s.fx) {
       if (f.id <= this.fxSeen) continue

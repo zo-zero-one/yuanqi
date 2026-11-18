@@ -44,7 +44,7 @@ def run(shots, frames):
         assert arena.get_attribute('data-screen')=='reward', arena.inner_text()
         p.evaluate('window.pilot.reset()'); p.evaluate(FRAME_CLOCK)
         p.locator('.ew-field-card').first.click(force=True)
-        seek('[data-landmark="prism"][data-phase="ready"]'); seek('[data-tell="lattice"]')
+        seek('[data-landmark="prism"][data-phase="ready"]'); seek('[data-tell="lattice"]'); assert not p.locator('.ew-intro').count()
         p.keyboard.down('s'); p.keyboard.down('d'); sample('03-cross', 9); p.keyboard.up('s'); p.keyboard.up('d'); take(p, shots, 'lattice-warning')
         seek('[data-landmark="prism"][data-source="enemy"][data-phase="primed"]'); sample('04-prism', 6); seek('[data-landmark="prism"][data-source="enemy"][data-phase="spent"]'); sample('04-prism', 4, 6); take(p, shots, 'borrowed-prism'); sample('04-prism', 7, 10)
         assert arena.get_attribute('data-screen')=='fight' and p.locator('.ew-shield-line').is_visible()
