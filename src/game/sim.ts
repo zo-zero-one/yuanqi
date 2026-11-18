@@ -1,0 +1,184 @@
+import { LIMIT, type Drop, type Entity, type Foe, type FX, type Input, type Mode, type Shot, type State, type V, type Warning } from './types'
+
+type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
+export const RELICS: Record<string, Relic> = {
+  twin: { name: '双生箭羽', en: 'TWIN FLETCHING', desc: '每次射击额外发射两支侧箭，各造成 55% 伤害。贴近敌人可让三箭同时命中。', icon: 'split' },
+  thread: { name: '贯星弩芯', en: 'STARTHREADER', desc: '弩箭伤害提高 25%，并可贯穿一个额外目标。把兽群引成一线。', icon: 'pierce' },
+  flint: { name: '燧火机簧', en: 'FLINTSPRING', desc: '射击间隔缩短 30%。连续命中会更快压制敌群。', icon: 'rapid' },
+  sun: { name: '小小太阳', en: 'POCKET SUN', desc: '余火震荡半径从 4.6 扩至 6.4，伤害提高 50%。', icon: 'nova' },
+  fox: { name: '狐影披扣', en: 'FOXSTEP', desc: '闪避冷却缩短 35%。闪避起点留下余焰，灼伤周围敌人。', icon: 'dash' },
+  root: { name: '常青心木', en: 'EVERGREEN', desc: '生命上限增加 30，立即恢复 30 生命；每拾取一枚余烬再恢复 2 生命。', icon: 'heart' },
+}
+
+const rooms: Foe[][][] = [
+  [['hound','hound','hex','hound'],['hound','hex','brute','hound','hex']],
+  [['brute','hex','hound','hound','hex'],['hex','brute','hound','hex','hound'],['brute','hound','hex','brute','hound','hex']],
+  [['stag']],
+]
+const hp: Record<Foe,number> = { hound: 58, hex: 72, brute: 145, stag: 1150 }
+const radius: Record<Foe,number> = { hound: .52, hex: .57, brute: .84, stag: 1.17 }
+const clamp = (n:number) => Math.max(-LIMIT, Math.min(LIMIT,n))
+const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
+const id = (s:State) => ++s.serial
+const has = (s:State,k:string) => s.relics.includes(k)
+function random(s:State) { s.seed = (Math.imul(s.seed,1664525) + 1013904223) >>> 0; return s.seed / 4294967296 }
+function effect(s:State,kind:FX,at:V,size=1,value?:number,life=.44) { s.fx.push({id:id(s),x:at.x,z:at.z,kind,size,value,life,age:0}) }
+const sum = (i:number) => rooms[i].reduce((a,w)=>a+w.length,0)
+function spawn(s:State,kind:Foe,x:number,z:number) {
+  const maxHp = Math.round(hp[kind] * (s.mode==='nightmare'?1.32:1) * (s.stage===1?1.1:1))
+  const e: Entity = { id:id(s),kind,x,z,hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
+  s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6)
+}
+function wave(s:State) {
+  const kinds=rooms[s.stage][s.wave++]; const bias=random(s)*Math.PI*2
+  kinds.forEach((kind,j)=>{
+    if(kind==='stag') return spawn(s,kind,0,-6.6)
+    const a=bias+j*2*Math.PI/kinds.length+(random(s)-.5)*.35
+    let x=clamp(Math.sin(a)*(8.7+random(s)*1.7)),z=clamp(Math.cos(a)*(8.7+random(s)*1.7))
+    if (dist(s.player,{x,z})<5.3) { x=-x;z=-z }
+    spawn(s,kind,x,z)
+  })
+  s.between=-1
+}
+export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0):State {
+  const s:State={ phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+    player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
+  wave(s);return s
+}
+function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,pierce=0) {
+  const dx=Math.sin(a),dz=Math.cos(a)
+  s.shots.push({id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:.14,ttl:hostile?4.6:1.35,pierce,touched:[]})
+}
+function attack(s:State,i:Input) {
+  const p=s.player;let t=i.aim
+  if(!t) { let best=Infinity; for(const e of s.enemies) {const d=dist(e,p);if(e.hp>0&&d<best){t=e;best=d}} }
+  if(t&&dist(p,t)>.01) p.angle=Math.atan2(t.x-p.x,t.z-p.z)
+  const damage=has(s,'thread')?26.25:21,pierce=has(s,'thread')?1:0
+  shoot(s,p,p.angle,23,damage,false,pierce)
+  if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
+  effect(s,'muzzle',p,.65,undefined,.13);p.cd=has(s,'flint')?.204:.292
+}
+function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false) {
+  if(e.hp<=0)return
+  e.hp=Math.max(0,e.hp-damage);e.flash=.12;effect(s,'hit',e,e.radius,Math.round(damage),.23)
+  if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id);e.stun=e.kind==='stag'?.45:.85;e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
+  if(e.hp>0)return
+  s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
+  s.warnings=s.warnings.filter(w=>w.owner!==e.id);effect(s,'kill',e,e.radius*1.7,undefined,.55)
+  s.drops.push({id:id(s),kind:'ember',x:e.x,z:e.z,age:0})
+  if(e.kind==='brute'||(s.kills%5===0&&s.player.hp<85)) s.drops.push({id:id(s),kind:'heart',x:clamp(e.x+.48),z:e.z,age:0})
+}
+function nova(s:State) {
+  const p=s.player,r=has(s,'sun')?6.4:4.6; p.novaCd=p.novaMax;effect(s,'nova',p,r,undefined,.56)
+  for(const e of s.enemies)if(dist(p,e)<r+e.radius) hurtEnemy(s,e,has(s,'sun')?81:54,true)
+  s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
+}
+function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;s.player.novaCd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
+function hurtPlayer(s:State,amount:number) {
+  const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
+  const damage=Math.round(amount*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
+  if(p.hp===0) s.phase='lost'
+}
+export function inside(w:Warning,p:V,pad=0) {
+  if(w.shape==='disc')return dist(w,p)<=w.radius+pad
+  const x=p.x-w.x,z=p.z-w.z,along=x*w.dx+z*w.dz
+  return along>=-pad&&along<=w.length+pad&&Math.abs(x*w.dz-z*w.dx)<=w.radius+pad
+}
+function warn(s:State,e:Entity,shape:'disc'|'lane',pattern:Warning['pattern'],at:V,r:number,len:number,t:number,damage:number,a=e.angle) {
+  const total=t*(s.mode==='nightmare'?.85:1);e.wind=Math.max(e.wind,total)
+  s.warnings.push({id:id(s),x:at.x,z:at.z,owner:e.id,shape,pattern,dx:Math.sin(a),dz:Math.cos(a),radius:r,length:len,time:total,total,damage,dodged:false})
+}
+function act(s:State,e:Entity,d:number) {
+  const p=s.player;e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
+  if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,13);e.cooldown=1.6 }
+  else if(e.kind==='brute') { if(d>3.5)return;warn(s,e,'disc','slam',e,3.45,0,.92,24);e.cooldown=2.25 }
+  else if(e.kind==='hex') { if(d>12)return;warn(s,e,'lane','volley',e,.36,13,.82,13);e.cooldown=2.85 }
+  else {
+    const f=e.hp/e.maxHp<.52,turn=e.turn%3
+    if(turn===0) { warn(s,e,'lane','charge',e,1.22,Math.min(d+2,15.5),f?.75:1.02,26) }
+    else if(turn===1) {
+      warn(s,e,'disc','slam',p,f?3.2:2.65,0,.95,23)
+      if(f)for(const sign of [-1,1])warn(s,e,'disc','slam',{x:clamp(p.x+sign*3.3),z:clamp(p.z+sign*1.3)},2.15,0,1.22,20)
+    }else{warn(s,e,'lane','volley',e,.55,18,.9,18)}
+    e.cooldown=f?1.85:2.45
+  }
+  e.turn++
+}
+function driveEnemies(s:State,dt:number) {
+  const p=s.player
+  for(const e of s.enemies) {
+    if(e.hp<=0)continue;e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
+    if(e.stun>0||e.wind>0)continue
+    const d=Math.max(.01,dist(e,p)),dx=(p.x-e.x)/d,dz=(p.z-e.z)/d;e.angle=Math.atan2(dx,dz)
+    let speed=e.kind==='hound'?2.85:e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
+    if(s.mode==='nightmare')speed*=1.1
+    if(e.cooldown===0)act(s,e,d)
+    if(e.wind>0)continue
+    const sidestep=e.kind==='hex'?Math.sin(s.elapsed*.9+e.id)*.8:0
+    e.x=clamp(e.x+(dx*speed+dz*sidestep)*dt);e.z=clamp(e.z+(dz*speed-dx*sidestep)*dt)
+  }
+  for(let a=0;a<s.enemies.length;a++)for(let b=a+1;b<s.enemies.length;b++){
+    const u=s.enemies[a],v=s.enemies[b],d=dist(u,v),min=(u.radius+v.radius)*.88
+    if(d>=min||d<.001)continue;const f=Math.min(1,dt*9)*(min-d)/d,dx=(u.x-v.x)*f,dz=(u.z-v.z)*f
+    if(!u.wind){u.x=clamp(u.x+dx);u.z=clamp(u.z+dz)}if(!v.wind){v.x=clamp(v.x-dx);v.z=clamp(v.z-dz)}
+  }
+}
+function resolveWarnings(s:State,dt:number) {
+  for(const w of [...s.warnings]) {
+    w.time-=dt
+    if(!w.dodged&&s.player.dash>0&&w.time<.21&&inside(w,s.player,.35)){w.dodged=true;perfect(s)}
+    if(w.time>0)continue
+    const e=s.enemies.find(o=>o.id===w.owner&&o.hp>0);if(!e)continue
+    if(w.pattern==='volley'){
+      const a=Math.atan2(w.dx,w.dz),stag=e.kind==='stag',count=stag?(e.hp<e.maxHp*.52?9:5):1
+      for(let i=0;i<count;i++) shoot(s,e,a+(i-(count-1)/2)*(stag?.205:0),stag?6.7:6.1,w.damage,true)
+    }else{
+      if(inside(w,s.player,.25))hurtPlayer(s,w.damage)
+      if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
+      else effect(s,'blast',w,w.radius,undefined,.38)
+    }
+  }
+  s.warnings=s.warnings.filter(w=>w.time>0)
+}
+function advanceShots(s:State,dt:number) {
+  for(const sh of s.shots){
+    sh.ttl-=dt; const ox=sh.x,oz=sh.z;sh.x+=sh.vx*dt;sh.z+=sh.vz*dt
+    const hit=(p:V,r:number)=>{ const dx=sh.x-ox,dz=sh.z-oz,t=Math.min(1,Math.max(0,((p.x-ox)*dx+(p.z-oz)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(ox+t*dx-p.x,oz+t*dz-p.z)<=r+sh.radius }
+    if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
+    else for(const e of s.enemies){if(e.hp<=0||sh.touched.includes(e.id)||!hit(e,e.radius))continue;hurtEnemy(s,e,sh.damage);sh.touched.push(e.id);if(sh.pierce--<=0){sh.ttl=0;break}}
+    if(Math.max(Math.abs(sh.x),Math.abs(sh.z))>LIMIT+2.5)sh.ttl=0
+  }
+  s.shots=s.shots.filter(k=>k.ttl>0)
+}
+function pick(s:State,d:Drop) { const p=s.player;if(d.kind==='heart'){p.hp=Math.min(p.maxHp,p.hp+14);effect(s,'heal',p,1,14)}else{s.embers++;p.novaCd=Math.max(0,p.novaCd-.72);if(has(s,'root'))p.hp=Math.min(p.maxHp,p.hp+2)} }
+function clear(s:State) {
+  for(const d of s.drops)pick(s,d);s.drops=[];s.shots=[];s.warnings=[];effect(s,'clear',s.player,3)
+  s.phase=s.stage===2?'won':'reward'
+  if(s.phase==='reward'){
+    const available=Object.keys(RELICS).filter(k=>!has(s,k));s.choices=[]
+    while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
+  }
+}
+export function chooseRelic(s:State,k:string) {
+  if(s.phase!=='reward'||!s.choices.includes(k))return
+  s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
+  p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=0;p.invul=.8;p.moving=false;p.angle=Math.PI
+  s.stage++;s.wave=0;s.waves=rooms[s.stage].length;s.stageTotal=sum(s.stage);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
+}
+export function step(s:State,i:Input,dt:number) {
+  if(s.phase!=='fight'||!(dt>0))return;dt=Math.min(dt,.05)
+  const p=s.player;s.elapsed+=dt;s.comboTime=Math.max(0,s.comboTime-dt);if(!s.comboTime)s.combo=0
+  s.stagger=Math.max(0,s.stagger-dt);for(const f of s.fx)f.age+=dt;s.fx=s.fx.filter(f=>f.age<f.life)
+  p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
+  const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
+  if(i.dash&&p.dashCd===0){p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
+  if(i.nova&&p.novaCd===0)nova(s)
+  if(p.dash>0){p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt)}else{
+    p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)
+    if(i.fire&&p.cd===0)attack(s,i);else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
+  }
+  driveEnemies(s,dt);resolveWarnings(s,dt);advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
+  s.enemies=s.enemies.filter(e=>e.hp>0)
+  const remain:Drop[]=[];for(const d of s.drops){d.age+=dt;let r=dist(d,p);if(r<4.15&&d.age>.16){const t=Math.min(1,dt*8);d.x+=(p.x-d.x)*t;d.z+=(p.z-d.z)*t;r=dist(d,p)}if(r<.6&&d.age>.14)pick(s,d);else remain.push(d)}s.drops=remain
+  if(s.phase==='fight'&&s.enemies.length===0){if(s.between<0)s.between=s.wave>=s.waves?.55:1.05;s.between-=dt;if(s.between<=0){if(s.wave<s.waves)wave(s);else clear(s)}}
+}
