@@ -9,4 +9,4 @@ const wheels:Record<ElementId,string>={cinder:'焰纹月轮',rime:'霜棱月轮'
 export const weaponName=(frame:FrameId,element:ElementId)=>frame==='wheel'?wheels[element]:ARMAMENTS[element].name
 export const asFrame=(raw:unknown):FrameId=>raw==='wheel'?'wheel':'bow'
 export const FORM_RULES={charge:.85,window:.78,starRadius:2.8,recallRadius:3.4,reverseRadius:4.2,wheelRange:9,returnScale:.45} as const
-export const newTechnique=():Technique=>({held:0,beat:0,window:0,skillCd:0,stars:[]})
+export const newTechnique=():Technique=>({held:0,beat:0,window:0,buffer:0,skillCd:0,stars:[]})
