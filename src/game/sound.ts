@@ -1,9 +1,11 @@
 import type { BellCue } from './bell'
+import type { ShuttleCue } from './shuttle'
 import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue } from './types'
 
-export type Cue = FX | BellCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
   if(f.kind==='blast'&&f.bellCue)return f.bellCue
+  if(f.kind==='blast'&&f.shuttleCue)return f.shuttleCue
   if(f.frontierCue)return f.frontierCue
   if(f.formCue)return f.formCue
   if(f.kind==='invoke'||f.kind==='impact')return `${f.kind}-${element}`
@@ -51,6 +53,11 @@ export function sound(c:Cue) {
     case 'equip':note(466,462,.26,.15,'triangle');note(698,693,.34,.14,'sine',.072);note(932,928,.55,.15,'sine',.15);note(2384,2320,.16,.065,'sine',.15);break
     case 'plant':note(1397,1110,.09,.105);note(1046,1376,.14,.09,'sine',.105);note(349,346,.26,.075,'triangle',.11);break
     case 'burst':rush(.19,3400,.25);note(174,87,.26,.23,'triangle');note(698,684,.40,.17);note(1768,1690,.23,.081);note(932,920,.39,.13,'sine',.092);note(1397,1368,.44,.10,'sine',.16);break
+    case 'shuttleDrop':note(1568,1480,.13,.093);note(1047,988,.29,.12,'triangle',.065);note(784,784,.34,.094,'sine',.17);break
+    case 'shuttleFind':note(392,398,.23,.12,'triangle');note(587,590,.21,.12,'sine',.072);note(880,880,.34,.13,'sine',.15);note(1319,1317,.32,.065,'sine',.16);break
+    case 'starPin':note(1760,1050,.052,.14,'triangle');note(784,782,.19,.105);break
+    case 'starLink':note(294,588,.12,.14,'triangle');note(784,784,.27,.11,'sine',.073);note(1175,1175,.30,.083,'sine',.088);break
+    case 'starCross':rush(.095,3100,.15);note(293,220,.105,.15,'triangle');note(465,1245,.27,.14,'sine',.025);note(932,1760,.18,.08,'triangle',.10);note(1175,1175,.20,.13,'sine',.397);note(1760,1755,.18,.076,'sine',.417);break
     case 'bloom':rush(.18,2800,.33);[523,784,1046].forEach((f,i)=>note(f,f*1.08,.21,.12,'sine',i*.036));break
     case 'prism':note(392,196,.26,.19,'triangle');[784,1175,1568].forEach((f,i)=>note(f,f*.98,.32,.12,'sine',i*.052));break
     case 'pollen':rush(.22,2100,.27);note(659,440,.23,.16,'triangle');note(988,660,.24,.10,'sine',.045);break

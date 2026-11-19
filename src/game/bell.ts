@@ -14,7 +14,7 @@ export function dropBell(s:State,e:Entity){
   if(s.stage!==0||e.kind!=='moth'||s.bell.owned||s.bell.floor)return
   s.bell.floor={x:e.x,z:e.z,age:0};cue(s,'drop',e,1.5,.65)
 }
-export function collectBell(s:State){const b=s.bell;if(!b.floor||b.owned)return;b.floor=null;b.owned=b.worn=true;cue(s,'equip',s.player,1.25,.83)}
+export function collectBell(s:State){const b=s.bell;if(!b.floor||b.owned)return;b.floor=null;b.owned=true;b.worn=!s.shuttle.worn;cue(s,'equip',s.player,1.25,.83)}
 export function tickBell(s:State,dt:number){
   const b=s.bell
   if(b.seed){b.seed.left-=dt;if(b.seed.left<=1e-8)b.seed=null}

@@ -27,6 +27,14 @@
 .ew-field-dialog .ew-bell-pickup{margin:10px 0}
 .ew-bell-note{display:flex;gap:7px;align-items:baseline;margin:8px 0;padding:6px 10px;border-left:2px solid #bba16d;background:#28392d;color:#d8ddcc;font:12px/1.6 var(--sans)}
 .ew-bell-note svg{flex:none;align-self:flex-start;margin-top:2px;color:#e1c083}.ew-bell-note b{color:#f2dcaa}
+.ew-play .ew-bell-strip[hidden]{display:none}
+.ew-play .ew-shuttle-strip{color:#b3dbed}.ew-play .ew-shuttle-strip[data-shuttle-state=line]{color:#aaf4ea}
+.ew-charm-slot{margin:0 0 6px;color:#c7d4c9;font:600 12px/1.5 system-ui}
+.ew-charm-cabinet .ew-bell-cabinet{margin-bottom:8px}.ew-charm-cabinet{margin-bottom:16px}
+.ew-charm-cabinet [data-shuttle-vault]{--bell-gold:#b2d6eb;background:linear-gradient(115deg,#233841,#192e37 62%,#15272e);border-color:#8baabd55}
+[data-shuttle-vault] .ew-bell-heading h3{color:#d4e7f3}[data-shuttle-vault=worn] .ew-bell-heading span{color:#c0eff5;border-color:#96c4d788}
+.ew-play .ew-charm-menu{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:10px 0;color:#bfcbc5;font-size:12px}.ew-charm-menu b{color:#f5e9d2}
+.ew-play .ew-charm-menu button{min-height:44px;padding:6px 12px;border:1px solid #8ba8ae99;background:#20383f;color:#d7eced;font-weight:600;cursor:pointer}.ew-play .ew-charm-menu button:hover{background:#2b444d}
 @keyframes ew-bell-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.ew-bell-pickup{animation:none}}
 @media(max-width:600px){.ew-play .ew-bell-strip{gap:3px;min-height:15px;font-size:10px}.ew-bell-strip svg{width:11px;height:11px}.ew-bell-strip small{font-size:9px}}

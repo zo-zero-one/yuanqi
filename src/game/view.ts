@@ -8,6 +8,7 @@ import { paintFrontier } from './frontierArt'
 import { paintLandmark, paintDischarge } from './landmarkArt'
 import { bellShape, paintBellFloor, paintBellSeed, paintWornBell, paintBellCue, type BellBrush, type BellShape } from './bellArt'
 import { paintArt } from './artMotion'
+import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
 import type { Effect, Foe, State, V } from './types'
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
@@ -82,6 +83,8 @@ export class WorldView {
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
   private bell:Record<BellShape,Batch>
+  private shuttle:Record<ShuttleShape,Batch>
+  private shuttleBrush:ShuttleBrush={stamp:(id,x,y,z,w,h,d,a,b,c,ink,alpha)=>this.shuttle[id].put(frame(x,y,z,w,h,d,a,b,c),ink,alpha),glow:(...p)=>this.glow(...p)}
   private bellBrush:BellBrush={stamp:(id,x,y,z,w,h,d,a,b,c,ink,alpha)=>this.bell[id].put(frame(x,y,z,w,h,d,a,b,c),ink,alpha),glow:(...p)=>this.glow(...p)}
   private brush:FormBrush={ring:(...p)=>this.ring(...p),glow:(...p)=>this.glow(...p),shard:(x,y,z,w,h,d,a,b,c,ink)=>this.field.shard.put(frame(x,y,z,w,h,d,a,b,c),ink),
     mesh:(id,x,y,z,w,h,d,a,b,c,ink,alpha)=>this.field[id].put(frame(x,y,z,w,h,d,a,b,c),ink,alpha)}
@@ -113,6 +116,7 @@ export class WorldView {
     this.field={wheelArm:shape('wheelArm',1,true),cinderWheel:shape('cinderWheel',48),rimeWheel:shape('rimeWheel',48),arcWheel:shape('arcWheel',48),wake:ribbon('wake',128),crescent:ribbon('crescent',64),petal:ribbon('petal',24),gate:ribbon('gate',32),star:ribbon('star',64),rimeArm:shape('rimeArm',1,true),arcArm:shape('arcArm',1,true),rimeShot:shape('rimeShot',128),arcShot:shape('arcShot',128),lamp:shape('lamp',1,true),flame:shape('flame',1),guard:shape('guard',6,true),shard:shape('shard',256)}
     const jewel=(id:BellShape,n:number,order:number)=>batch(bellShape(id),silk,n,order)
     this.bell={ray:jewel('ray',2,2),leftWing:jewel('leftWing',8,3),rightWing:jewel('rightWing',8,3),pendant:jewel('pendant',8,4),seedPod:jewel('seedPod',1,3),scale:jewel('scale',96,4)}
+    this.shuttle=Object.fromEntries((Object.keys(shuttleBatches) as ShuttleShape[]).map(id=>{const {cap,order}=shuttleBatches[id];return [id,batch(shuttleShape(id),silk,cap,order)]})) as Record<ShuttleShape,Batch>
     this.shadows=batch(groundQuad(),sh,168,1);this.signals=batch(groundQuad(),sig,128,2);this.danger=batch(groundQuad(),sig,48,5);this.glows=batch(new T.PlaneGeometry(1,1),glow,512,3);this.bars=batch(new T.PlaneGeometry(1,1),flat,192)
     const text=numberAtlas();this.glyphs=text.tex;this.materials.push(text.mat);this.digits=batch(new T.PlaneGeometry(1,1),text.mat,160,8)
     this.resize();this.cameraPose()
@@ -153,6 +157,7 @@ export class WorldView {
     if(s.technique.held>0){wick.set(wheel?.54:.09,wheel?1.15:1.09,wheel?.69:.94).applyMatrix4(mat4);paintForm(this.brush,chargeMarks(wick.x,wick.y,wick.z,p.angle,s.technique.held,s.element,this.motion))}
     this.part(body[4],flash,0,1.15,-.17,.08*Math.sin(t*4.6)+walk*.14+(dash?.46:0)+raise*.35,step*.09+raise*.11)
     if(s.bell.worn){wick.set(-.40,.98,.03).applyMatrix4(pose.matrix);paintWornBell(this.bellBrush,wick.x,wick.y,wick.z,p.angle)}
+    if(s.shuttle.worn){wick.set(-.43,.80,.02).applyMatrix4(pose.matrix);paintWornShuttle(this.shuttleBrush,wick.x,wick.y,wick.z,p.angle)}
     this.shadow(p.x+.038,p.z+.045,1.19,1.26,p.angle,.66);this.signals.put(frame(p.x,.063,p.z,1.97,1,1.97,p.angle),p.invul>.04?ivory:'#f9c96d',4,.86)
     if(dash&&dt>0&&t-this.lastTrail>.022){this.lastTrail=t;const tr=this.trails[this.trailAt++%this.trails.length];tr.x=p.x;tr.z=p.z;tr.a=Math.atan2(p.dx,p.dz);tr.t=t}
     for(const tr of this.trails){const age=t-tr.t;if(age<0||age>.29)continue;const f=1-age/.29,dx=Math.cos(tr.a)*.23,dz=-Math.sin(tr.a)*.23;for(const d of [-1,1])this.shapes.spark.put(frame(tr.x+d*dx,.33+.18*f,tr.z+d*dz,.037*f,.04*f,.36*f,tr.a),d<0?ivory:'#fa9767');this.glow(tr.x,.58,tr.z,1.05*f,'#eaa76c',f*.42)}
@@ -186,6 +191,7 @@ export class WorldView {
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
     if(k==='blast'&&f.bellCue){paintBellCue(this.bellBrush,f,this.motion);return}
+    if(k==='blast'&&f.shuttleCue){paintShuttleCue(this.shuttleBrush,f,this.motion);return}
     if(f.frontierCue==='bloom'||f.frontierCue==='prism'){paintDischarge(this.brush,f,this.motion);return}
     if(f.frontierCue){paintFrontier(this.brush,f,this.motion);return}
     if(f.formCue){paintForm(this.brush,formMarks(f,s.element,this.motion));return}
@@ -225,6 +231,7 @@ export class WorldView {
     }
     if(s.bell.floor)paintBellFloor(this.bellBrush,s.bell.floor,this.motion)
     if(s.bell.seed)paintBellSeed(this.bellBrush,s.bell.seed,this.motion)
+    paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
     if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
     for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
