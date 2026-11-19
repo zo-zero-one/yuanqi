@@ -6,7 +6,11 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**开发接手入口：** [下一步「碎镜围猎」的范围、开发顺序与验收](docs/shattered-mirror-plan.md)。这是待评审的计划；下方玩法说明描述已实现的版本。
+**密室新委托 · 碎镜围猎：** 雾松清场，预览「沉星密室」时可勾选委托，领第一件遗物才出发。前两波不变；末波两名执镜侍分守暗银镜台。靠近按 **E／震荡**，镜面向内塌掉，这一侧不再封路；或让仪主的双轨擦过镜台，锁定后走中缝，趁星环错轴蓄满反击。不接委托也能拿到完全相同的目镜、肩铠与重复补偿。[领地规则](docs/modules/territories.md#碎镜围猎密室的可选末波) · [交付计划及试玩提纲](docs/shattered-mirror-plan.md)。
+
+[13.8 秒生产包慢放：震荡内塌、重压翻片与满弦反击](docs/shattered-mirror.mp4) · [普通双轨基线](docs/mirror-baseline.webp)。短片左侧是整帧，右侧是同帧局部放大；两次命中配同一份游戏合成器的原音色，不是全程录音。
+
+![碎镜围猎：左镜主动拆除，右镜借压破碎](docs/shattered-mirror.webp)
 
 ## Project Notes · 怎么玩
 
@@ -84,7 +88,6 @@ python scripts/browser_bell.py
 python scripts/browser_shuttle.py
 python scripts/browser_fork.py
 ```
-
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。
 
@@ -99,6 +102,7 @@ python scripts/browser_fork.py
 
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
 - `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；下一轮观察问题见[碎镜围猎计划](docs/shattered-mirror-plan.md)。
+- `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
 - 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
 
 | 位置 | 职责 |
