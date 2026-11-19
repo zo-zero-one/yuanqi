@@ -5,6 +5,7 @@ import { ARTS } from './skills'
 import { FORMS, FORM_RULES, weaponName } from './forms'
 import type { ElementId, FrameId } from './types'
 import { BellCabinet } from './BellCabinet'
+import { TrophyCabinet } from './TrophyCabinet'
 import './armory.css'
 
 export const KIT_MARK = { cinder:Flame, rime:Snowflake, arc:Zap }
@@ -62,7 +63,7 @@ export function Armory({current,currentFrame,equip}:{current:ElementId;currentFr
   return <div className="ew-armory" style={{'--kit':kit.color} as CSSProperties}>
     <div className="ew-eyebrow"><i/> HUNTER’S WORKSHOP</div><h2 id="ew-dialog-title">猎装工坊</h2>
     <p className="ew-lead">护符摘戴即时生效。武器与元素在确认装备后带入远征。</p>
-    <BellCabinet/>
+    <BellCabinet/><TrophyCabinet/>
     <div className="ew-forge-frames" role="group" aria-label="选择武器形态">{(['bow','wheel'] as const).map(k=>{const Icon=k==='bow'?Crosshair:Eclipse;return <button type="button" key={k} data-frame-choice={k} aria-pressed={frame===k} onClick={()=>setFrame(k)}><Icon size={17} aria-hidden="true"/>{FORMS[k].name}</button>})}</div>
     <div className="ew-forge-list" role="group" aria-label="选择猎装">{ELEMENTS.map(k=>{const M=KIT_MARK[k];return <button type="button" key={k} aria-pressed={id===k} onClick={()=>setId(k)} data-kit={k}><M size={17}/><span>{weaponName(frame,k)}</span>{currentFrame===frame&&current===k&&<Check size={12} aria-label="已装备"/>}</button>})}</div>
     <div className="ew-forge-blueprint"><small>FIELD ARMOURY <i>/</i> {codes[id]}</small>{frame==='bow'?<Plate id={id}/>:<MoonPlate id={id}/>}<span>{spec.en}</span></div>

@@ -2,7 +2,7 @@ import type { Entity, Shot, State, V } from './types'
 
 export type BellLoadout = 'unseen' | 'worn' | 'stored'
 export type BellCue = 'drop' | 'equip' | 'plant' | 'burst'
-export type BellState = { owned:boolean; worn:boolean; floor:(V & {age:number})|null; seed:(V & {left:number; id:number})|null; origin:V|null; bursts:number }
+export type BellState = { owned:boolean; worn:boolean; floor:(V & {age:number})|null; seed:(V & {left:number; id:number; echo?:boolean})|null; origin:V|null; bursts:number }
 export const BELL = { life:4, radius:3.5, hit:.64, damage:48, collect:2.3, autoRange:9 } as const
 export function newBell(loadout:BellLoadout):BellState {
   return {owned:loadout==='worn'||loadout==='stored',worn:loadout==='worn',floor:null,seed:null,origin:null,bursts:0}
@@ -31,4 +31,4 @@ export function entryTime(a:V,b:V,at:V,r:number){
   const u=(-dot-Math.sqrt(disc))/v2;return u>=0&&u<=1?u:Infinity
 }
 export function seedContact(s:State,shot:Shot,from:V){const p=s.bell.seed;return p&&shot.primary&&!shot.hostile&&shot.wheel!=='back'&&shot.id>p.id?entryTime(from,shot,p,BELL.hit+shot.radius):Infinity}
-export function burstBell(s:State,hit:(e:Entity,n:number)=>void){const b=s.bell,p=b.seed;if(!p)return;b.seed=null;b.bursts++;cue(s,'burst',p,BELL.radius,.68);for(const e of s.enemies)if(affects(p,e))hit(e,BELL.damage)}
+export function burstBell(s:State,hit:(e:Entity,n:number)=>void){const b=s.bell,p=b.seed;if(!p)return;b.seed=null;b.bursts++;cue(s,'burst',p,BELL.radius,.68);for(const e of s.enemies)if(affects(p,e))hit(e,p.echo?32:BELL.damage);if(!p.echo&&s.relics.includes('resound')&&s.phase==='fight')b.seed={x:p.x,z:p.z,left:BELL.life,id:cue(s,'plant',p,.85,.48),echo:true}}

@@ -43,3 +43,10 @@ test('new bow entries keep the original names and recorded counters',()=>{
   expect(row).toMatchObject({element:'arc',frame:'bow',arts:2,mastery:{procs:4,beacons:0,breaks:0}})
   expect(entryWeapon(row)).toBe('引雷快弩')
 })
+
+test('route receipts describe actual trips without putting a route or fake finds onto legacy entries',()=>{
+  const s=createRun('hunt',22);s.phase='lost';expect(addEntry(emptyBook(),s).entries[0].hunt).toBeUndefined()
+  s.stage=1;s.route='vault';s.kit.serial=1;s.kit.last='lens';s.kit.procs=2
+  const b=addEntry(emptyBook(),s);const row=decodeBook(JSON.stringify(b)).entries[0];expect(row.hunt).toEqual({route:'vault',lord:true,find:'lens',used:2})
+  expect(decodeBook(JSON.stringify({...b,entries:[old,{...old,hunt:{route:'bad',used:0,lord:true}},{...old,hunt:{route:'nest',used:0,lord:false,find:'future'}}]})).entries.map(x=>x.hunt)).toEqual([undefined,undefined,{route:'nest',lord:false,used:0,find:undefined}])
+})

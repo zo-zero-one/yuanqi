@@ -2,7 +2,18 @@ import { asElement } from './arsenal'
 import { asFrame, weaponName } from './forms'
 import type { ElementId, FrameId, Mastery, Mode, State } from './types'
 
-export interface Entry { date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[]; element?:ElementId; frame?:FrameId; unknownFrame?:true; mastery?:Mastery; arts?:number }
+import { FORKS, type RouteId } from './routes'
+import { SPOILS, type SpoilId } from './spoils'
+
+type HuntRecord = { route:RouteId; lord:boolean; find?:SpoilId; used:number }
+function huntRecord(x:unknown):HuntRecord|undefined {
+  if(!x || typeof x!=='object')return
+  const v=x as Record<string,unknown>
+  if((v.route!=='nest'&&v.route!=='vault'&&v.route!=='classic')||typeof v.lord!=='boolean'||!Number.isSafeInteger(v.used)||Number(v.used)<0)return
+  return {route:v.route,lord:v.lord,used:Number(v.used),find:typeof v.find==='string'&&Object.hasOwn(SPOILS,v.find)?v.find as SpoilId:undefined}
+}
+export function huntLabel(h:HuntRecord){return [FORKS[h.route].name,h.lord&&'领主已讨伐',h.find&&`获${SPOILS[h.find].name}`,h.used>0&&`战利品触发 ${h.used} 次`].filter(Boolean).join(' · ')}
+export interface Entry { date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[]; element?:ElementId; frame?:FrameId; unknownFrame?:true; mastery?:Mastery; arts?:number; hunt?:HuntRecord }
 export interface Book { runs:number; wins:number; embers:number; fastest:number; entries:Entry[] }
 const key='emberward.log.v1'
 const nonneg=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0
@@ -15,7 +26,7 @@ function entry(x:unknown):Entry|null {
   if(!nonneg(r.stage)||!Number.isInteger(r.stage)||r.stage>2||!(r.mode==='hunt'||r.mode==='nightmare')||typeof r.won!=='boolean'||!['date','kills','time','embers','perfects'].every(k=>nonneg(r[k]))||!Array.isArray(r.relics))return null
   const m=r.mastery as Partial<Mastery>|null
   const frame=validFrame(r.frame)?r.frame:undefined
-  return {...r,frame,unknownFrame:!frame&&(r.frame!==undefined||r.unknownFrame===true)?true:undefined,
+  return {...r,hunt:huntRecord(r.hunt),frame,unknownFrame:!frame&&(r.frame!==undefined||r.unknownFrame===true)?true:undefined,
     arts:nonneg(r.arts)&&Number.isInteger(r.arts)?r.arts:undefined,element:r.element==='cinder'||r.element==='rime'||r.element==='arc'?r.element:undefined,
     mastery:m&&nonneg(m.procs)&&nonneg(m.beacons)&&nonneg(m.breaks)?{procs:m.procs,beacons:m.beacons,breaks:m.breaks}:undefined,
     relics:r.relics.filter((v):v is string=>typeof v==='string')} as Entry
@@ -29,7 +40,7 @@ export function decodeBook(raw:string|null):Book {
 export function loadBook():Book{try{return decodeBook(localStorage.getItem(key))}catch{return emptyBook()}}
 export function addEntry(book:Book,s:State):Book {
   if(s.phase!=='won'&&s.phase!=='lost')return book
-  const won=s.phase==='won',row:Entry={date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics],element:s.element,frame:s.frame,arts:s.art.uses,mastery:{...s.mastery}}
+  const won=s.phase==='won',row:Entry={date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics],hunt:s.stage>0?{route:s.route,lord:s.kit.serial>0,find:s.kit.last??undefined,used:s.kit.procs}:undefined,element:s.element,frame:s.frame,arts:s.art.uses,mastery:{...s.mastery}}
   const next={runs:book.runs+1,wins:book.wins+Number(won),embers:book.embers+s.embers,fastest:won&&(!book.fastest||s.elapsed<book.fastest)?s.elapsed:book.fastest,entries:[row,...book.entries].slice(0,25)}
   try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next
 }

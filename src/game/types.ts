@@ -1,9 +1,11 @@
+import type { RouteId, ForkCue } from './routes'
+import type { SpoilId, SpoilsState } from './spoils'
 import type { ShuttleState, ShuttleCue } from './shuttle'
 import type { Landmark } from './landmarks'
 import type { BellState, BellCue } from './bell'
 
 export type V = { x: number; z: number }
-export type Foe = 'hound' | 'hex' | 'brute' | 'stag' | 'moth' | 'weaver'
+export type Foe = 'hound' | 'hex' | 'brute' | 'stag' | 'moth' | 'weaver' | 'skate' | 'cantor' | 'matron' | 'orrery'
 export type Phase = 'fight' | 'reward' | 'won' | 'lost'
 export type Mode = 'hunt' | 'nightmare'
 export type Zone = 'disc' | 'lane' | 'ring' | 'cross'
@@ -20,13 +22,13 @@ export type Beacon = V & { radius: number; progress: number; lit: boolean }
 export type Mastery = { procs: number; beacons: number; breaks: number }
 export type FX = 'muzzle' | 'hit' | 'kill' | 'dash' | 'perfect' | 'nova' | 'hurt' | 'spawn' | 'heal' | 'blast' | 'clear' | 'invoke' | 'impact'
 export type Contact = { target: number; angle: number; tone: 'light' | 'heavy' | 'guard' }
-export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; bellCue?:BellCue; shuttleCue?:ShuttleCue; threadA?:V; threadB?:V; frontierCue?: FrontierCue; formCue?: FormCue; angle?: number; contact?: Contact; cue?: FieldCue; to?: V }
+export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; lootModel?:SpoilId; forkCue?:ForkCue; reach?:number; inner?:number; bellCue?:BellCue; shuttleCue?:ShuttleCue; threadA?:V; threadB?:V; frontierCue?: FrontierCue; formCue?: FormCue; angle?: number; contact?: Contact; cue?: FieldCue; to?: V }
 export type Entity = V & { id: number; kind: Foe; hp: number; maxHp: number; angle: number; flash: number; cooldown: number; wind: number; turn: number; radius: number; stun: number; target: V; heat: number; chill: number; elite: boolean; guard: number; guardAngle: number }
 export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; ttl: number; damage: number; radius: number; pierce: number; touched: number[]; charged?: boolean; primary?: boolean; wheel?: 'out' | 'back'; travel?:number; shuttleStamp?:number; pinSpent?:boolean; flourish?: 'finisher' | 'release' }
-export type Warning = V & { id: number; owner: number; shape: Zone; inner?: number; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' | 'pollen' | 'lattice' }
+export type Warning = V & { id: number; owner: number; shape: Zone; inner?: number; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' | 'pollen' | 'lattice' | 'swoop' | 'facet' | 'husks' | 'wingbeat' | 'geode' | 'press' }
 export type Drop = V & { id: number; kind: 'ember' | 'heart'; age: number }
 export type Player = V & { hp: number; maxHp: number; angle: number; invul: number; dash: number; dashCd: number; dashMax: number; dx: number; dz: number; cd: number; riposte: number; novaCd: number; novaMax: number; moving: boolean }
-export type State = { shuttle:ShuttleState; bell:BellState; landmark:Landmark|null; frame:FrameId; technique:Technique; art: HunterArt; element: ElementId; mastery: Mastery; beacon: Beacon | null; surge: number; arcReady: number; phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
+export type State = { route:RouteId; kit:SpoilsState; terrainTone:number; honeyWard:boolean; shuttle:ShuttleState; bell:BellState; landmark:Landmark|null; frame:FrameId; technique:Technique; art: HunterArt; element: ElementId; mastery: Mastery; beacon: Beacon | null; surge: number; arcReady: number; phase: Phase; mode: Mode; stage: number; wave: number; waves: number; stageTotal: number; stageKills: number; kills: number; embers: number; elapsed: number; between: number; stagger: number; seed: number; serial: number; player: Player; enemies: Entity[]; shots: Shot[]; warnings: Warning[]; drops: Drop[]; fx: Effect[]; relics: string[]; choices: string[]; combo: number; comboTime: number; bestCombo: number; perfects: number }
 export type Input = { mx: number; mz: number; fire: boolean; aim: V | null; dash: boolean; nova: boolean; ultimate: boolean; pressed?:boolean; released?:boolean; skill?:boolean }
 export const LIMIT = 10.8
 export const STAGES = [
