@@ -1,0 +1,81 @@
+"""Exercise real frontier expeditions with keyboard inputs; never change game state or storage."""
+import argparse
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from browser_smoke import load
+from browser_win import DRIVER
+
+AREAS = {'classic': '沉星祭坛', 'nest': '棘羽巢穴', 'vault': '沉星密室'}
+BOSSES = {'nest': '琥珀巢母', 'vault': '碎曜仪主'}
+PRIZES = {'nest': ['plume', 'shell'], 'vault': ['lens', 'facetguard']}
+PILOT = DRIVER.replace("send('KeyE',true);send('KeyE',false);", "for(const k of ['KeyE','KeyQ','KeyR']){send(k,true);send(k,false)};")
+
+
+def archive(page):
+    return json.loads(page.evaluate("localStorage.getItem('emberward.spoils.v1')") or '{}')
+
+
+def trip(ctx, route, shots, mobile=False):
+    errors=[]; page=load(ctx,errors); action=lambda node: node.tap(force=True) if mobile else node.click(force=True)
+    before=archive(page); count=before.get('clears',{}).get(route,0); old_active=before.get('active'); got=None
+    action(page.get_by_role('button',name='开始远征')); arena=page.locator('.ew-play'); arena.locator('canvas').wait_for(); page.locator('[data-screen="fight"]').wait_for(); page.evaluate(PILOT)
+    claims=0; seen=set(); photographed=set(); ticks=0
+    def photo(key):
+        if shots and key not in photographed:
+            shots.mkdir(parents=True,exist_ok=True); page.screenshot(path=str(shots/f'{route}-{key}.png')); photographed.add(key)
+    while ticks<650:
+        ticks+=1; phase=arena.get_attribute('data-screen')
+        if phase in ('won','lost','error'):break
+        if phase=='reward':
+            cards=page.locator('.ew-field-card'); assert cards.count()==3
+            if claims==0:
+                opts=page.locator('[data-fork]'); assert opts.count()==3 and page.locator('[data-fork=classic]').get_attribute('aria-pressed')=='true'
+                if route!='classic':
+                    opt=page.locator(f'[data-fork={route}]'); action(opt); assert opt.get_attribute('aria-pressed')=='true'; assert AREAS[route] in page.locator('.ew-lede').inner_text()
+                    page.keyboard.press('Escape'); page.keyboard.press('Escape'); assert opt.get_attribute('aria-pressed')=='true'
+                photo('departure'); preferred=cards.filter(has_text='双生箭羽').or_(cards.filter(has_text='贯星弩芯')).or_(cards.filter(has_text='燧火机簧'))
+            else:
+                assert claims==1 and not page.locator('[data-fork]').count()
+                if route!='classic':
+                    prize_order=PRIZES[route]; got=prize_order[count] if count<2 else None
+                    expected=set(before.get('owned',[]))|({got} if got else set()); saved=archive(page); assert set(saved['owned'])==expected and saved['clears'][route]==count+1 and saved['active']==(old_active or got),(saved,route,count)
+                    assert ('额外 3 余烬' if got is None else '已') in page.locator('.ew-fork-award').inner_text(); photo('spoils'); preferred=cards.filter(has_text='蜜囊' if route=='nest' else '镜步')
+                else: preferred=cards.filter(has_text='贯星弩芯')
+            page.evaluate('window.pilot.reset()'); target=preferred.first if preferred.count() else cards.first
+            if claims==0 and not mobile:
+                idx=target.evaluate('el => [...el.parentElement.children].indexOf(el)'); page.keyboard.press(str(idx+1))
+            else:
+                target.scroll_into_view_if_needed(); action(target)
+            claims+=1; continue
+        title=page.locator('.ew-sector h1').inner_text(); seen.add(title)
+        if route!='classic' and title==AREAS[route]:
+            boss=page.get_by_role('meter',name=BOSSES[route]+'生命'); tell=page.locator('.ew-objective strong').get_attribute('data-tell')
+            if boss.count():
+                seen.add(BOSSES[route]);
+                if tell in ('husks','wingbeat','geode','press'):
+                    photo('tell-'+tell)
+                    if shots and 'impact-'+tell not in photographed:
+                        for _ in range(16):
+                            page.evaluate('window.pilot.advance(1)');page.wait_for_timeout(8)
+                            if arena.get_attribute('data-screen')!='fight' or page.locator('.ew-objective strong').get_attribute('data-tell')!=tell:break
+                        if arena.get_attribute('data-screen')=='fight':photo('impact-'+tell)
+                elif not page.locator('.ew-intro').count():photo('boss')
+            elif not page.locator('.ew-intro').count():photo('terrain')
+        page.evaluate('window.pilot.advance(5)');page.wait_for_timeout(10)
+    assert arena.get_attribute('data-screen')=='won' and claims==2,(route,claims,seen,arena.inner_text()[-850:]); assert {'雾松哨境',AREAS[route],'鹿王庭'}<=seen,seen
+    if route!='classic':assert BOSSES[route] in seen,seen
+    if route=='classic':assert archive(page)==before
+    photo('victory'); action(page.get_by_role('button',name='返回营地'));page.reload();action(page.get_by_role('button',name='远征记录')); assert '狩猎成功' in page.locator('.ew-log').inner_text()
+    if route!='classic': assert archive(page)['clears'][route]==count+1
+    assert not errors,errors; page.close(); return route,got,claims
+
+
+def run(routes,shots,mobile):
+    with sync_playwright() as p:
+        b=p.chromium.launch(args=['--enable-unsafe-swiftshader']);ctx=b.new_context(viewport={'width':390 if mobile else 1040,'height':844 if mobile else 680}, is_mobile=mobile,has_touch=mobile,locale='zh-CN');ctx.add_init_script('Math.random=()=>0.239012341')
+        for route in routes: print('PASS',trip(ctx,route,shots,mobile),flush=True)
+        ctx.close();b.close()
+
+if __name__=='__main__':
+    ap=argparse.ArgumentParser();ap.add_argument('--routes',nargs='+',choices=list(AREAS),default=['classic','nest','vault','nest','vault','nest','vault']);ap.add_argument('--shots',type=Path);ap.add_argument('--mobile',action='store_true');a=ap.parse_args();run(a.routes,a.shots,a.mobile)
