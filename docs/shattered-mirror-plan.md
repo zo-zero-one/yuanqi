@@ -1,6 +1,6 @@
 # 《逐烬》碎镜围猎｜开发与交接计划
 
-**状态：已随 [PR #8](https://github.com/zo-zero-one/yuanqi/pull/8) 合入主线；负责人已反馈五人复猎结果。本计划归档，下一项开发转到[猎弩替换武技：回翎扇阵](reverse-plume-plan.md)。** 更新于 2026-11-19。本文是委托范围、边界和后续产品决策的唯一计划；实际玩法见[领地说明](modules/territories.md#碎镜围猎密室的可选末波)，运行结果见[交付看板](progress.md)。设计沿用 PR #6 的双路远征，开发从合入本文的 `main@f9b2c10` 开始。
+**状态：已随 [PR #8](https://github.com/zo-zero-one/yuanqi/pull/8) 合入主线；负责人已反馈五人复猎结果。本计划归档，下一项开发转到[猎弩替换武技：回翎扇阵](reverse-plume-plan.md)。** 更新于 2026-11-19。本文保留当时的委托范围、边界和产品决策依据；实际玩法见[领地说明](modules/territories.md#碎镜围猎密室的可选末波)，运行结果见[交付看板](progress.md)。设计沿用 PR #6 的双路远征，开发从合入本文的 `main@f9b2c10` 开始。
 
 **评审入口：** 并排看[普通仪主的双轨中缝](mirror-baseline.webp)和[委托两种解法的生产包短片](shattered-mirror.mp4)。当前分支不包含地图、装备树或职业扩张；第 7 节保留观察方法和选择依据。
 
