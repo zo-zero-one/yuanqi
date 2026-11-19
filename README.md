@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+**开发接手入口：** [下一步「碎镜围猎」的范围、开发顺序与验收](docs/shattered-mirror-plan.md)。这是待评审的计划；下方玩法说明描述已实现的版本。
+
 ## Project Notes · 怎么玩
 
 在营地点 **开始远征**。第一次移动或攻击之前，敌人和计时器都会等待。雾松清场后，先选去向，再领一件遗物：保留默认的沉星祭坛，或改走棘羽巢穴、沉星密室。第二地区结束再选一次遗物，三条路最终都挑战同一位双阶段霜冠鹿王。每局的刷怪方位和遗物选项会变化。营地可切换标准／梦魇，并查阅图鉴、操作手册与本机战绩。
@@ -96,7 +98,7 @@ python scripts/browser_fork.py
 - `browser_bell.py`：从空收藏实际击败首只棘铃蛾、跟随方位拾取、主动离场和刷新，检查摘戴不改战绩，验证键盘猎弩与减少动态效果的触屏月轮都能穿种引爆。`--shots`、`--frames` 可导出画面。
 
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
-- `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。是否真的为某件装备重走一线，须按[真人试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)观察。
+- `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；下一轮观察问题见[碎镜围猎计划](docs/shattered-mirror-plan.md)。
 - 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
 
 | 位置 | 职责 |
