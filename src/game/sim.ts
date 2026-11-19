@@ -11,6 +11,8 @@ import { BROODS, frontierCast, inCross } from './frontier'
 import { borrowCast, brushBloom, landmarkFor, strikePrism, tickLandmark } from './landmarks'
 import { bellAim, burstBell, collectBell, dropBell, entryTime, newBell, plantBell, seedContact, tickBell, type BellLoadout } from './bell'
 
+import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread } from './shuttle'
+
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
   twin: { name: '双生箭羽', en: 'TWIN FLETCHING', desc: '每次射击额外发射两支侧箭，各造成 55% 伤害。贴近敌人可让三箭同时命中。', icon: 'split' },
@@ -58,8 +60,8 @@ function wave(s:State) {
   })
   s.between=-1
 }
-export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen'):State {
-  const s:State={ bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen'):State {
+  const s:State={ shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
@@ -72,6 +74,7 @@ function attack(s:State,i:Input,flourish?:Shot['flourish']) {
   const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=kit.damage*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
   const mult=charged?3:flourish==='release'?1.8:flourish==='finisher'?1.45:1
   const main=shoot(s,p,p.angle,wheel?18:charged||flourish?31:23,damage*mult*(wheel?.86:1),false,pierce+(charged?2:flourish?1:0)+(wheel?2:0),charged,true)
+  if(flourish==='release'&&s.shuttle.worn)main.shuttleStamp=s.shuttle.revision
   if(wheel){main.wheel='out';main.travel=0;main.radius=.31}
   if(flourish){main.flourish=flourish;main.radius+=.1;formSignal(s)(flourish,p,flourish==='release'?1.7:1.3,p.angle)}
   p.riposte=0
@@ -85,7 +88,7 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
   if(e.hp>0)return
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
   s.warnings=s.warnings.filter(w=>w.owner!==e.id);effect(s,'kill',e,e.radius*1.7,undefined,.55)
-  dropBell(s,e)
+  dropBell(s,e);dropShuttle(s,e)
   s.drops.push({id:id(s),kind:'ember',x:e.x,z:e.z,age:0})
   if(e.kind==='brute'||(s.kills%5===0&&s.player.hp<85)) s.drops.push({id:id(s),kind:'heart',x:clamp(e.x+.48),z:e.z,age:0})
 }
@@ -99,7 +102,7 @@ function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;pl
 function hurtPlayer(s:State,amount:number) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   const damage=Math.round(amount*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
-  if(p.hp===0){s.phase='lost';s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
+  if(p.hp===0){s.phase='lost';clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
@@ -178,7 +181,7 @@ function advanceShots(s:State,dt:number) {
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
     else {
       const from={x:ox,z:oz};let seedAt=seedContact(s,sh,from)
-      const crossed=Number.isFinite(seedAt)?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
+      const crossed=(Number.isFinite(seedAt)||(sh.shuttleStamp!==undefined&&!sh.pinSpent))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
       const ignite=()=>{burstBell(s,(e,n)=>hurtEnemy(s,e,n));seedAt=Infinity}
       let stopped=false
       for(let j=0;j<(crossed??s.enemies).length;j++){
@@ -188,6 +191,7 @@ function advanceShots(s:State,dt:number) {
       if(sh.charged&&sh.primary)breakGuard(s,e,emitter(s))
       const heading=Math.atan2(sh.vx,sh.vz)
       if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)),false,heading,'guard');if(sh.wheel==='out'){returnWheel(sh);sh.touched.push(e.id)}else sh.ttl=0;stopped=true;break}
+      if(sh.shuttleStamp!==undefined&&crossed){const t=crossed[j].t;pinContact(s,sh,{x:ox+t*(sh.x-ox),z:oz+t*(sh.z-oz)})}
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)
       hurtEnemy(s,e,sh.damage,false,heading,sh.charged||sh.flourish||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;stopped=true;break}
@@ -201,7 +205,7 @@ function advanceShots(s:State,dt:number) {
 }
 function pick(s:State,d:Drop) { const p=s.player;if(d.kind==='heart'){p.hp=Math.min(p.maxHp,p.hp+14);effect(s,'heal',p,1,14)}else{s.embers++;p.novaCd=Math.max(0,p.novaCd-.72);if(has(s,'root'))p.hp=Math.min(p.maxHp,p.hp+2)} }
 function clear(s:State) {
-  collectBell(s);s.bell.seed=s.bell.origin=null
+  collectBell(s);collectShuttle(s);clearThread(s);s.bell.seed=s.bell.origin=null
   for(const d of s.drops)pick(s,d);s.drops=[];s.shots=[];s.warnings=[];effect(s,'clear',s.player,3)
   s.technique=newTechnique();s.art.cast=null;s.phase=s.stage===2?'won':'reward'
   if(s.phase==='reward'){
@@ -213,7 +217,7 @@ export function chooseRelic(s:State,k:string) {
   if(s.phase!=='reward'||!s.choices.includes(k))return
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
-  s.stage++;s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;s.waves=rooms[s.stage].length;s.stageTotal=sum(s.stage);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
+  s.stage++;clearThread(s);s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;s.waves=rooms[s.stage].length;s.stageTotal=sum(s.stage);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
 }
 export function step(s:State,i:Input,dt:number) {
   if(s.phase!=='fight'||!(dt>0))return;dt=Math.min(dt,.05)
@@ -222,7 +226,7 @@ export function step(s:State,i:Input,dt:number) {
   p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
   if(i.dash&&p.dashCd===0){s.bell.origin={x:p.x,z:p.z};if(s.element==='arc')s.arcReady=3;p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
-  tickBell(s,dt)
+  tickBell(s,dt);tickShuttle(s,dt)
   if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n,angle)=>hurtEnemy(s,e,n,false,angle,'heavy'),cue)}
   const heavy=tickTechnique(s,i,dt,(e,n,interrupt)=>hurtEnemy(s,e,n,interrupt,undefined,'heavy'),formSignal(s))
   if(i.nova&&p.novaCd===0)nova(s)
@@ -231,7 +235,7 @@ export function step(s:State,i:Input,dt:number) {
     if(heavy){s.technique.buffer=s.technique.beat=s.technique.window=0;attack(s,i,'release')}
     else if((i.fire||s.technique.buffer>0)&&p.cd===0)attack(s,i.aim||!s.technique.bufferAim?i:{...i,aim:s.technique.bufferAim},nextBeat(s)?'finisher':undefined);else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
-  tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
+  tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   updateBeacon(s,dt,emitter(s))
   const remain:Drop[]=[];for(const d of s.drops){d.age+=dt;let r=dist(d,p);if(r<4.15&&d.age>.16){const t=Math.min(1,dt*8);d.x+=(p.x-d.x)*t;d.z+=(p.z-d.z)*t;r=dist(d,p)}if(r<.6&&d.age>.14)pick(s,d);else remain.push(d)}s.drops=remain
