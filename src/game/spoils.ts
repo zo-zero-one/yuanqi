@@ -19,7 +19,7 @@ export type SpoilsState = SpoilsSave & {
   serial: number; last: SpoilId | null; award: { route: SpoilRoute; newlyGranted: SpoilId | null } | null
   procs: number; ready: number; revision: number
 }
-type Battle = Pick<State, 'player' | 'enemies' | 'phase' | 'serial' | 'drops' | 'relics' | 'fx'> & { kit: SpoilsState }
+type Battle = Pick<State, 'kit' | 'player' | 'enemies' | 'phase' | 'serial' | 'drops' | 'relics' | 'fx'>
 type LensShot = Shot & { lensStamp?: number; lensSpent?: boolean }
 type Hit = (e: Entity, n: number) => void
 
@@ -52,7 +52,7 @@ export function awardSpoil(s: Battle, route: SpoilRoute): void {
     if (k.active === null) wearSpoil(s, grant)
     return
   }
-  const boss: string = route === 'nest' ? 'matron' : 'orrery'
+  const boss = route === 'nest' ? 'matron' : 'orrery'
   const at = s.enemies.find(e => e.kind === boss && e.hp <= 0) ?? s.player
   const clamp = (n: number) => Math.min(LIMIT, Math.max(-LIMIT, n))
   for (let j = 0; j < 3; j++) {
@@ -63,12 +63,13 @@ export function awardSpoil(s: Battle, route: SpoilRoute): void {
 
 const distance = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z)
 function cue(s: Battle, forkCue: SpoilId, p: V, size: number, extras: { inner?: number; to?: V; angle?: number; reach?: number } = {}) {
-  const f = { id: ++s.serial, kind: 'blast', forkCue, x: p.x, z: p.z, size, age: 0, life: .42, ...extras } satisfies Effect & { forkCue: SpoilId; inner?: number; reach?: number }
+  const f: Effect = { id: ++s.serial, kind: 'blast', forkCue, x: p.x, z: p.z, size, age: 0, life: .42, ...extras }
   s.fx.push(f)
 }
 export function tickSpoils(s: Battle, dt: number) {
   if (s.phase !== 'fight' || !(dt > 0)) return
-  s.kit.ready = s.kit.ready - dt > 1e-8 ? s.kit.ready - dt : 0
+  const left = s.kit.ready - dt
+  s.kit.ready = left > 1e-8 ? left : 0
 }
 export function spoilPerfect(s: Battle) {
   if (s.phase === 'fight' && s.kit.active === 'plume') s.kit.ready = SPOIL_RULES.plume.life

@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
 import { awardSpoil, clearSpoilTemps, emptySpoils, newSpoils, spoilHit, spoilHurt, spoilNova, spoilPending, spoilPerfect, spoilRelease, tickSpoils, wearSpoil, type SpoilId, type SpoilsSave } from './spoils'
 import { createSpoilsVault, SPOILS_KEY } from './spoilsVault'
-import { LIMIT, type Entity, type Shot } from './types'
+import { LIMIT, blankInput, type Entity, type FrameId, type Input, type Shot } from './types'
+import { createRun, step } from './sim'
+import { FORM_RULES } from './forms'
 
 type Battle = Parameters<typeof spoilNova>[0]
 const all: SpoilId[] = ['plume', 'shell', 'lens', 'facetguard']
@@ -162,3 +164,73 @@ test('write-only quota failure preserves disk progress and does not recount clea
   vault.wear(null); vault.record('nest',null); expect(vault.read().clears.nest).toBe(3); expect(vault.read().clears.nest).toBe(3)
   other.record('vault','lens'); quota = false; expect(vault.read()).toMatchObject({ owned: ['plume','lens','shell'], active: null, clears: { nest: 3, vault: 1 } }); expect(vault.read().clears.nest).toBe(3)
 })
+
+function encounter(active: SpoilId, enemies: Entity[], frame: FrameId = 'bow') {
+  const s = createRun('hunt', 19, 'rime', frame, 'worn', 'stored', { active, owned: all, clears: { nest: 2, vault: 2 } })
+  s.enemies = enemies; s.player.x = s.player.z = 0; s.fx = []; s.landmark = null; s.beacon = null
+  for (const e of enemies) e.stun = 60
+  return s
+}
+function advance(s: ReturnType<typeof encounter>, count: number, input: Partial<Input> = {}) {
+  for (let i = 0; i < count; i++) step(s, { ...blankInput(), ...input }, 1 / 60)
+}
+function incoming(s: ReturnType<typeof encounter>, n: number) {
+  s.shots.push(bolt({ id: ++s.serial, x: s.player.x, z: s.player.z, vx: 0, vz: 0, hostile: true, primary: false, damage: n, flourish: undefined }))
+  advance(s, 1)
+}
+
+test('live shell and facetguard use genuine nova and hostile damage, not invulnerability, focus or the charm slot', () => {
+  const victim = foe(80, 1), reserve = foe(81, 9); victim.hp = 1
+  const s = encounter('shell', [victim, reserve]); s.mode = 'nightmare'
+  advance(s, 1, { nova: true }); expect(victim.hp).toBe(0); expect(s.kit.ready).toBe(6)
+  incoming(s, 20); expect(s.player.hp).toBe(85); expect(s.kit.procs).toBe(1)
+  expect(wearSpoil(s, 'facetguard')).toBe(true); incoming(s, 20); expect(s.kit.ready).toBe(0)
+  advance(s, 39); incoming(s, 20); expect(s.player.hp).toBe(56); expect(s.kit.ready).toBe(8)
+  reserve.x = 2; s.player.novaCd = 0; advance(s, 1, { nova: true }); expect(reserve.hp).toBe(10)
+  expect(s.kit.procs).toBe(2); expect(s.bell.worn).toBe(true); expect(s.shuttle.worn).toBe(false); expect(s.art.focus).toBe(0)
+})
+
+test('a real perfect dodge primes the feather ring, without replacing bell seed or granting focus for the secondary', () => {
+  const inner = foe(80, 1), outer = foe(81, 7), s = encounter('plume', [inner, outer]); s.player.angle = 0
+  incoming(s, 6); expect(s.kit.ready).toBe(0); advance(s, 39)
+  s.shots.push(bolt({ id: ++s.serial, x: 0, z: .3, vx: 0, vz: 0, hostile: true, primary: false, flourish: undefined }))
+  advance(s, 1, { dash: true }); expect(s.perfects).toBe(1); expect(s.kit.ready).toBe(4); expect(s.bell.seed).not.toBeNull()
+  advance(s, 1, { nova: true }); expect([inner.hp, outer.hp]).toEqual([46, 70]); expect(s.kit.procs).toBe(1); expect(s.art.focus).toBe(20)
+})
+
+test('full-release integration: only the bow or outbound wheel primary earns focus and chill; a blocked release never reflects', () => {
+  for (const frame of ['bow', 'wheel'] as const) for (const shield of [false, true]) {
+    const direct = foe(80, 3), other = foe(81, 3, 2), s = encounter('lens', [direct, other], frame)
+    direct.elite = shield; direct.guardAngle = -Math.PI / 2; s.technique.held = FORM_RULES.charge
+    advance(s, 1, { released: true, aim: direct }); advance(s, 10)
+    expect(s.kit.procs).toBe(shield ? 0 : 1); expect(other.hp).toBe(shield ? 100 : 76); expect(other.chill).toBe(0)
+    expect(s.art.focus).toBeCloseTo(shield ? 0 : (100 - direct.hp) * .36, 5); expect(s.mastery.procs).toBe(0)
+  }
+})
+
+test('same-step piercing release reflects from the first physical contact even when enemies are stored far-first', () => {
+  const near = foe(80, 2.25, .50), far = foe(81, 2.33, -.55), s = encounter('lens', [far, near])
+  s.technique.held = FORM_RULES.charge; advance(s, 1, { released: true, aim: { x: 8, z: 0 } }); advance(s, 4)
+  expect(s.fx.find(f => f.forkCue === 'lens')).toMatchObject({ x: near.x, z: near.z, to: { x: far.x, z: far.z } })
+})
+
+for (const [route, boss, pair] of [['nest', 'matron', ['plume','shell']], ['vault', 'orrery', ['lens','facetguard']]] as const) {
+  test(`${route}: two simultaneous killing shots give one boss receipt; repeat embers lie at the boss and settle only once`, () => {
+    const { vault } = shelf()
+    for (const grant of [...pair, null]) {
+      const s = createRun('hunt', 73, 'cinder', 'bow', 'worn', 'stored', vault.read())
+      s.stage = 1; s.route = route; s.wave = s.waves
+      const target = foe(80, 8, -5); target.kind = boss; target.hp = 1; target.stun = 60; s.enemies = [target]
+      for (let i = 0; i < 2; i++) s.shots.push(bolt({ id: ++s.serial, x: target.x, z: target.z, vx: 0, vz: 0, flourish: undefined }))
+      advance(s, 1)
+      expect(s.kit.award).toEqual({ route, newlyGranted: grant }); expect(s.kit.serial).toBe(1); expect(s.kills).toBe(1)
+      const loose = grant === null ? 4 : 1
+      expect(s.embers).toBe(0); expect(s.drops).toHaveLength(loose)
+      for (const d of s.drops) expect(Math.hypot(d.x - target.x, d.z - target.z)).toBeLessThan(.66)
+      vault.record(route, s.kit.award!.newlyGranted)
+      advance(s, 48); expect(s.phase).toBe('reward'); expect(s.kit.serial).toBe(1); expect(s.embers).toBe(loose)
+      expect(s.bell.worn).toBe(true); expect(s.kit.active).toBe(pair[0]); expect(s.choices).toHaveLength(3)
+    }
+    expect(vault.read().clears[route]).toBe(3)
+  })
+}
