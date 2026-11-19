@@ -5,6 +5,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from browser_smoke import load
 from browser_win import DRIVER
+from browser_shuttle import RNG
 
 AREAS = {'classic': '沉星祭坛', 'nest': '棘羽巢穴', 'vault': '沉星密室'}
 BOSSES = {'nest': '琥珀巢母', 'vault': '碎曜仪主'}
@@ -16,10 +17,14 @@ def archive(page):
     return json.loads(page.evaluate("localStorage.getItem('emberward.spoils.v1')") or '{}')
 
 
-def trip(ctx, route, shots, mobile=False, frames=None):
-    errors=[]; page=load(ctx,errors); action=lambda node: node.tap(force=True) if mobile else node.click(force=True)
+def trip(page, errors, route, shots, mobile=False, frames=None):
+    page.reload(); page.get_by_role('button',name='开始远征').wait_for(); page.evaluate('document.fonts.ready'); page.evaluate(RNG,1026550180)
+    action=lambda node: node.tap(force=True) if mobile else node.click(force=True)
     before=archive(page); count=before.get('clears',{}).get(route,0); old_active=before.get('active'); got=None
-    start=page.get_by_role('button',name='开始远征'); start.tap() if mobile else start.click(); arena=page.locator('.ew-play'); page.locator('[data-screen="fight"]').wait_for(); page.evaluate(PILOT)
+    page.bring_to_front(); start=page.get_by_role('button',name='开始远征'); start.tap() if mobile else start.click(); arena=page.locator('.ew-play')
+    try: page.locator('[data-screen="fight"]').wait_for(timeout=15000)
+    except Exception as exc: raise AssertionError((route,page.url,errors,page.evaluate('({visibility:document.visibilityState,body:document.body?.innerText?.slice(0,500)})'))) from exc
+    page.evaluate(PILOT)
     claims=0; seen=set(); photographed=set(); clips=set(); ticks=0
     def photo(key):
         if shots and key not in photographed:
@@ -53,6 +58,8 @@ def trip(ctx, route, shots, mobile=False, frames=None):
             boss=page.get_by_role('meter',name=BOSSES[route]+'生命'); tell=page.locator('.ew-objective strong').get_attribute('data-tell')
             if boss.count():
                 seen.add(BOSSES[route]);
+                if mobile:
+                    lower=page.locator('.ew-objective').bounding_box(); upper=page.locator('.ew-boss').bounding_box(); assert lower['y']+lower['height']<upper['y'],(route,lower,upper)
                 if tell in ('husks','wingbeat','geode','press'):
                     photo('tell-'+tell)
                     if frames and tell not in clips:
@@ -83,13 +90,13 @@ def trip(ctx, route, shots, mobile=False, frames=None):
         action(page.locator(f'[data-trophy={target}] button')); assert archive(page)['active']==target
         page.reload(); action(page.get_by_role('button',name='开始远征'));page.locator(f'[data-worn-trophy={target}]').wait_for();action(page.get_by_role('button',name='暂停游戏'));action(page.locator('.ew-trophy-menu summary'));action(page.locator(f'[data-field-trophy={target}]'));assert archive(page)['active'] is None
         action(page.locator(f'[data-field-trophy={target}]')); assert archive(page)['active']==target;action(page.get_by_role('button',name='返回营地'))
-    assert not errors,errors; page.close(); return route,got,claims
+    assert not errors,errors; return route,got,claims
 
 
 def run(routes,shots,mobile,frames=None):
     with sync_playwright() as p:
-        b=p.chromium.launch(args=['--enable-unsafe-swiftshader']);ctx=b.new_context(viewport={'width':390 if mobile else 1040,'height':844 if mobile else 680}, is_mobile=mobile,has_touch=mobile,locale='zh-CN');ctx.add_init_script('Math.random=()=>0.239012341')
-        for route in routes: print('PASS',trip(ctx,route,shots,mobile,frames),flush=True)
+        b=p.chromium.launch(args=['--enable-unsafe-swiftshader']);ctx=b.new_context(viewport={'width':390 if mobile else 1040,'height':844 if mobile else 680}, is_mobile=mobile,has_touch=mobile,locale='zh-CN');ctx.add_init_script(f'({RNG})(123456789)'); errors=[]; page=load(ctx,errors)
+        for route in routes: print('PASS',trip(page,errors,route,shots,mobile,frames),flush=True)
         ctx.close();b.close()
 
 if __name__=='__main__':
