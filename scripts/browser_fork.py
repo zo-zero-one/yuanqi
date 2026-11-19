@@ -16,11 +16,11 @@ def archive(page):
     return json.loads(page.evaluate("localStorage.getItem('emberward.spoils.v1')") or '{}')
 
 
-def trip(ctx, route, shots, mobile=False):
+def trip(ctx, route, shots, mobile=False, frames=None):
     errors=[]; page=load(ctx,errors); action=lambda node: node.tap(force=True) if mobile else node.click(force=True)
     before=archive(page); count=before.get('clears',{}).get(route,0); old_active=before.get('active'); got=None
-    action(page.get_by_role('button',name='开始远征')); arena=page.locator('.ew-play'); arena.locator('canvas').wait_for(); page.locator('[data-screen="fight"]').wait_for(); page.evaluate(PILOT)
-    claims=0; seen=set(); photographed=set(); ticks=0
+    start=page.get_by_role('button',name='开始远征'); start.tap() if mobile else start.click(); arena=page.locator('.ew-play'); page.locator('[data-screen="fight"]').wait_for(); page.evaluate(PILOT)
+    claims=0; seen=set(); photographed=set(); clips=set(); ticks=0
     def photo(key):
         if shots and key not in photographed:
             shots.mkdir(parents=True,exist_ok=True); page.screenshot(path=str(shots/f'{route}-{key}.png'),animations='disabled'); photographed.add(key)
@@ -55,7 +55,12 @@ def trip(ctx, route, shots, mobile=False):
                 seen.add(BOSSES[route]);
                 if tell in ('husks','wingbeat','geode','press'):
                     photo('tell-'+tell)
-                    if shots and 'impact-'+tell not in photographed:
+                    if frames and tell not in clips:
+                        clips.add(tell); directory=frames/f'{route}-{tell}'; directory.mkdir(parents=True,exist_ok=True)
+                        for i in range(17):
+                            if arena.get_attribute('data-screen')!='fight':break
+                            page.screenshot(path=str(directory/f'{i:03}.jpg'), type='jpeg', quality=90,animations='disabled'); page.evaluate('window.pilot.advance(1)'); page.wait_for_timeout(8)
+                    elif shots and 'impact-'+tell not in photographed:
                         for _ in range(16):
                             page.evaluate('window.pilot.advance(1)');page.wait_for_timeout(8)
                             if arena.get_attribute('data-screen')!='fight' or page.locator('.ew-objective strong').get_attribute('data-tell')!=tell:break
@@ -81,11 +86,11 @@ def trip(ctx, route, shots, mobile=False):
     assert not errors,errors; page.close(); return route,got,claims
 
 
-def run(routes,shots,mobile):
+def run(routes,shots,mobile,frames=None):
     with sync_playwright() as p:
         b=p.chromium.launch(args=['--enable-unsafe-swiftshader']);ctx=b.new_context(viewport={'width':390 if mobile else 1040,'height':844 if mobile else 680}, is_mobile=mobile,has_touch=mobile,locale='zh-CN');ctx.add_init_script('Math.random=()=>0.239012341')
-        for route in routes: print('PASS',trip(ctx,route,shots,mobile),flush=True)
+        for route in routes: print('PASS',trip(ctx,route,shots,mobile,frames),flush=True)
         ctx.close();b.close()
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--routes',nargs='+',choices=list(AREAS),default=['classic','nest','vault','nest','vault','nest','vault']);ap.add_argument('--shots',type=Path);ap.add_argument('--mobile',action='store_true');a=ap.parse_args();run(a.routes,a.shots,a.mobile)
+    ap=argparse.ArgumentParser();ap.add_argument('--routes',nargs='+',choices=list(AREAS),default=['classic','nest','vault','nest','vault','nest','vault']);ap.add_argument('--shots',type=Path);ap.add_argument('--mobile',action='store_true');ap.add_argument('--frames',type=Path);a=ap.parse_args();run(a.routes,a.shots,a.mobile,a.frames)

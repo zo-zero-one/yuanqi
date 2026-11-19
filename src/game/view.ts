@@ -174,7 +174,7 @@ export class WorldView {
   }
   private enemy(s:State,dt:number){const t=this.time;this.tick++
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
-      const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=clamp(e.flash/.12),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
+      const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
       const hover=k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const contact=this.contacts.get(e.id),magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
       pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
@@ -210,7 +210,7 @@ export class WorldView {
     if(k==='invoke'||k==='impact')return
     if(f.cue){this.reaction(f,u);return}
     if((k==='hit'||k==='hurt'||k==='heal')&&f.value){
-      const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.contact?.tone==='heavy'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>e.kind==='stag'&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?4:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
+      const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.contact?.tone==='heavy'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>isLord(e.kind)&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?3.95:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
       for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:f.contact?.tone==='guard'?'#b0babe':bold?'#ffdf8c':'#fff6df',glyph,fade)}
     }
     if(k==='muzzle'&&s.frame==='wheel'){
