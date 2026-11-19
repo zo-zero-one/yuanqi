@@ -113,10 +113,11 @@ function crossing(b:ShuttleBrush,f:ShuttleEvent,motion:boolean,u:number,fade:num
   const tail=Math.min(d,2.9,reach*.70)*(1-sat((u-.72)/.28))
   for(let i=0;i<6&&tail>.04;i++){
     const lane=i%2?1:-1,j=Math.floor(i/2),p=.04+j*.33+(lane>0?.06:0),q=p+.23
-    const wx=(v:number)=>lane*(.024+.19*Math.sin(v*Math.PI))*(1+.28*Math.cos(travel*TAU+v*6))
+    const wx=(v:number)=>lane*(.045+.43*Math.sin(v*Math.PI))*(1+.23*Math.cos(travel*TAU+v*6))
     const l=wx(q),r=wx(p)
-    stitch(b,'selvedge',hx-dx*q*tail+dz*l,lift+.06*Math.sin(q*5),hz-dz*q*tail-dx*l,hx-dx*p*tail+dz*r,lift+.06*Math.sin(p*5),hz-dz*p*tail-dx*r,(lane>0?.13:.19)*(1-j*.19),lane>0?ivory:j===1?ice:violet,(1-j*.16)*fade)
+    stitch(b,'selvedge',hx-dx*q*tail+dz*l,lift+.06*Math.sin(q*5),hz-dz*q*tail-dx*l,hx-dx*p*tail+dz*r,lift+.06*Math.sin(p*5),hz-dz*p*tail-dx*r,(lane>0?.26:.36)*(1-j*.17),lane>0?'#ffedc2':j===1?'#9beaff':'#ca9bff',(1-j*.12)*fade)
   }
+  if(tail>.24&&travel<1){const flare=Math.sin(Math.PI*travel)*fade;for(const k of [-1,1]){const t=(k<0?.36:.71)*tail,n=k*(.28+.16*travel);aster(b,hx-dx*t+dz*n,lift+.06,hz-dz*t-dx*n,.14+.12*flare,yaw+k*.4,k<0?ivory:ice,flare)}}
   const head=fade*(1-.67*sat((u-.7)/.20));b.stamp('hull',hx,lift,hz,1.22,1,.76,yaw,0,.22*Math.sin(travel*TAU),white,head)
   b.glow(hx,lift,hz,1.72,ice,.65*head)
   if(endLight>0){const bloom=sat((u-.61)/.22);aster(b,dest.x,.30,dest.z,.38+.48*bloom,yaw,ivory,endLight);b.glow(dest.x,.33,dest.z,2.10,ice,.77*endLight)
