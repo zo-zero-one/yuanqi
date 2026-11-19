@@ -242,6 +242,7 @@ export class WorldView {
       else if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
+    if(s.mirror)for(const p of s.mirror.posts){this.forkBrush.stamp('spire',p.x,0,p.z,1.25,p.broken?.32:2.1,.9,0,0,0,'#cde4f0',1)}
     if(s.bell.floor)paintBellFloor(this.bellBrush,s.bell.floor,this.motion)
     if(s.bell.seed)paintBellSeed(this.bellBrush,s.bell.seed,this.motion)
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
