@@ -11,6 +11,7 @@ import { paintArt } from './artMotion'
 import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
 import { forkShape,paintForkTell,paintForkImpact,type ForkShape,type ForkBrush } from './forkArt'
 import { trophyShape, trophyMount, trophyIds } from './trophyShape'
+import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, type MirrorBrush } from './mirrorArt'
 import type { SpoilId } from './spoils'
 import { isLord, type RouteId } from './routes'
 import type { Effect, Foe, State, V } from './types'
@@ -87,6 +88,8 @@ export class WorldView {
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
   private trophies:Record<SpoilId,Batch>
+  private mirrors:Record<MirrorShape,Batch>
+  private mirrorBrush:MirrorBrush={stamp:(k,x,y,z,w,h,d,a,p,r,c,f)=>this.mirrors[k].put(frame(x,y,z,w,h,d,a,p,r),c,k==='lookingGlass'||k==='brokenArch'?0:f),glow:(...v)=>this.glow(...v),ring:(...v)=>this.ring(...v)}
   private fork:Record<ForkShape,Batch>;private region:RouteId='classic'
   private forkBrush:ForkBrush={stamp:(k,x,y,z,w,h,d,a,p,r,c,f)=>this.fork[k].put(frame(x,y,z,w,h,d,a,p,r),c,f),glow:(...v)=>this.glow(...v)}
   private bell:Record<BellShape,Batch>
@@ -118,6 +121,7 @@ export class WorldView {
     const batch=(g:T.BufferGeometry,m:T.Material,n:number,order=0)=>{const b=new Batch(this.scene,g,m,n,order);this.batches.push(b);return b}
     const build=(who:Model)=>sculpt(who).map(g=>batch(g,skin,who==='ranger'?1:24));this.actors={ranger:build('ranger'),hound:build('hound'),hex:build('hex'),brute:build('brute'),stag:build('stag'),moth:build('moth'),weaver:build('weaver'),skate:build('skate'),cantor:build('cantor'),matron:build('matron'),orrery:build('orrery')}
     this.trophies=Object.fromEntries(trophyIds.map(k=>[k,batch(trophyShape(k),skin,3)])) as Record<SpoilId,Batch>
+    this.mirrors=Object.fromEntries((Object.keys(mirrorBudget) as MirrorShape[]).map(k=>[k,batch(mirrorShape(k),k==='lookingGlass'||k==='brokenArch'?skin:silk,mirrorBudget[k],k==='silverShard'||k==='glassGrit'?3:0)])) as Record<MirrorShape,Batch>
     this.fork=Object.fromEntries((['spire','rubble','cocoon','petalDust','plumage'] as const).map(k=>[k,batch(forkShape(k),silk,128,3)])) as Record<ForkShape,Batch>
     const item=(name:keyof typeof this.shapes,n:number)=>batch(itemArt(name),lit,n)
     this.shapes={arrow:item('arrow',128),curse:item('curse',128),ember:item('ember',96),heart:item('heart',48),spark:item('spark',512)}
@@ -175,12 +179,13 @@ export class WorldView {
   private enemy(s:State,dt:number){const t=this.time;this.tick++
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
+      const offAxis=k==='orrery'&&s.mirror?.lord===e.id&&s.mirror.until>s.elapsed
       const hover=k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const contact=this.contacts.get(e.id),magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
       pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
-      for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='skate'||k==='matron')this.part(body[i],hit,0,k==='matron'?1.52:.91,0,0,0,d*(wind?.68:this.motion?.32*Math.sin(phase*2.3):.14));else if(k==='orrery')this.part(body[i],hit,0,1.7,0,wind?d*.46:.13, this.motion?phase*.28*d:0,d*.2);else if(k==='cantor')this.part(body[i],hit,0,.99,0,wind?-.32:0,0,d*.13);else if(k==='moth')this.part(body[i],hit,-d*.12,1.07,.02,0,0,d*(wind?.60:this.motion?.40*Math.sin(phase*3):.1));else if(k==='weaver')this.part(body[i],hit,-d*.30,.87,0,wind?-.16:0,0,d*(wind?.27:.05));else if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
-      if(k==='orrery')this.part(body[3],hit,0,1.73,0,0,this.motion?phase*.65:0,0,0,wind?.27:0);else if(k==='matron'||k==='skate'||k==='cantor')this.part(body[3],hit,0,k==='matron'?1.45:1.05,0,wind?-.21:0);else if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
+      for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='skate'||k==='matron')this.part(body[i],hit,0,k==='matron'?1.52:.91,0,0,0,d*(wind?.68:this.motion?.32*Math.sin(phase*2.3):.14));else if(k==='orrery')this.part(body[i],hit,0,1.7,0,offAxis?d*.92:wind?d*.46:.13,offAxis?d*.48:this.motion?phase*.28*d:0,offAxis?d*.61:d*.2,offAxis?d*.22:0,offAxis?-.24:0);else if(k==='cantor')this.part(body[i],hit,0,.99,0,wind?-.32:0,0,d*.13);else if(k==='moth')this.part(body[i],hit,-d*.12,1.07,.02,0,0,d*(wind?.60:this.motion?.40*Math.sin(phase*3):.1));else if(k==='weaver')this.part(body[i],hit,-d*.30,.87,0,wind?-.16:0,0,d*(wind?.27:.05));else if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
+      if(k==='orrery')this.part(body[3],hit,0,1.73,0,offAxis?.58:0,offAxis?.24:this.motion?phase*.65:0,offAxis?-.52:0,0,offAxis?-.48:wind?.27:0);else if(k==='matron'||k==='skate'||k==='cantor')this.part(body[3],hit,0,k==='matron'?1.45:1.05,0,wind?-.21:0);else if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
       else if(k==='hex')this.part(body[3],hit,0,1.57,-.17,0,Math.sin(phase*.46)*.4,Math.sin(phase*.55)*.26)
       else if(k==='brute')this.part(body[3],hit,0,1.6,0,wind?-.77:Math.sin(phase)*.058,0,gait*.04)
       else this.part(body[3],hit,0,1.7,.62,Math.sin(phase)*.05)
@@ -200,6 +205,7 @@ export class WorldView {
     const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if(f.mirrorCue){paintBreak(this.mirrorBrush,f,this.motion);return}
     if(f.lootModel){const w=f.lootModel,py=this.motion?.54+1.05*Math.sin(Math.min(1,u*1.5)*Math.PI*.5):1.29;this.trophies[w].put(frame(x,py,z,1.12,1.12,1.12,this.motion?u*.9:.32));this.glow(x,py,z,2.6,'#ffdb94',a*.69);return}
     if(f.forkCue){paintForkImpact(this.forkBrush,f,this.motion);return}
     if(k==='blast'&&f.bellCue){paintBellCue(this.bellBrush,f,this.motion);return}
@@ -242,7 +248,7 @@ export class WorldView {
       else if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
     }
-    if(s.mirror)for(const p of s.mirror.posts){this.forkBrush.stamp('spire',p.x,0,p.z,1.25,p.broken?.32:2.1,.9,0,0,0,'#cde4f0',1)}
+    if(s.mirror)for(const p of s.mirror.posts)paintPost(this.mirrorBrush,p,s.player,s.enemies.some(e=>e.id===p.guard&&e.hp>0)&&s.enemies.some(e=>e.id===s.mirror!.lord&&e.hp>0))
     if(s.bell.floor)paintBellFloor(this.bellBrush,s.bell.floor,this.motion)
     if(s.bell.seed)paintBellSeed(this.bellBrush,s.bell.seed,this.motion)
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
