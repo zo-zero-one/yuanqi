@@ -13,6 +13,7 @@ import { bellAim, burstBell, collectBell, dropBell, entryTime, newBell, plantBel
 
 import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread } from './shuttle'
 
+import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
 import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
 import { newSpoils, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
@@ -53,12 +54,17 @@ const sum = (i:number) => rooms[i].reduce((a,w)=>a+w.length,0)
 function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
   const maxHp = Math.round(hp[kind] * (s.mode==='nightmare'?1.32:1) * (s.stage===1?1.1:1))
   const e: Entity = { id:id(s),kind,x,z,heat:0,chill:0,elite,guard:0,guardAngle:Math.atan2(s.player.x-x,s.player.z-z),hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
-  s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6)
+  s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6);return e
 }
 function wave(s:State) {
   s.landmark=landmarkFor(s.stage===1&&s.route==='nest'?0:s.stage)
   const waves=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage]
   const kinds=waves[s.wave++]; const bias=random(s)*Math.PI*2
+  if(s.mirrorOrder&&s.stage===1&&s.route==='vault'&&s.wave===3){
+    const lord=spawn(s,'orrery',0,-6.6)
+    const posts=([-1,1] as const).map(side=>{const p=postFor(side,0),g=spawn(s,'cantor',p.x,p.z-1.7);p.guard=g.id;g.cooldown=side<0?.85:2.05;g.reinforcement=side===1;return p})
+    s.mirror={lord:lord.id,posts,cast:-1,until:0};s.between=-1;return
+  }
   kinds.forEach((kind,j)=>{
     if(kind==='stag'||kind==='matron'||kind==='orrery') return spawn(s,kind,0,-6.6)
     const a=bias+j*2*Math.PI/kinds.length+(random(s)-.5)*.35
@@ -69,7 +75,7 @@ function wave(s:State) {
   s.between=-1
 }
 export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen',spoils?:SpoilsSave):State {
-  const s:State={route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+  const s:State={mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
@@ -93,17 +99,19 @@ function attack(s:State,i:Input,flourish?:Shot['flourish']) {
 function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light') {
   if(e.hp<=0)return
   e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone}
-  if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id);e.stun=e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85;e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
+  if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(e.stun,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
-  s.warnings=s.warnings.filter(w=>w.owner!==e.id);effect(s,'kill',e,e.radius*1.7,undefined,.55)
+  s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);effect(s,'kill',e,e.radius*1.7,undefined,.55)
   if(e.kind==='matron'&&s.stage===1&&s.route==='nest')awardSpoil(s,'nest');if(e.kind==='orrery'&&s.stage===1&&s.route==='vault')awardSpoil(s,'vault')
+  if(e.reinforcement){s.aidKills++;return}
   dropBell(s,e);dropShuttle(s,e)
   s.drops.push({id:id(s),kind:'ember',x:e.x,z:e.z,age:0})
-  if(e.kind==='brute'||(s.kills%5===0&&s.player.hp<85)) s.drops.push({id:id(s),kind:'heart',x:clamp(e.x+.48),z:e.z,age:0})
+  if(e.kind==='brute'||((s.kills-s.aidKills)%5===0&&s.player.hp<85)) s.drops.push({id:id(s),kind:'heart',x:clamp(e.x+.48),z:e.z,age:0})
 }
 function nova(s:State) {
   const p=s.player,r=has(s,'sun')?6.4:4.6; p.novaCd=p.novaMax;effect(s,'nova',p,r,undefined,.56)
+  pulseMirrors(s,r)
   spoilNova(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));strikePrism(s,r)
   for(const e of s.enemies)if(dist(p,e)<r+e.radius){ breakGuard(s,e,emitter(s));shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s));hurtEnemy(s,e,has(s,'sun')?81:54,true) }
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
@@ -113,7 +121,7 @@ function hurtPlayer(s:State,amount:number) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
   const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
-  if(p.hp===0){s.phase='lost';clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
+  if(p.hp===0){s.phase='lost';clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
@@ -124,13 +132,16 @@ export function inside(w:Warning,p:V,pad=0) {
 }
 function warn(s:State,e:Entity,shape:Warning['shape'],pattern:Warning['pattern'],at:V,r:number,len:number,t:number,damage:number,a=e.angle,inner?:number) {
   const total=t*(s.mode==='nightmare'?.85:1);e.wind=Math.max(e.wind,total)
-  s.warnings.push({id:id(s),x:at.x,z:at.z,owner:e.id,shape,pattern,dx:Math.sin(a),dz:Math.cos(a),radius:r,length:len,inner,time:total,total,damage,dodged:false})
+  const w:Warning={id:id(s),x:at.x,z:at.z,owner:e.id,shape,pattern,dx:Math.sin(a),dz:Math.cos(a),radius:r,length:len,inner,time:total,total,damage,dodged:false};s.warnings.push(w);return w
 }
 function act(s:State,e:Entity,d:number) {
   const p=s.player;e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
   if(e.kind==='skate'||e.kind==='cantor'||e.kind==='matron'||e.kind==='orrery'){
     const moves=forkCast(e.kind,e,p,e.turn,e.hp/e.maxHp<.52);if(!moves.length)return
-    for(const c of moves)warn(s,e,c.shape,c.pattern,c,c.radius,c.length,c.wind,c.damage,c.angle,c.inner)
+    const seal=s.mirror&&e.kind==='cantor'?sideSeal(s,e):null
+    const press=s.mirror&&moves[0].pattern==='press',cast=s.serial+1
+    if(press && s.warnings.some(w=>w.sealSide&&cutsGap({...moves[0],dx:Math.sin(moves[0].angle),dz:Math.cos(moves[0].angle)},moves[1],w,w.radius)))return
+    for(const c of moves){const w=warn(s,e,c.shape,c.pattern,seal??c,seal?MIRROR.seal:c.radius,c.length,c.wind,c.damage,c.angle,c.inner);if(seal)w.sealSide=seal.side;if(press)w.cast=cast}
     e.cooldown=(e.kind==='matron'||e.kind==='orrery')?(e.hp/e.maxHp<.52?1.86:2.52):e.kind==='skate'?2.1:2.7;e.turn++;return
   }
   if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,13);e.cooldown=1.6 }
@@ -177,6 +188,7 @@ function resolveWarnings(s:State,dt:number) {
     w.time-=dt
     if(!w.dodged&&s.player.dash>0&&w.time<.21&&inside(w,s.player,.35)){w.dodged=true;perfect(s)}
     if(w.time>0)continue
+    if(w.sealSide){if(inside(w,s.player,.25))hurtPlayer(s,w.damage);const f=effect(s,'blast',w,w.radius,undefined,.56);f.forkCue='facet';continue}
     const e=s.enemies.find(o=>o.id===w.owner&&o.hp>0);if(!e)continue
     if(w.pattern==='volley'){
       const a=Math.atan2(w.dx,w.dz),stag=e.kind==='stag',count=stag?(e.hp<e.maxHp*.52?9:5):1
@@ -185,6 +197,7 @@ function resolveWarnings(s:State,dt:number) {
       if(inside(w,s.player,.25))hurtPlayer(s,w.damage)
       if(w.pattern==='swoop'||w.pattern==='facet'||w.pattern==='husks'||w.pattern==='wingbeat'||w.pattern==='geode'||w.pattern==='press'){
         const f=effect(s,'blast',w,w.radius,undefined,.72);f.forkCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz);f.reach=w.length;f.inner=w.inner
+        if(w.pattern==='press')pressMirrors(s,w,e)
         if(w.pattern==='swoop'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37}
       }else if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
       else if(w.pattern==='pollen'||w.pattern==='lattice'){
@@ -228,6 +241,7 @@ function advanceShots(s:State,dt:number) {
 }
 function pick(s:State,d:Drop) { const p=s.player;if(d.kind==='heart'){p.hp=Math.min(p.maxHp,p.hp+14);effect(s,'heal',p,1,14)}else{s.embers++;p.novaCd=Math.max(0,p.novaCd-.72);if(has(s,'root'))p.hp=Math.min(p.maxHp,p.hp+2)} }
 function clear(s:State) {
+  if(s.mirrorOrder)clearMirrors(s)
   collectBell(s);collectShuttle(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=s.bell.origin=null
   for(const d of s.drops)pick(s,d);s.drops=[];s.shots=[];s.warnings=[];effect(s,'clear',s.player,3)
   s.technique=newTechnique();s.art.cast=null;s.phase=s.stage===2?'won':'reward'
@@ -237,13 +251,13 @@ function clear(s:State) {
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
-export function chooseRelic(s:State,k:string,route:RouteId='classic') {
+export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false) {
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
-  if(s.stage===0)s.route=route
+  if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
   if(k==='huskheart')s.honeyWard=true
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
-  s.stage++;clearThread(s);s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;const next=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage];s.waves=next.length;s.stageTotal=next.reduce((a,w)=>a+w.length,0);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
+  s.stage++;clearThread(s);s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;const next=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage];s.waves=next.length;s.stageTotal=next.reduce((a,w)=>a+w.length,0)+(s.stage===1&&s.mirrorOrder?1:0);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
 }
 export function step(s:State,i:Input,dt:number) {
   if(s.phase!=='fight'||!(dt>0))return;dt=Math.min(dt,.05)
