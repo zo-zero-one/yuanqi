@@ -32,6 +32,10 @@
 - **战斗遗物：** 六件遗物分别改变散射、穿透、射速、震荡、闪避和续航；一局最多携行两件。层末回血，不必为了捡最后一枚余烬而拖延清场。
 - **存档：** 只有胜负才写入战绩，保留最近 25 局与累计统计；中途退出不计。护符收藏独立，拾取即存，下次远征或重试均沿用上次穿戴选择。设置和记录使用当前浏览器的 `localStorage`，不上传，也不跨设备同步。当前进行中的战局不支持断点续玩。
 
+**同弩双流派实机：** [15.8 秒带游戏音效的对照短片](docs/starweave-shuttle.mp4)。同一把烬纹连弩、同一雾松首波，两次出征分别展示完闪回射和横移架线。银梭、双股织带与端头星座在敌人越线时实时绘制；工坊使用 GPT 生成的藏品原画。[规则与真人试玩提纲](docs/modules/combat.md#同一把火弩怎么试)。
+
+![同波实机：棘羽铃穿种、星织梭落点、架线、越线](docs/starweave-shuttle.webp)
+
 **棘羽铃实机：** [观看 9.5 秒含铃音的拾取与引爆短片](docs/thornwing-bell.mp4)。工坊画像使用 GPT 生图；铃光、萤种和爆发不是预渲染贴片。下图左上为护符原画，其余为局内画面。
 
 ![从棘铃蛾身上取铃，完闪留种，回身穿种引爆](docs/thornwing-bell.webp)
@@ -70,6 +74,7 @@ python scripts/browser_skills.py
 python scripts/browser_forms.py
 python scripts/browser_frontier.py
 python scripts/browser_bell.py
+python scripts/browser_shuttle.py
 ```
 
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
@@ -83,6 +88,9 @@ python scripts/browser_bell.py
 - `browser_frontier.py`：通过键鼠引诱两种敌招触发各自的场景机关，检查暂停保留引信、双指穿花及减少动态效果模式。`--shots` 取实机图；`--frames` 保存短片的连续帧。
 
 - `browser_bell.py`：从空收藏实际击败首只棘铃蛾、跟随方位拾取、主动离场和刷新，检查摘戴不改战绩，验证键盘猎弩与减少动态效果的触屏月轮都能穿种引爆。`--shots`、`--frames` 可导出画面。
+
+- `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
+- 可选的 WebGL2／音色回归：`YUANQI_SHUTTLE_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
 
 | 位置 | 职责 |
 | --- | --- |
