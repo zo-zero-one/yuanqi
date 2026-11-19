@@ -2,6 +2,8 @@ import * as T from 'three'
 import { Brush, crown, TAU, type Pt } from './art'
 import { landmarkFor } from './landmarks'
 import { buildLandmark } from './landmarkArt'
+import { forkLandscape } from './forkLandscape'
+import type { RouteId } from './routes'
 
 const W=60,H=48, S=20, PI=Math.PI
 function rng(seed:number) { return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296} }
@@ -99,7 +101,8 @@ function ruin(b:Brush,x:number,z:number,h:number,s:number,r:()=>number) {
   plinth(b,x,z,.7*s,.22,'#646174',5);plinth(b,x,z,.51*s,.18,'#a09ba7',5,.22);b.form([[.38,.43*s,.43*s,x,z],[h*.72,.38*s,.37*s,x+.07,z],[h,.32*s,.33*s,x+.13,z+.02]],['#777586','#92909b'],5,.24)
   for(const y of [.54,h*.64,h*.70])plinth(b,x+.06,z,s*.44,.072,'#b8a98c',5,y);b.solid('rock',[x+.12,h,z+.02],[.47*s,.22,.43*s],'#b4a8af',[.09,r(),.19]);b.solid('gem',[x+.06,h*.58,z+.36*s],[.058,.145,.038],'#f0bdd2')
 }
-export function scenery(stage:number) {
+export function scenery(stage:number,route:RouteId='classic') {
+  if(stage===1 && route!=='classic')return forkLandscape(route)
   const p=palettes[stage],r=rng(3319+stage*3997),ground=paint(stage),b=new Brush(),lamps:Lamp[]=[],root=new T.Group()
   for(let i=0;i<210;i++){
     const x=(r()-.5)*54,z=(r()-.5)*42; if((Math.abs(x)<12.5&&z> -12.9&&z<17)||stage===0&&Math.abs(river(z)-x)<1.7||Math.abs(x)<4.9&&z< -9&&z> -15)continue
