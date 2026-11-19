@@ -1,8 +1,8 @@
-# 《逐烬》下一步：碎镜围猎｜开发与交接计划
+# 《逐烬》碎镜围猎｜开发与交接计划
 
-**状态：已按本计划开工；切片进展与验证见[交付看板](progress.md)。** 更新于 2026-11-19。本文件是「沉星密室可选进阶委托」的唯一执行计划，不是已上线的玩法手册。基线为 [PR #6](https://github.com/zo-zero-one/yuanqi/pull/6) 合并后的 `main@4bb92e9`；[交付看板](progress.md) 记录上一轮已经做成了什么。
+**状态：工程实现已交付功能分支，待负责人审阅；五人复猎观察尚未验证。** 更新于 2026-11-19。本文是委托范围、边界和后续产品决策的唯一计划；实际玩法见[领地说明](modules/territories.md#碎镜围猎密室的可选末波)，运行结果见[交付看板](progress.md)。设计沿用 PR #6 的双路远征，开发从合入本文的 `main@f9b2c10` 开始。
 
-**接手第一件事：** 看完[双路实机短片](forked-frontier.mp4)，在普通密室亲自走过一次仪主双轨的中缝。从合入本计划的最新 `main` 开功能分支；先完成下方 **S0 基线、S1 规则原型**，不要先画新地图、做装备树或开职业分支。本次文档 PR 不包含这些实现。
+**评审入口：** 并排看[普通仪主的双轨中缝](mirror-baseline.webp)和[委托两种解法的生产包短片](shattered-mirror.mp4)。当前分支不包含地图、装备树或职业扩张；下一项投资须等第 7 节的真人观察。
 
 ## 1. 为什么是这一场仗
 
@@ -75,7 +75,7 @@
 - **真实输入：** 从营地开始，分别用键鼠和真实派发的多指触控完成一次拆镜或引压，两种解法都要有生产包录像。至少一局在击杀仪主后直接退出，刷新确认已得奖励而没有胜利战绩。禁止注入装备、改血或跳关；浏览器模拟触控不等于实体手机帧率测试。
 - **表现：** 复看桌面和 390×844 竖屏，补小屏横屏；血条、提示、触摸区不重叠。低动态、静音都能辨认安全区；没有实体手机数据时在 PR 明写「未测」，不承诺帧率。
 
-工程根目录的**已有**验证入口如下；委托专用规则用例和浏览器用例由 S1/S2 增补，目前不存在。构建后再跑浏览器脚本。
+工程根目录的复验入口如下。确定性用例见 `src/game/mirrors.test.ts` 与 `mirrorArt.test.ts`；不接委托与合并基线按固定步比较。构建后再跑浏览器脚本。
 
 ```sh
 bun install --frozen-lockfile
@@ -84,6 +84,9 @@ YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 bun test
 bun run build
 python scripts/browser_smoke.py
 python scripts/browser_fork.py
+bun scripts/compare_mirror_baseline.ts
+python scripts/browser_mirrors.py
+python scripts/browser_mirrors.py --nightmare --cases plain press
 ```
 
 ## 7. 试玩结果决定下一项投资

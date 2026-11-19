@@ -3,6 +3,8 @@ import {chooseRelic,createRun,inside,step} from './sim'
 import {blankInput,type State,type Warning,type Mode} from './types'
 import {MIRROR,cutsGap,throat,touchesRail} from './mirrors'
 import type {RouteId} from './routes'
+import {newSpoils, wearSpoil} from './spoils'
+import {FORM_RULES} from './forms'
 const dt=1/60
 function room(order=true,mode:Mode='hunt',route:RouteId='vault') {
   const s=createRun(mode,2003);s.phase='reward';s.choices=['flint'];chooseRelic(s,'flint',route,order);return s
@@ -42,4 +44,17 @@ test('empty trophy slot at departure: both weapons can finish the commission on 
     const p=s.player,t=s.elapsed*.65,x=Math.sin(t)*6.6-p.x,z=Math.cos(t)*6.6-p.z,d=Math.hypot(x,z)||1;if(s.mirror&&s.kit.serial===0){seen=true;expect(s.kit.active).toBeNull()}
     step(s,{...blankInput(),mx:x/d,mz:z/d,fire:n%78<64,released:n%78===64,nova:s.enemies.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<4.1),skill:n%49===0,dash:s.warnings.some(w=>w.time<.13&&inside(w,p,.2))},dt)
   }expect([mode,frame,s.phase,seen,claims,s.kills,s.kit.serial]).toEqual([mode,frame,'won',true,2,22,1])}
+})
+
+test('a borrowed window lasts through a full release; armed lens needs live guard contact, not a mirror fracture',()=>{
+  for(const gap of [4.45,4.55]){const s=last(),f=s.mirror!,right=f.posts[1],g=foe(s,right.guard),other=foe(s,f.posts[0].guard),p=s.player,l=foe(s,f.lord)
+    s.kit=newSpoils({owned:['lens'],active:null,clears:{nest:0,vault:1}});const charm=s.bell.worn;expect(wearSpoil(s,'lens')).toBe(true);expect(s.bell.worn).toBe(charm)
+    Object.assign(g,{x:2.8,z:4,hp:490,maxHp:490,stun:10});Object.assign(other,{x:2.8+gap,z:4,hp:490,maxHp:490,stun:10});Object.assign(p,{x:2.8,z:8});s.warnings=[rail(s,right.x)];step(s,blankInput(),dt);expect(right.broken).toBe('press');expect(s.kit.procs).toBe(0)
+    const hp=other.hp;for(let n=0;n<Math.ceil(FORM_RULES.charge/dt)+2;n++)step(s,{...blankInput(),aim:g,fire:true},dt);expect(s.technique.held).toBe(FORM_RULES.charge);expect(s.kit.procs).toBe(0);expect(l.stun).toBeGreaterThan(.4)
+    step(s,{...blankInput(),aim:g,released:true},dt);for(let n=0;n<11;n++)step(s,blankInput(),dt);expect(s.fx.some(e=>e.formCue==='release')).toBe(true);expect(s.kit.procs).toBe(gap<4.5?1:0);expect(hp-other.hp).toBe(gap<4.5?24:0);expect(l.stun).toBeGreaterThan(0)
+  }
+})
+test('failure clears the contract and freezing cannot replay mirror events; third victory still pays only three extra embers',()=>{
+ const s=last(),f=s.mirror!;s.player.hp=1;s.player.invul=0;s.warnings=[rail(s,s.player.x)];step(s,blankInput(),dt);expect([s.phase,s.mirror,s.mirrorOrder,s.kit.serial]).toEqual(['lost',null,false,0]);expect(s.fx.some(e=>e.mirrorCue)).toBe(false);expect(f.posts.every(v=>!v.broken)).toBe(true);const end=JSON.stringify(s);step(s,{...blankInput(),nova:true},dt);expect(JSON.stringify(s)).toBe(end)
+ for(const order of [false,true]){const r=last(order);r.kit=newSpoils({owned:['lens','facetguard'],active:'facetguard',clears:{nest:0,vault:2}});for(const e of [...r.enemies]){if(e.hp<=0)continue;Object.assign(e,{hp:1});Object.assign(r.player,{x:e.x,z:e.z,novaCd:0});step(r,{...blankInput(),nova:true},dt)}for(let n=0;n<48;n++)step(r,blankInput(),dt);expect([r.embers,r.kit.serial,r.kit.clears.vault,r.kit.award?.newlyGranted,r.kit.active]).toEqual([5,1,3,null,'facetguard'])}
 })

@@ -60,3 +60,9 @@ flowchart LR
 ## 远征岔路
 
 `routes.ts` 定义替代区的三波敌人、地形范围、首领预警与安全区。`PlayLoop` 等玩家领取遗物才把去向交给 `chooseRelic`；`view.ts` 只按当前地区和路线选择地貌、敌模与特效。`spoils.ts` 处理战斗内授予和触发，`spoilsVault.ts` 独立保存领主收藏。`logbook.ts` 的可选 `hunt` 是终局摘要，不充当藏品账本；旧版记录不补写。入口与验收见[双路领地](modules/territories.md)及[玩家界面](modules/fork-ui.md)。
+
+## 碎镜围猎：规则事件与战场常驻物
+
+`mirrors.ts` 只管理密室第三波的两座镜台、守卫绑定和失衡时钟。`chooseRelic` 在首次领物时才接收 `vault` 的可选布尔参数；不写永久存储。`sim.ts` 先结算本步震荡，再结算真正落地的有限轨道；同一组双轨共享 `cast` 标识，逐台碎一次、失衡最多一次。援卫计入实际击杀目标，但不掷物，不推进原每五杀的掉心序列。`mirrorArt.ts` 绘制带受击底座的镜框、玻璃切片和残留物；音画从 `Effect.mirrorCue` 取因果，缩减动态、暂停不会改变判定。
+
+`bun scripts/compare_mirror_baseline.ts` 取本地 Git 历史中 `f9b2c10` 的规则，与不接委托的当前版本同种子、同输入逐步深比较。覆盖三路、两难度、火霜雷×猎弩环刃；不访问网络。

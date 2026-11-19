@@ -20,7 +20,7 @@ class Controls:
     def contacts(self,wanted):
         for i in list(self.points):
             if i not in wanted:
-                del self.points[i]; self.dispatch('touchEnd')
+                ended=self.points.pop(i); self.cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[ended]})
         for i,pt in wanted.items():
             if i not in self.points:
                 self.points[i]=pt;self.dispatch('touchStart')
@@ -48,9 +48,14 @@ def trip(p,ctx,case,shots=None,frames=None,nightmare=False):
     if nightmare:
         click(p.get_by_role('button',name='标准狩猎'));click(p.get_by_role('button',name='NIGHTMARE 梦魇狩猎',exact=False))
     if mobile:
+        if p.get_by_role('button',name='关闭声音').count():click(p.get_by_role('button',name='关闭声音'))
+        assert p.get_by_role('button',name='开启声音').is_visible()
         click(p.get_by_role('button',name='猎装工坊'));click(p.locator('[data-frame-choice=wheel]'));click(p.locator('.ew-forge-equip'))
-    p.evaluate(RNG,1026550180);click(p.get_by_role('button',name='开始远征'));p.locator('[data-screen=fight]').wait_for();p.evaluate(CLOCK)
-    c=Controls(p,ctx,mobile); c.tick(2); seen=set(); claims=0; proven=False; paused=False; cleared=False; record=0; clip=[]; laststate=None; x,z,t=0.,2.,0.; boss_t=0
+    p.bring_to_front();p.locator('dialog[open]').wait_for(state='hidden');p.evaluate(RNG,1026550180);start=p.get_by_role('button',name='开始远征');start.tap() if mobile else start.click()
+    try:p.locator('[data-screen=fight]').wait_for(timeout=20000)
+    except Exception as exc:raise AssertionError((case,p.url,'camp did not reach fight',str(exc))) from exc
+    p.evaluate(CLOCK)
+    c=Controls(p,ctx,mobile); c.tick(2); retrying=False; seen=set(); claims=0; proven=False; paused=False; cleared=False; record=0; clip=[]; laststate=None; x,z,t=0.,2.,0.; boss_t=0
     def image(key):
         if shots and key not in seen:
             shots.mkdir(parents=True,exist_ok=True);p.screenshot(path=str(shots/f'{case}-{key}.png'));seen.add(key)
@@ -58,13 +63,16 @@ def trip(p,ctx,case,shots=None,frames=None,nightmare=False):
         h=p.evaluate(HUD); phase=h['phase'];m=h['mirror'];lord=h['boss']=='碎曜仪主'; vault=h['area']=='沉星密室'; target='press' if case=='press' else 'nova'; contract=case in ('nova','press','touch','loss')
         if phase=='won':assert claims==2; cleared=True; break
         if phase=='lost':
-            if case!='loss':raise AssertionError((case,turn,h,x,z,t,proven))
-            click(p.get_by_role('button',name='再次出猎'));p.locator('[data-screen=fight]').wait_for();assert not p.locator('[data-mirror-field]').count();return
+            if case!='loss' or retrying:raise AssertionError((case,turn,h,x,z,t,proven))
+            assert laststate and not archive(p).get('clears',{}).get('vault');assert p.evaluate("JSON.parse(localStorage.getItem('emberward.log.v1')).entries[0].won") is False
+            c.reset();click(p.get_by_role('button',name='再次出猎'));p.locator('[data-screen=fight]').wait_for();assert not p.locator('[data-mirror-field]').count();retrying=True;claims=0;x,z,t=0.,2.,0.;continue
         if phase=='reward':
             c.reset();cards=p.locator('.ew-field-card');assert cards.count()==3
             if not claims:
                 def route(k):click(p.locator(f'[data-fork={k}]'))
                 switch=p.get_by_role('button',name='接受碎镜围猎');assert not switch.count();route('vault');assert switch.get_attribute('aria-pressed')=='false'
+                if retrying:return
+                if not p.evaluate("getComputedStyle(document.querySelector('.ew-mirror-contract')).backgroundImage.includes('mirror-commission.webp')"):raise AssertionError('commission illustration not visible')
                 if case!='plain':
                     click(switch);assert switch.get_attribute('aria-pressed')=='true';route('nest');assert not switch.count();route('vault');assert switch.get_attribute('aria-pressed')=='false';click(switch)
                     p.keyboard.press('Escape');p.keyboard.press('Escape');assert switch.get_attribute('aria-pressed')=='true'
@@ -81,7 +89,7 @@ def trip(p,ctx,case,shots=None,frames=None,nightmare=False):
         if m:
             image('arena');confirmed=target in m[:2]
             if confirmed and not proven:
-                assert target!='press' or m[2]=='true';image('fracture');proven=True;record=16;print('fracture',case,turn,m,flush=True)
+                assert target!='press' or m[2]=='true';image('fracture');proven=True;record=24 if target=='press' else 16;print('fracture',case,turn,m,flush=True)
             if confirmed and not paused:
                 c.reset();p.evaluate("window.dispatchEvent(new Event('blur'))");p.locator('[data-screen=pause]').wait_for();c.tick(120);assert p.evaluate(HUD)['mirror']==m;click(p.get_by_role('button',name='继续狩猎'));paused=True
             if mobile and not proven and boss_t==1:
@@ -96,11 +104,20 @@ def trip(p,ctx,case,shots=None,frames=None,nightmare=False):
         if m and not proven:
             if case=='loss':c.play(0,0,False);c.tick(30);continue
             tx,tz=((5.6 if mobile else -5.6),1) if target=='nova' else (3.0,2.4)
-            active=False;skills=['nova'] if target=='nova' and math.hypot(x-tx,z-tz)<3.0 else []
+            active=nightmare and target=='press' and h['tell']!='press';skills=['skill'] if active else ['nova'] if target=='nova' and math.hypot(x-tx,z-tz)<3.0 else []
+        elif m and record>0:
+            tx,tz=x,z;active=target=='press' and record>4;skills=[]
+            if target=='press' and record==4:assert p.locator('[data-control=attack]').get_attribute('data-state')=='full'
         else:
-            tx,tz=6.6*math.sin(t*.64),6.6*math.cos(t*.64);active=not mobile or turn%5!=0;skills=['skill','ultimate'] if contract and vault and h['wave']==2 else ['skill','ultimate','nova']
+            tx,tz=6.6*math.sin(t*.64),6.6*math.cos(t*.64);active=True;skills=['skill','ultimate'] if contract and vault and h['wave']==2 else ['skill','ultimate','nova']
         dx=(1 if tx>x else -1) if abs(tx-x)>.30 else 0;dz=(1 if tz>z else -1) if abs(tz-z)>.30 else 0
-        c.play(dx,dz,active,skills);c.tick(n);p.wait_for_timeout(2);dist=5.65*n/60/(math.hypot(dx,dz) or 1);x=max(-10.8,min(10.8,x+dx*dist));z=max(-10.8,min(10.8,z+dz*dist));t+=n/60
+        deer=nightmare and h['area']=='鹿王庭' and not mobile
+        if deer:active=turn%5!=0
+        c.play(dx,dz,active,skills)
+        if deer and turn%7==0 and (dx or dz):p.keyboard.press('Space')
+        if mobile and (dx or dz) and (turn%31==0 or (skills and 'nova' in skills and m and not proven)):
+            assert p.locator('[data-control=stick]').evaluate('el=>!!el.style.getPropertyValue("--sx")');assert not active or p.locator('.ew-play').get_attribute('data-firing')=='true'
+        c.tick(n);p.wait_for_timeout(2);dist=5.65*n/60/(math.hypot(dx,dz) or 1);x=max(-10.8,min(10.8,x+dx*dist));z=max(-10.8,min(10.8,z+dz*dist));t+=n/60
         if frames and m and (not proven or record>0):
             directory=frames/case;directory.mkdir(parents=True,exist_ok=True);file=directory/f'{turn:04}.jpg';p.screenshot(path=str(file),type='jpeg',quality=87);clip.append(file)
             if len(clip)>43 and not proven:clip.pop(0).unlink()
