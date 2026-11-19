@@ -5,6 +5,7 @@ import { RELICS } from './sim'
 import { addEntry, duration, entryWeapon, equipped, equippedFrame, loadBook, pref, savePref } from './logbook'
 import { muteSound, sound, unlockSound } from './sound'
 import { FORMS, FORM_RULES, weaponName } from './forms'
+import { BELL } from './bell'
 import { Armory } from './Armory'
 import './camp.css'
 const Play = lazy(() => import('./Play'))
@@ -15,12 +16,13 @@ const locations = [
 ] as const
 const controls = (frame:FrameId) => [
   ['W A S D','移动','方向键同样可用。与兽群保持距离。'],
-  ['鼠标左键',frame==='bow'?'弩箭':'回旋环刃',`左键朝指针出手，J 自动瞄准最近敌人。${frame==='bow'?'':'掷出后横移，让回刃经过另一个目标。'}`],
+  ['鼠标左键',frame==='bow'?'弩箭':'回旋环刃',`左键朝指针出手；J 或触屏射击自动瞄敌，有萤种可炸到敌人时优先瞄种。${frame==='bow'?'':'掷出后横移，让回刃经过另一个目标。'}`],
   ['点按／长按','射击节奏',`按武器射速点按，连续出手的间隔不超过 ${FORM_RULES.window} 秒，第三次打出收招。按住后会自动连射，后续连射不计拍；连射满 ${FORM_RULES.charge} 秒，松手追加蓄力攻击。`],
   ['Q',FORMS[frame].skill,FORMS[frame].skillHint],
   ['空格','闪避与烬返','沿移动方向突进。擦过攻击触发完美闪避，立即刷新震荡。接下来 3 秒内，下一次普攻三倍贯穿；也可先按 Q，无视武技冷却，追加一圈震击打断蓄力。两者消耗同一次烬返。'],
   ['E','余火震荡','发出环形冲击，打断蓄力并清除附近敌弹。靠近拾取余烬可缩短冷却。'],
   ['R','猎印终式',`${frame==='bow'?'主箭':'主刃'}造成伤害或完美闪避可积攒猎意。满印时按 R，向最近敌人发动当前元素的终式；可以边走边放。`],
+  ['随身护符','棘羽铃',`尚未收藏时，雾松哨境的首只棘铃蛾必掉。靠近或清场即收取并佩戴，之后可在工坊摘戴。完美闪避后，萤种在起点停留 ${BELL.life} 秒；用主箭或飞出的主刃穿种引爆，只伤半径 ${BELL.radius} 米内的敌人。`],
   ['借敌招','战场机关','雾松：闪避穿过爆萤花，或引棘铃蛾的粉环扫过花心。祭坛：震荡敲响折星棱镜，或引织星司的十字裁线穿过它。每波可用一次，只伤敌人。'],
   ['Esc','暂停','调整节奏或返回营地。离开页面将自动暂停。'],
 ]
