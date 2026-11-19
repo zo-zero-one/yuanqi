@@ -1,0 +1,164 @@
+import { expect, test } from 'bun:test'
+import { awardSpoil, clearSpoilTemps, emptySpoils, newSpoils, spoilHit, spoilHurt, spoilNova, spoilPending, spoilPerfect, spoilRelease, tickSpoils, wearSpoil, type SpoilId, type SpoilsSave } from './spoils'
+import { createSpoilsVault, SPOILS_KEY } from './spoilsVault'
+import { LIMIT, type Entity, type Shot } from './types'
+
+type Battle = Parameters<typeof spoilNova>[0]
+const all: SpoilId[] = ['plume', 'shell', 'lens', 'facetguard']
+function battle(active: SpoilId | null = null, save?: SpoilsSave): Battle {
+  return { kit: newSpoils(save ?? (active ? { active, owned: all, clears: { nest: 2, vault: 2 } } : undefined)),
+    phase: 'fight', relics: [], drops: [], enemies: [], fx: [], serial: 30,
+    player: { x: 0, z: 0, hp: 100, maxHp: 100, angle: 0, invul: 0, dash: 0, dashCd: 0, dashMax: 1.8,
+      dx: 0, dz: 1, cd: 0, riposte: 0, novaCd: 0, novaMax: 7, moving: false } }
+}
+function foe(id: number, x: number, z = 0): Entity {
+  return { id, x, z, kind: 'hound', radius: .5, hp: 100, maxHp: 100, angle: 0, flash: 0, cooldown: 0, wind: 0, turn: 0,
+    stun: 0, target: { x: 0, z: 0 }, heat: 0, chill: 0, elite: false, guard: 0, guardAngle: 0 }
+}
+function bolt(extra: Partial<Shot> = {}): Shot {
+  return { id: 29, x: 0, z: 0, primary: true, hostile: false, flourish: 'release', vx: 20, vz: 0, ttl: 1, damage: 42, radius: .2, pierce: 2, touched: [], ...extra }
+}
+const hurt = (e: Entity, n: number) => { e.hp -= n }
+const noHit = () => { throw Error('unexpected secondary hit') }
+function shelf() {
+  const data = new Map<string, string>(), reads: string[] = [], writes: string[] = []
+  const storage = { getItem(k: string) { reads.push(k); return data.get(k) ?? null },
+    setItem(k: string, v: string) { writes.push(k); data.set(k, v) } }
+  return { data, reads, writes, storage, vault: createSpoilsVault(() => storage) }
+}
+
+test('independent boss ladder survives six runs; one new item or exactly three loose, uniquely identified embers per clear', () => {
+  const { vault, data, storage } = shelf()
+  const schedule = [['nest','plume'], ['vault','lens'], ['nest','shell'], ['nest',null], ['vault','facetguard'], ['vault',null]] as const
+  for (const [route, expected] of schedule) {
+    const before = vault.read(), s = battle(null, before)
+    s.player.x = LIMIT; s.player.z = -LIMIT
+    expect(s.kit).toMatchObject({ procs: 0, last: null, award: null, serial: 0, ready: 0 })
+    awardSpoil(s, route)
+    expect(s.kit).toMatchObject({ last: expected, award: { route, newlyGranted: expected }, serial: 1, active: 'plume' })
+    expect(s.kit.clears[route]).toBe(before.clears[route] + 1)
+    expect(s.drops).toHaveLength(expected ? 0 : 3)
+    expect(new Set(s.drops.map(d => d.id)).size).toBe(s.drops.length)
+    for (const d of s.drops) { expect(d.kind).toBe('ember'); expect(Math.max(Math.abs(d.x), Math.abs(d.z))).toBeLessThanOrEqual(LIMIT) }
+    const saved = vault.record(route, s.kit.award!.newlyGranted)
+    expect(saved).toEqual({ owned: s.kit.owned, active: s.kit.active, clears: s.kit.clears })
+    expect(createSpoilsVault(() => storage).read()).toEqual(saved)
+  }
+  expect(vault.read().clears).toEqual({ nest: 3, vault: 3 }); expect(data.size).toBe(1)
+})
+
+test('a repeated victory never equips from storage; a new discovery only auto-equips into an empty trophy slot', () => {
+  const s = battle(); expect(wearSpoil(s, 'lens')).toBe(false)
+  awardSpoil(s, 'nest'); awardSpoil(s, 'nest'); wearSpoil(s, null); awardSpoil(s, 'nest')
+  expect(s.kit).toMatchObject({ last: 'shell', active: null, award: { route: 'nest', newlyGranted: null }, serial: 3 })
+  awardSpoil(s, 'vault'); expect(s.kit.active).toBe('lens'); expect(s.relics).toEqual([])
+  s.phase = 'reward'; expect(wearSpoil(s, 'plume')).toBe(true)
+  s.phase = 'won'; expect(wearSpoil(s, null)).toBe(false)
+  expect(s.kit).toMatchObject({ last: 'lens', serial: 4, active: 'plume' })
+})
+
+test('plume pays the annulus only: no double hit in normal or sun nova, no dead targets, one charge per perfect', () => {
+  for (const sun of [false,true]) {
+    const s = battle('plume'), base = sun ? 6.4 : 4.6
+    if (sun) s.relics.push('sun')
+    const inside = foe(1, base + .49), edge = foe(2, base + .5), outer = foe(3, base + 3.3), past = foe(4, base + 3.31), dead = foe(5, base + 1)
+    dead.hp = 0; s.enemies = [inside, edge, outer, past, dead]
+    spoilNova(s, noHit); spoilPerfect(s); spoilPerfect(s); spoilNova(s, hurt); spoilNova(s, noHit)
+    expect(s.enemies.map(e => e.hp)).toEqual([100, 70, 70, 100, 0]); expect(s.kit.procs).toBe(1)
+    expect(s.fx).toHaveLength(1); expect(s.fx[0]).toMatchObject({ kind: 'blast', forkCue: 'plume', inner: base, size: base + 2.8 })
+    spoilPerfect(s); tickSpoils(s, 0); s.phase = 'reward'; tickSpoils(s, 9); expect(s.kit.ready).toBe(4)
+    s.phase = 'fight'; tickSpoils(s, 4); spoilNova(s, noHit); expect(s.kit.ready).toBe(0)
+  }
+})
+
+test('shell only builds on a live nova contact, never stacks or refreshes, and absorbs one real blow before difficulty scaling', () => {
+  const s = battle('shell'), far = foe(1, 6), dead = foe(2, 1); dead.hp = 0; s.enemies = [far, dead]
+  spoilNova(s, noHit); expect(spoilHurt(s, 24)).toBe(24)
+  s.relics.push('sun'); spoilNova(s, noHit); expect(s.kit.ready).toBe(6)
+  tickSpoils(s, 2); spoilNova(s, noHit); expect(s.kit.ready).toBe(4)
+  s.player.invul = .2; expect(spoilHurt(s, 20)).toBe(20); s.player.invul = 0
+  expect(spoilHurt(s, 0)).toBe(0); expect(s.kit.ready).toBe(4)
+  expect(spoilHurt(s, 20)).toBe(10); expect(spoilHurt(s, 20)).toBe(20)
+  spoilNova(s, noHit); expect(spoilHurt(s, 40)).toBe(28); expect(s.kit.procs).toBe(2)
+  spoilNova(s, noHit); tickSpoils(s, 6); expect(spoilHurt(s, 12)).toBe(12)
+})
+
+test('facetguard requires an actual damaging blow, not a dodge or a perfect; its near-field nova pays once even after repeated blows', () => {
+  const s = battle('facetguard'), near = foe(1, 3.7), past = foe(2, 3.71); s.enemies = [near, past]
+  s.player.dash = .2; spoilHurt(s, 18); s.player.dash = 0; spoilPerfect(s); spoilHurt(s, 0); spoilNova(s, noHit)
+  s.player.invul = .6; spoilHurt(s, 18); s.player.invul = 0; spoilNova(s, noHit)
+  expect(spoilHurt(s, 18)).toBe(18); tickSpoils(s, 6); expect(spoilHurt(s, 15)).toBe(15); expect(s.kit.ready).toBe(8)
+  spoilNova(s, hurt); spoilNova(s, noHit); expect([near.hp, past.hp, s.kit.procs]).toEqual([64, 100, 1])
+  expect(s.fx[0]).toMatchObject({ forkCue: 'facetguard', size: 3.2 })
+  spoilHurt(s, 10); tickSpoils(s, 8); spoilNova(s, noHit)
+})
+
+test('lens reflects the first legal full release contact to exactly one living different target; nearest wins, ties use stable id', () => {
+  for (const wheel of [undefined, 'out'] as const) {
+    const s = battle('lens'), origin = foe(1, 2), nearest = foe(2, 2, 4.5), tie = foe(3, 2, -4.5), far = foe(4, 6.51), dead = foe(5, 2.1)
+    dead.hp = origin.hp = 0; s.enemies = [tie, dead, origin, far, nearest]
+    const sh = bolt({ wheel }); spoilRelease(s, sh); expect(spoilPending(s, sh)).toBe(true)
+    spoilHit(s, sh, origin, (e,n) => { hurt(e,n); spoilHit(s, sh, e, noHit) }); spoilHit(s, sh, tie, noHit); expect(spoilPending(s, sh)).toBe(false)
+    expect([nearest.hp, tie.hp, far.hp, origin.hp, dead.hp]).toEqual([76, 100, 100, 0, 0]); expect(s.kit.procs).toBe(1)
+    nearest.z = -9; expect(s.fx[0]).toMatchObject({ forkCue: 'lens', x: 2, z: 0, to: { x: 2, z: 4.5 }, angle: 0, reach: 4.5 })
+  }
+})
+
+test('no reflection from ordinary ripostes, finishers, side bolts, hostile shots, return or later piercing contacts after a lonely first hit', () => {
+  const s = battle('lens'), a = foe(1,0), b = foe(2, 4.51); s.enemies = [a,b]
+  for (const mod of [{ charged: true, flourish: undefined }, { flourish: 'finisher' }, { primary: false }, { hostile: true }, { wheel: 'back' }] as const) {
+    const sh = bolt(mod); spoilRelease(s, sh); expect(spoilPending(s, sh)).toBe(false); spoilHit(s, sh, a, noHit)
+  }
+  const back = bolt({ wheel: 'out' }); spoilRelease(s, back); back.wheel = 'back'; spoilHit(s, back, a, noHit)
+  const sh = bolt(); spoilRelease(s, sh); spoilHit(s, sh, a, noHit); b.x = 2; spoilHit(s, sh, b, noHit)
+  expect(s.kit.procs).toBe(0); expect(s.fx).toHaveLength(0)
+})
+
+test('swap and stage cleanup invalidate outstanding releases and stored charges; same-item wear leaves them intact', () => {
+  const s = battle('lens'), a = foe(1,0), b = foe(2,2); s.enemies = [a,b]
+  const old = bolt(); spoilRelease(s, old); wearSpoil(s, 'lens'); expect(spoilPending(s, old)).toBe(true)
+  wearSpoil(s, 'facetguard'); spoilHurt(s, 18); wearSpoil(s, 'lens'); expect(s.kit.ready).toBe(0)
+  spoilRelease(s, old); spoilHit(s, old, a, noHit)
+  const unclean = bolt(); spoilRelease(s, unclean); clearSpoilTemps(s); spoilHit(s, unclean, a, noHit)
+  const fresh = bolt(); spoilRelease(s, fresh); spoilHit(s, fresh, a, hurt); expect(b.hp).toBe(76)
+  wearSpoil(s, 'plume'); spoilPerfect(s); clearSpoilTemps(s); spoilNova(s, noHit)
+  expect(s.kit).toMatchObject({ active: 'plume', owned: all, procs: 1, serial: 0, clears: { nest: 2, vault: 2 } })
+})
+
+test('vault only reads and writes its own versioned key, never writes on ordinary reads, and never exposes mutable save references', () => {
+  const { storage, data, reads, writes, vault } = shelf(); data.set('emberward.charms.v2','unchanged'); data.set('emberward.log.v1','unchanged')
+  const prior = vault.read(); prior.clears.nest = 9; expect(writes).toEqual([])
+  vault.record('nest', 'plume'); vault.record('vault', 'lens'); vault.wear('shell'); vault.wear(null); vault.record('nest', null)
+  const saved = vault.read(); expect(saved).toEqual({ owned: ['plume','lens'], active: null, clears: { nest: 2, vault: 1 } })
+  const runtime = newSpoils(saved); runtime.owned.pop(); runtime.clears.nest = 99; expect(saved.clears.nest).toBe(2); expect(saved.owned).toHaveLength(2)
+  saved.owned.pop(); expect(createSpoilsVault(() => storage).read().owned).toEqual(['plume', 'lens'])
+  const payload = JSON.parse(data.get(SPOILS_KEY)!); expect(Object.keys(payload).sort()).toEqual(['active', 'clears', 'owned', 'version']); expect(payload.version).toBe(1)
+  expect(new Set([...reads,...writes])).toEqual(new Set([SPOILS_KEY])); expect(writes).toHaveLength(4)
+})
+
+test('corrupt JSON, foreign schema, unknown trophy or invalid counters cannot unlock gear; non-owned active selection is cleared', () => {
+  const { data, writes, vault } = shelf(), valid = { version: 1, owned: ['plume'], active: 'plume', clears: { nest: 1, vault: 0 } }
+  for (const raw of ['{','null','[]', ...[{ ...valid, version: 2 }, { ...valid, owned: ['constructor'] },
+    { ...valid, clears: { nest: -1, vault: 1 } }, { ...valid, clears: { nest: 1.2, vault: 0 } }, { ...valid, clears: {} }].map(x => JSON.stringify(x))]) {
+    data.set(SPOILS_KEY, raw); expect(vault.read()).toEqual(emptySpoils()); expect(data.get(SPOILS_KEY)).toBe(raw)
+  }
+  data.set(SPOILS_KEY, JSON.stringify({ ...valid, owned: ['plume','plume'], active: 'shell' }))
+  expect(vault.read()).toEqual({ owned: ['plume'], active: null, clears: { nest: 1, vault: 0 } }); expect(writes).toHaveLength(0)
+})
+
+test('blocked getter keeps a session loadout; recovery replays clears once against existing progress without replacing gear', () => {
+  const { storage, vault: other } = shelf(); other.record('vault', 'lens'); let blocked = true
+  const vault = createSpoilsVault(() => { if (blocked) throw Error('SecurityError'); return storage })
+  expect(vault.read()).toEqual(emptySpoils()); vault.record('nest','plume'); vault.record('nest','shell'); vault.wear('shell')
+  expect(vault.sessionOnly()).toBe(true); expect(vault.read().active).toBe('shell'); other.record('vault','facetguard')
+  blocked = false; const saved = vault.read(); expect(saved).toEqual({ owned: ['lens','facetguard','plume','shell'], active: 'shell', clears: { nest: 2, vault: 2 } })
+  expect(vault.sessionOnly()).toBe(false); expect(vault.read()).toEqual(saved); expect(other.read()).toEqual(saved)
+})
+
+test('write-only quota failure preserves disk progress and does not recount clears across repeated reads/retries', () => {
+  const { storage, vault: other } = shelf(); other.record('nest', 'plume'); let quota = true
+  const vault = createSpoilsVault(() => ({ getItem: storage.getItem, setItem(k,v) { if (quota) throw Error('quota'); storage.setItem(k,v) } }))
+  expect(vault.record('nest','shell')).toMatchObject({ owned: ['plume','shell'], active: 'plume', clears: { nest: 2, vault: 0 } })
+  vault.wear(null); vault.record('nest',null); expect(vault.read().clears.nest).toBe(3); expect(vault.read().clears.nest).toBe(3)
+  other.record('vault','lens'); quota = false; expect(vault.read()).toMatchObject({ owned: ['plume','lens','shell'], active: null, clears: { nest: 3, vault: 1 } }); expect(vault.read().clears.nest).toBe(3)
+})
