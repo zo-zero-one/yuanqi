@@ -49,6 +49,8 @@ export function awardSpoil(s: Battle, route: SpoilRoute): void {
   k.serial++; k.award = { route, newlyGranted: grant }
   if (grant !== null) {
     k.owned.push(grant); k.last = grant
+    const at=s.enemies.find(e=>e.hp<=0&&e.kind===(route==='nest'?'matron':'orrery'))??s.player
+    s.fx.push({id:++s.serial,kind:'blast',x:at.x,z:at.z,age:0,life:.82,size:1,lootModel:grant})
     if (k.active === null) wearSpoil(s, grant)
     return
   }

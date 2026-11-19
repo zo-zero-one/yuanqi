@@ -1,5 +1,5 @@
 import type { RouteId, ForkCue } from './routes'
-import type { SpoilsState } from './spoils'
+import type { SpoilId, SpoilsState } from './spoils'
 import type { ShuttleState, ShuttleCue } from './shuttle'
 import type { Landmark } from './landmarks'
 import type { BellState, BellCue } from './bell'
@@ -22,7 +22,7 @@ export type Beacon = V & { radius: number; progress: number; lit: boolean }
 export type Mastery = { procs: number; beacons: number; breaks: number }
 export type FX = 'muzzle' | 'hit' | 'kill' | 'dash' | 'perfect' | 'nova' | 'hurt' | 'spawn' | 'heal' | 'blast' | 'clear' | 'invoke' | 'impact'
 export type Contact = { target: number; angle: number; tone: 'light' | 'heavy' | 'guard' }
-export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; forkCue?:ForkCue; reach?:number; inner?:number; bellCue?:BellCue; shuttleCue?:ShuttleCue; threadA?:V; threadB?:V; frontierCue?: FrontierCue; formCue?: FormCue; angle?: number; contact?: Contact; cue?: FieldCue; to?: V }
+export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; lootModel?:SpoilId; forkCue?:ForkCue; reach?:number; inner?:number; bellCue?:BellCue; shuttleCue?:ShuttleCue; threadA?:V; threadB?:V; frontierCue?: FrontierCue; formCue?: FormCue; angle?: number; contact?: Contact; cue?: FieldCue; to?: V }
 export type Entity = V & { id: number; kind: Foe; hp: number; maxHp: number; angle: number; flash: number; cooldown: number; wind: number; turn: number; radius: number; stun: number; target: V; heat: number; chill: number; elite: boolean; guard: number; guardAngle: number }
 export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; ttl: number; damage: number; radius: number; pierce: number; touched: number[]; charged?: boolean; primary?: boolean; wheel?: 'out' | 'back'; travel?:number; shuttleStamp?:number; pinSpent?:boolean; flourish?: 'finisher' | 'release' }
 export type Warning = V & { id: number; owner: number; shape: Zone; inner?: number; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' | 'pollen' | 'lattice' | 'swoop' | 'facet' | 'husks' | 'wingbeat' | 'geode' | 'press' }

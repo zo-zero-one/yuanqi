@@ -1,0 +1,14 @@
+import { expect,test } from 'bun:test'
+import { sculpt } from './art'
+import { forkShape,paintForkImpact,paintForkTell,type ForkBrush,type ForkShape } from './forkArt'
+import { combatCue } from './sound'
+import { trophyIds,trophyShape } from './trophyShape'
+import type { Effect,Warning } from './types'
+import type { ForkCue } from './routes'
+
+const cues:ForkCue[]=['husks','wingbeat','geode','press','swoop','facet','plume','lens','shell','facetguard']
+function score(f:Effect,moving:boolean){const marks:Parameters<ForkBrush['stamp']>[]=[];const b:ForkBrush={stamp:(...p)=>marks.push(p),glow:()=>{}};paintForkImpact(b,f,moving);return marks}
+const fx=(forkCue:ForkCue,age=.25):Effect=>({id:41,kind:'blast',forkCue,age,life:.72,x:0,z:0,size:5,reach:14,inner:2.4,angle:0,to:{x:4,z:2}})
+test('every faction cast and item has a physical silhouette, bounded finite drawing, distinct audio and no writes',()=>{for(const k of cues){const f=Object.freeze(fx(k)),m=score(f,true);expect(m.length).toBeGreaterThan(0);expect(m.length).toBeLessThan(36);expect(m.every(a=>a.slice(1,10).every(v=>typeof v==='number'&&Number.isFinite(v)))).toBe(true);expect(combatCue(f,'cinder')).toBe(k);expect(score({...f,age:f.life},true)).toHaveLength(0);const still=score(f,false);expect(still.map(a=>a.slice(0,-1))).toEqual(score({...f,age:.51},false).map(a=>a.slice(0,-1)));}expect(score(fx('wingbeat'),true).every(([,x,,z])=>Math.hypot(x,z)>=2.4)).toBe(true)})
+test('the six battle silhouettes and trophy parts are actual finite meshes with color and depth',()=>{const counts=new Set<string>();for(const k of ['skate','matron','cantor','orrery'] as const){const parts=sculpt(k);expect(parts).toHaveLength(4);counts.add(parts.map(p=>p.getAttribute('position').count).join(','));for(const p of parts){expect(p.getAttribute('position').count).toBeGreaterThan(8);expect(p.boundingSphere!.radius).toBeGreaterThan(.05);p.dispose()}}expect(counts.size).toBe(4);for(const p of [...trophyIds.map(trophyShape),...(['cocoon','plumage','rubble','spire','petalDust'] as ForkShape[]).map(forkShape)]){const a=p.getAttribute('position');expect(a.count).toBeGreaterThan(15);expect(p.getAttribute('color').count).toBe(a.count);expect(a.array.every(Number.isFinite)).toBe(true);p.dispose()}})
+test('telegraph props stay inside the lock; no false inner-ring hazard and each new award uses the gear cue',()=>{for(const p of ['husks','geode','facet','press','wingbeat'] as const){const w:Warning={id:9,owner:7,shape:p==='wingbeat'?'ring':'disc',pattern:p,x:4,z:3,dx:1,dz:0,radius:2,length:0,damage:12,time:.33,total:1,dodged:false};const m:Parameters<ForkBrush['stamp']>[]=[];paintForkTell({stamp:(...a)=>m.push(a),glow:()=>{}},w,true);expect(m.every(([,x,,z])=>Math.hypot(x-w.x,z-w.z)<w.radius)).toBe(true);expect(m.length).toBe(p==='wingbeat'||p==='press'?0:p==='husks'?1:3)}for(const k of trophyIds)expect(combatCue({...fx('lens'),lootModel:k},'rime')).toBe('equip')})

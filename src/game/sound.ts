@@ -1,9 +1,12 @@
+import type { ForkCue } from './routes'
 import type { BellCue } from './bell'
 import type { ShuttleCue } from './shuttle'
 import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue } from './types'
 
-export type Cue = FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
+  if(f.lootModel)return 'equip'
+  if(f.forkCue)return f.forkCue
   if(f.kind==='blast'&&f.bellCue)return f.bellCue
   if(f.kind==='blast'&&f.shuttleCue)return f.shuttleCue
   if(f.frontierCue)return f.frontierCue
@@ -39,6 +42,16 @@ export function sound(c:Cue) {
   if(muted||!ctx||ctx.state!=='running')return
   const t=ctx.currentTime;if(t-(last[c]??-10)<(c==='hit'?.085:c==='spawn'?.3:.045))return;last[c]=t
   switch(c){
+    case 'husks':rush(.23,970,.39);note(153,54,.25,.28,'triangle');note(569,239,.14,.13,'sine',.038);break
+    case 'wingbeat':rush(.36,790,.43);note(123,46,.37,.36,'triangle');note(261,87,.20,.16,'sine',.084);break
+    case 'geode':note(811,742,.32,.20,'sine');note(1810,1470,.24,.12,'sine',.041);rush(.19,1670,.27);break
+    case 'press':note(98,38,.36,.37,'triangle');rush(.32,670,.42);note(704,658,.31,.13,'sine',.082);break
+    case 'swoop':rush(.21,3100,.31);note(570,170,.17,.16,'triangle');break
+    case 'facet':note(1202,814,.21,.21,'sine');note(1624,1100,.15,.10,'sine',.04);break
+    case 'plume':rush(.19,2800,.30);note(430,780,.16,.14,'triangle');break
+    case 'shell':note(227,178,.16,.20,'triangle');note(584,477,.19,.14,'sine',.034);break
+    case 'lens':note(1124,1633,.13,.16,'sine');note(1438,1110,.23,.13,'sine',.07);break
+    case 'facetguard':rush(.20,1850,.31);note(382,104,.23,.22,'triangle');break
     case 'click':note(454,305,.075,.15,'triangle');break
     case 'select':case 'heal':note(550,550,.15,.16);note(825,825,.26,.16,'sine',.075);break
     case 'muzzle':rush(.086,2600,.43);note(445,120,.075,.24,'triangle');break
