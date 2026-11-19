@@ -38,8 +38,9 @@ export function paintPost(b:MirrorBrush,p:MirrorPost,player:V,guarding:boolean){
 export function paintBreak(b:MirrorBrush,f:Effect,motion:boolean){const cue=f.mirrorCue;if(!cue||cue==='offAxis'||f.age<0||f.age>=f.life)return
   const u=f.age/f.life,a=f.angle??0,press=cue==='refract',fade=1-u*u,phase=motion?u:.5,roll=Math.sin(Math.PI*phase),count=press?11:7
   if(!motion){b.glow(f.x,.36,f.z,press?1.75:.9,press?'#ded5ff':'#b6eee2',fade*.36);return}
-  for(let j=0;j<count;j++){const k=(j+.5)/count,spin=j*2.39996+f.id*.087,s=Math.sin(spin),c=Math.cos(spin),wide=press?(.15+phase*(.35+.65*k)):.33*(1-phase),reach=press?phase*(.58+.87*k):.17*(1-phase),dx=s*wide+Math.sin(a)*reach,dz=c*wide+Math.cos(a)*reach,y=press?.08+(1-phase)*(.6+1.3*k)+roll*(.75+1.35*k):.07+(1-phase*phase)*(.6+1.5*k),size=(press?.60:.44)+.40*k
-    b.stamp('silverShard',f.x+dx,y,f.z+dz,size,size*(press?1.45:1.12),size,spin+phase*(press?3.8:1.1),phase*(press?3.1:1.5),s*roll, j%4===0?'#dcccf5':'#d8f7ed',fade)
+  for(let j=0;j<count;j++){const k=(j+.5)/count,spin=j*2.39996+f.id*.087,s=Math.sin(spin),c=Math.cos(spin),wide=press?(.25+roll*(.66+.48*k)):.56*(1-phase),reach=press?phase*(1.1+1.32*k):.23*(1-phase),dx=s*wide+Math.sin(a)*reach,dz=c*wide+Math.cos(a)*reach,y=press?.08+(1-phase)*(.6+1.3*k)+roll*(1.12+1.65*k):.07+(1-phase*phase)*(.6+1.5*k),size=(press?(j%3===0?1.22:.77):.66)+.37*k
+    b.stamp('silverShard',f.x+dx,y,f.z+dz,size,size*(press?1.45:1.12),size,spin+phase*(press?3.8:1.1),phase*(press?3.1:1.5),s*roll, j%4===0?'#feedff':'#f0ffff',fade)
+    if(j%3===0)b.glow(f.x+dx,y+.08,f.z+dz,press?.85:.47,'#c5feff',fade*(.22+.48*Math.abs(Math.cos(spin+phase*6))))
     if(press||j%2===0)b.stamp('glassGrit',f.x+dx*1.2,.12+roll*(.2+.32*k),f.z+dz*1.25,.48,.72,.58,spin,phase,s,'#cbdedb',fade*.85)
   }
   b.glow(f.x,.65,f.z,(press?1.9:1.05)*(1-.36*u),press?'#d3d4ff':'#b4eddf',fade*.62)
