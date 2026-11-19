@@ -23,7 +23,7 @@ def trip(ctx, route, shots, mobile=False):
     claims=0; seen=set(); photographed=set(); ticks=0
     def photo(key):
         if shots and key not in photographed:
-            shots.mkdir(parents=True,exist_ok=True); page.screenshot(path=str(shots/f'{route}-{key}.png')); photographed.add(key)
+            shots.mkdir(parents=True,exist_ok=True); page.screenshot(path=str(shots/f'{route}-{key}.png'),animations='disabled'); photographed.add(key)
     while ticks<650:
         ticks+=1; phase=arena.get_attribute('data-screen')
         if phase in ('won','lost','error'):break
@@ -67,7 +67,17 @@ def trip(ctx, route, shots, mobile=False):
     if route!='classic':assert BOSSES[route] in seen,seen
     if route=='classic':assert archive(page)==before
     photo('victory'); action(page.get_by_role('button',name='返回营地'));page.reload();action(page.get_by_role('button',name='远征记录')); assert '狩猎成功' in page.locator('.ew-log').inner_text()
-    if route!='classic': assert archive(page)['clears'][route]==count+1
+    latest=page.locator('.ew-log > div').first.inner_text(); assert AREAS[route] in latest,latest
+    if route!='classic':
+        assert archive(page)['clears'][route]==count+1 and '领主已讨伐' in latest
+        page.keyboard.press('Escape');action(page.get_by_role('button',name='猎装工坊')); action(page.locator('.ew-trophy-cab summary'))
+        for id in archive(page)['owned']: assert page.locator(f'[data-trophy={id}] button').count()==1
+        worn=archive(page)['active']; target=got or PRIZES[route][0]
+        if worn==target:
+            action(page.get_by_role('button',name='卸下'+page.locator(f'[data-trophy={target}] h3').inner_text())); assert archive(page)['active'] is None
+        action(page.locator(f'[data-trophy={target}] button')); assert archive(page)['active']==target
+        page.reload(); action(page.get_by_role('button',name='开始远征'));page.locator(f'[data-worn-trophy={target}]').wait_for();action(page.get_by_role('button',name='暂停游戏'));action(page.locator('.ew-trophy-menu summary'));action(page.locator(f'[data-field-trophy={target}]'));assert archive(page)['active'] is None
+        action(page.locator(f'[data-field-trophy={target}]')); assert archive(page)['active']==target;action(page.get_by_role('button',name='返回营地'))
     assert not errors,errors; page.close(); return route,got,claims
 
 

@@ -56,3 +56,7 @@ flowchart LR
 ## 护符：收藏与战局分开
 
 `bell.ts` 保存本局掉落实体、闪避起点、萤种与引爆次数；`sim.ts` 用投射物扫过的实际线段，按先后判定目标与种子。`shuttle.ts` 管理星梭掉落和单槽换装；蓄满松手弹依碰撞先后取首个合法命中，`tripThread` 比较同一敌人前后两个固定步的位置，带上敌人体积检查有端点的星线；不会由特效回调补伤害。`charmVault.ts` 的 `emberward.charms.v2` 只存两件的拥有状态和一个激活项，首次读取时兼容 `bellVault.ts` 的 v1 铃档案，不改旧战绩、不保存战局。拾取后退出也保留护符，但不伪造胜负。规则不访问 DOM 或存储；游戏内渲染和音效只读状态及事件。
+
+## 远征岔路
+
+`routes.ts` 定义替代区的三波敌人、地形范围、首领预警与安全区。`PlayLoop` 等玩家领取遗物才把去向交给 `chooseRelic`；`view.ts` 只按当前地区和路线选择地貌、敌模与特效。`spoils.ts` 处理战斗内授予和触发，`spoilsVault.ts` 独立保存领主收藏。`logbook.ts` 的可选 `hunt` 是终局摘要，不充当藏品账本；旧版记录不补写。入口与验收见[双路领地](modules/territories.md)及[玩家界面](modules/fork-ui.md)。
