@@ -193,10 +193,11 @@ export class WorldView {
   }
   private enemy(s:State,dt:number){const t=this.time;this.tick++
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
-      const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
+      const contact=this.contacts.get(e.id),plumeHit=contact?.contact?.plume
+      const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=plumeHit?0:clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
       const offAxis=k==='orrery'&&s.mirror?.lord===e.id&&s.mirror.until>s.elapsed
       const hover=k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
-      const contact=this.contacts.get(e.id),magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
+      const magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&!plumeHit&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
       pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
       for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='skate'||k==='matron')this.part(body[i],hit,0,k==='matron'?1.52:.91,0,0,0,d*(wind?.68:this.motion?.32*Math.sin(phase*2.3):.14));else if(k==='orrery')this.part(body[i],hit,0,1.7,0,offAxis?d*.92:wind?d*.46:.13,offAxis?d*.48:this.motion?phase*.28*d:0,offAxis?d*.61:d*.2,offAxis?d*.22:0,offAxis?-.24:0);else if(k==='cantor')this.part(body[i],hit,0,.99,0,wind?-.32:0,0,d*.13);else if(k==='moth')this.part(body[i],hit,-d*.12,1.07,.02,0,0,d*(wind?.60:this.motion?.40*Math.sin(phase*3):.1));else if(k==='weaver')this.part(body[i],hit,-d*.30,.87,0,wind?-.16:0,0,d*(wind?.27:.05));else if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
@@ -235,6 +236,7 @@ export class WorldView {
       const n=(k==='hurt'?'-':k==='heal'?'+':'')+f.value,v=Math.max(.76,this.span/24),bold=k==='hurt'||f.contact?.tone==='heavy'||f.value>=50,sz=(bold?.79:.61)*v*(1+.18*Math.max(0,1-u*5)),up=(s.enemies.some(e=>isLord(e.kind)&&Math.hypot(f.x-e.x,f.z-e.z)<1.8)?3.95:1.78)+.85*u,fade=clamp((1-u)*4),offset=hash(f.id)*.4-.2
       for(let j=0;j<n.length;j++){const char=n[j],glyph=char==='+'?10:char==='-'?11:Number(char);this.digits.put(this.billboard(x+offset+(j-(n.length-1)*.5)*sz*.49,up,z+.04,sz,sz),k==='hurt'?'#ff9380':k==='heal'?jade:f.contact?.tone==='guard'?'#b0babe':bold?'#ffdf8c':'#fff6df',glyph,fade)}
     }
+    if(k==='hit'&&f.contact?.plume)return
     if(k==='muzzle'&&s.frame==='wheel'){
       const yaw=f.angle??s.player.angle,dx=Math.sin(yaw),dz=Math.cos(yaw),xx=x+dx*.71+dz*.53,zz=z+dz*.71-dx*.53
       this.brush.mesh('crescent',xx,1.12,zz,.77,.64,.77,yaw+(this.motion?u*.48:0),-.14,.22,KIT_INK[s.element],a*.85)
@@ -254,7 +256,7 @@ export class WorldView {
   }
   draw(s:State,dt:number):void {if(this.freed)return;dt=Number.isFinite(dt)?clamp(dt,0,.13):0;const stage=clamp(Math.floor(s.stage),0,2),region=stage===1?s.route:'classic',changed=stage!==this.stage||region!==this.region,fresh=changed||s.elapsed<this.elapsed
     if(changed){this.region=region;if(this.land){this.scene.remove(this.land.root);this.land.dispose()}this.stage=stage;this.land=scenery(stage,region);this.scene.add(this.land.root);this.scene.background=new T.Color(this.land.sky);this.scene.fog=new T.Fog(this.land.mist,43,65);this.rim.color.set(stage===1?'#dbb6f4':stage===2?'#92eedc':'#b2ddd6');this.sun.color.set(stage===1?'#ffdfda':stage===2?'#fff0d6':'#ffe4bf')}
-    if(fresh){this.time=0;this.walkers.clear();this.lastTrail=-100;for(const tr of this.trails)tr.t=-100}this.elapsed=s.elapsed;this.time+=dt;const t=this.time,resize=this.resize();this.cameraFor(s,dt,resize||fresh);if(this.motion){let impact=0;for(const f of s.fx){if(f.age<.16){const force=f.kind==='impact'?.18:f.kind==='hurt'?.14:f.kind==='nova'||f.kind==='perfect'?.075:f.contact?.tone==='heavy'?.052:0;impact=Math.max(impact,(1-f.age/.16)**2*force)}}if(impact){this.camera.position.x+=Math.sin(t*91)*impact;this.camera.position.z+=Math.sin(t*72)*impact*.66;this.camera.updateMatrixWorld()}}this.land!.update(t)
+    if(fresh){this.time=0;this.walkers.clear();this.lastTrail=-100;for(const tr of this.trails)tr.t=-100}this.elapsed=s.elapsed;this.time+=dt;const t=this.time,resize=this.resize();this.cameraFor(s,dt,resize||fresh);if(this.motion){let impact=0;for(const f of s.fx){if(f.age<.16){const force=f.kind==='impact'?.18:f.kind==='hurt'?.14:f.kind==='nova'||f.kind==='perfect'?.075:f.contact?.tone==='heavy'&&!f.contact.plume ? .052:0;impact=Math.max(impact,(1-f.age/.16)**2*force)}}if(impact){this.camera.position.x+=Math.sin(t*91)*impact;this.camera.position.z+=Math.sin(t*72)*impact*.66;this.camera.updateMatrixWorld()}}this.land!.update(t)
     if(!this.plume&&s.bowSkill==='reversePlume'&&s.frame==='bow')this.preparePlume()
     for(const b of this.batches)b.n=0
     this.contacts.clear();for(const f of s.fx)if(f.contact&&f.contact.tone!=='guard'&&f.age<.16){const old=this.contacts.get(f.contact.target);if(!old||old.age>f.age||f.contact.tone==='heavy')this.contacts.set(f.contact.target,f)}

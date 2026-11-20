@@ -6,6 +6,7 @@ import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue, PlumeCue } 
 
 export type Cue = PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
+  if(f.kind==='hit'&&f.contact?.plume)return null
   if(f.kind==='blast'&&f.plumeCue)return f.plumeCue
   if(f.mirrorCue)return f.mirrorCue
   if(f.lootModel)return 'equip'

@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { DoubleSide, Mesh, MeshBasicMaterial, Object3D, Raycaster, Vector3 } from 'three'
 import { PLUME } from './forms'
 import { paintPlumeAnchor, paintPlumeCue, paintPlumeShoulder, plumeBudget, plumeShape, type PlumeBrush, type PlumeShape } from './plumeArt'
-import { createRun } from './sim'
+import { createRun, step } from './sim'
 import { combatCue } from './sound'
-import type { Effect, PlumeCue } from './types'
+import { blankInput, type Effect, type PlumeCue } from './types'
 
 const ids=Object.keys(plumeBudget) as PlumeShape[], origin={x:3,z:-2}, anchor={x:0,z:-2,left:1.82}
 const event=(plumeCue:PlumeCue,age=.16,angle=-Math.PI/2):Effect=>Object.freeze({id:71,kind:'blast',plumeCue,...origin,age,life:.44,size:plumeCue==='sweep'?PLUME.radius:plumeCue==='strike'?.57:1,angle})
@@ -66,6 +66,17 @@ test('wind alone on empty sweep; chipped gold stays at the actual strike. Reduce
   expect(combatCue({...event('sweep'),plumeCue:undefined},'arc')).toBe('blast');expect(combatCue({...event('strike'),kind:'impact'},'arc')).toBe('impact-arc')
 })
 
+test('only a confirmed strike consumes the matching damage receipt, not another same-tick heavy hit',()=>{
+  const ordinary:Effect={...event('strike'),kind:'hit',plumeCue:undefined,value:46,contact:{target:17,angle:1,tone:'heavy'}}
+  expect(combatCue(ordinary,'cinder')).toBe('thump')
+  const s=createRun('hunt',32,'cinder','bow','unseen','unseen',undefined,'reversePlume'),e=s.enemies[0];s.enemies=[e]
+  Object.assign(e,{x:s.player.x,z:s.player.z,stun:9,hp:160,maxHp:160});s.fx=[]
+  for(let j=0;j<33;j++)step(s,{...blankInput(),mx:1,skill:j===0},1/60)
+  const receipt=s.fx.find(f=>f.contact?.target===e.id)!,strike=s.fx.find(f=>f.plumeCue==='strike')!
+  expect([e.hp,receipt.value,receipt.contact?.plume]).toEqual([114,46,true]);expect([strike.x,strike.z,strike.size]).toEqual([e.x,e.z,e.radius]);expect(combatCue(receipt,s.element)).toBeNull()
+  expect(s.fx.map(f=>combatCue(f,s.element)).filter(Boolean)).toEqual(['sweep','strike'])
+})
+
 test.skipIf(process.env.YUANQI_PLUME_WEBGL!=='1')('WebGL2 warning priority, instancing and teardown; real Web Audio separates wind from impact and respects mute',async()=>{
   const build=await Bun.build({entrypoints:['view','sound'].map(k=>new URL(`./${k}.ts`,import.meta.url).pathname),target:'browser',minify:true})
   expect(build.success).toBe(true)
@@ -84,9 +95,9 @@ with sync_playwright() as pw:
     s.bowSkill='reversePlume';s.technique.plume={x:s.player.x-2,z:s.player.z,left:1.5};v.draw(s,0);const pin=[v.plume.caseLeaf.n,v.plume.shoulder.n,v.plume.rose.n];delete s.technique.plume;
     s.warnings=[{x:s.player.x,z:s.player.z,shape:'lane',pattern:'press',time:.4,total:.8,radius:.62,length:7,dx:0,dz:1},{x:s.player.x+2,z:s.player.z,shape:'lane',pattern:'press',time:.4,total:.8,radius:.62,length:7,dx:0,dz:1}];
     const cue={id:991,x:s.player.x,z:s.player.z,kind:'blast',plumeCue:'sweep',size:4.5,age:.19,life:.44,angle:1.1};s.fx=[cue];v.draw(s,0);const batches=Object.values(v.plume);const priority=[v.plume.rose,v.plume.vane,v.plume.foil].every(b=>b.mesh.renderOrder<v.danger.mesh.renderOrder&&!b.mesh.material.depthWrite)&&v.danger.n===2;
-    const whiff=[v.plume.vane.n,v.plume.foil.n],noBlast=JSON.stringify(generic())===blank;v.preference={matches:true};v.draw(s,0);const pose=()=>JSON.stringify(Array.from(v.plume.vane.mesh.instanceMatrix.array));const open=pose();cue.age=.37;s.fx.push({...cue,id:992,x:3,z:-2,size:.52,plumeCue:'strike'});v.draw(s,0);const hit=v.plume.foil.n,held=open===pose();s.fx=[];v.draw(s,0);const cleared=batches.every(b=>!b.mesh.visible&&b.mesh.count===0);const gpu=v.renderer.info.memory;v.dispose();
-    let noise=0,tones=0;const proto=AudioContext.prototype;for(const [k,bump] of [['createOscillator',()=>tones++],['createBufferSource',()=>noise++]]){const make=proto[k];proto[k]=function(...a){bump();return make.apply(this,a)}}unlockSound();await new Promise(r=>setTimeout(r,80));const voices=[];for(const k of ['pin','sweep','strike','fold']){noise=tones=0;sound(k);voices.push([noise,tones])}muteSound(true);noise=tones=0;sound('blast');return {lazy,pin,priority,whiff,hit,held,noBlast,cleared,disposed:gpu.geometries===0,voices,muted:[noise,tones]}
+    const whiff=[v.plume.vane.n,v.plume.foil.n],noBlast=JSON.stringify(generic())===blank;v.preference={matches:true};v.draw(s,0);const pose=()=>JSON.stringify(Array.from(v.plume.vane.mesh.instanceMatrix.array));const open=pose();cue.age=.37;s.fx.push({...cue,id:992,x:3,z:-2,size:.52,plumeCue:'strike'});v.draw(s,0);const hit=v.plume.foil.n,held=open===pose();const enemy=s.enemies[0];enemy.flash=.12;cue.age=0;const impact={...cue,id:996,plumeCue:'strike',x:enemy.x,z:enemy.z,size:enemy.radius};s.fx=[cue,{...impact,id:995,kind:'hit',plumeCue:undefined,value:46,contact:{target:enemy.id,angle:1,tone:'heavy',plume:true}},impact];v.draw(s,0);const receiptOnly=v.actors[enemy.kind][0].data.getX(0)===0&&v.digits.n===2&&JSON.stringify(generic())===blank;s.fx=[];v.draw(s,0);const cleared=batches.every(b=>!b.mesh.visible&&b.mesh.count===0);const gpu=v.renderer.info.memory;v.dispose();
+    let noise=0,tones=0;const proto=AudioContext.prototype;for(const [k,bump] of [['createOscillator',()=>tones++],['createBufferSource',()=>noise++]]){const make=proto[k];proto[k]=function(...a){bump();return make.apply(this,a)}}unlockSound();await new Promise(r=>setTimeout(r,80));const voices=[];for(const k of ['pin','sweep','strike','fold']){noise=tones=0;sound(k);voices.push([noise,tones])}muteSound(true);noise=tones=0;sound('blast');return {lazy,pin,priority,whiff,hit,held,noBlast,receiptOnly,cleared,disposed:gpu.geometries===0,voices,muted:[noise,tones]}
   }`})]),stdout:'pipe',stderr:'pipe'})
   const [out,err,code]=await Promise.all([new Response(proc.stdout).text(),new Response(proc.stderr).text(),proc.exited]);if(code)throw Error(err.slice(-3500))
-  expect(JSON.parse(out)).toEqual({lazy:true,pin:[4,1,1],priority:true,whiff:[9,0],hit:4,held:true,noBlast:true,cleared:true,disposed:true,voices:[[1,2],[1,0],[0,3],[0,2]],muted:[0,0]})
+  expect(JSON.parse(out)).toEqual({lazy:true,pin:[4,1,1],priority:true,whiff:[9,0],hit:4,held:true,noBlast:true,receiptOnly:true,cleared:true,disposed:true,voices:[[1,2],[1,0],[0,3],[0,2]],muted:[0,0]})
 },60000)

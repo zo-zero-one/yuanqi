@@ -98,9 +98,9 @@ function attack(s:State,i:Input,flourish?:Shot['flourish']) {
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
   effect(s,'muzzle',p,.65,undefined,.13).angle=p.angle;p.cd=kit.interval*(wheel?1.2:1)*(has(s,'flint')?.70:1)*(s.surge>0?FIELD.cadence:1)
 }
-function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light') {
+function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light',plume=false) {
   if(e.hp<=0)return
-  e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone}
+  e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact=plume?{target:e.id,angle,tone,plume:true}:{target:e.id,angle,tone}
   if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
@@ -279,7 +279,7 @@ export function step(s:State,i:Input,dt:number) {
     if(heavy){s.technique.buffer=s.technique.beat=s.technique.window=0;attack(s,i,'release')}
     else if((i.fire||s.technique.buffer>0)&&p.cd===0)attack(s,i.aim||!s.technique.bufferAim?i:{...i,aim:s.technique.bufferAim},nextBeat(s)?'finisher':undefined);else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
-  if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'))
+  if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy',true))
   tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   updateBeacon(s,dt,emitter(s))

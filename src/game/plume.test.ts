@@ -15,7 +15,7 @@ function tick(s:State,n=1,i:Partial<Input>={}){for(let j=0;j<n;j++)step(s,{...bl
 const cues=(s:State,k:string)=>s.fx.filter(f=>f.plumeCue===k)
 test('same bow and wave: strafe three metres and sweep the pursuit at the old position once',()=>{
   const s=pursuit();tick(s,1,{skill:true,mx:1});expect(s.technique.plume?.x).toBe(0);tick(s,30,{mx:1});expect(s.enemies[0].hp).toBe(160)
-  tick(s,1,{mx:1,aim:{x:12,z:0}});expect(s.enemies.map(e=>e.hp)).toEqual([114,114,160,160]);expect(cues(s,'sweep')[0].angle).toBeCloseTo(-Math.PI/2);expect(cues(s,'strike')).toHaveLength(2);expect(s.technique.plume).toBeUndefined();tick(s,35,{mx:-1});expect(s.enemies[0].hp).toBe(114)
+  tick(s,1,{mx:1,aim:{x:12,z:0}});expect(s.enemies.map(e=>e.hp)).toEqual([114,114,160,160]);expect(cues(s,'sweep')[0].angle).toBeCloseTo(-Math.PI/2);expect(cues(s,'strike')).toHaveLength(2);expect(s.fx.filter(f=>f.contact?.plume).map(f=>f.contact!.target)).toEqual(s.enemies.slice(0,2).map(e=>e.id));expect(s.technique.plume).toBeUndefined();tick(s,35,{mx:-1});expect(s.enemies[0].hp).toBe(114)
 })
 test('same bow and wave: stay put for 2.5s and the feather folds without any attack',()=>{
   const s=pursuit();tick(s,1,{skill:true});tick(s,148);expect(s.technique.plume).toBeDefined();tick(s);expect(s.technique.plume).toBeUndefined();expect(s.enemies.map(e=>e.hp)).toEqual([160,160,160,160]);expect(cues(s,'fold')).toHaveLength(1);expect(cues(s,'sweep')).toHaveLength(0)
