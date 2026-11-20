@@ -4,6 +4,8 @@
 
 [猎弩替换 Q「回翎扇阵」](reverse-plume-plan.md)由 `State.bowSkill` 保存本局选择，临时铜翎只在 `Technique.plume`。Q 在移动前落锚，`plume.ts` 在实际移动后处理一次有限扇区与敌人碰撞圆的相交；只有 `hurtEnemy` 结算伤亡。`plumeArt.ts` 按锚和事件作画，首次带回翎出征才分配模型，不读取玩法随机数。
 
+**悬月铸轮**只在装备此技的环刃局创建 `kilnBook`，跨波保留领奖状态；炉体 `technique.kiln` 在清波或重建出招状态时移除。`kiln.ts` 用同一组半径和时间处理轮缘／引月／合炉，移动结算后锁定引月终点。表现只消费带序号的 `kilnCue`，不按贴图或动画结算。[双收招和双式猎谱](moon-kiln.md)。`bun scripts/compare_mirror_baseline.ts --kiln` 对 `5e06864` 的两种弩技及默认环技做完整状态逐步深比较，不剔除字段。
+
 ## 玩家路径与系统边界
 
 ```mermaid

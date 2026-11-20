@@ -1,6 +1,6 @@
 import { asElement } from './arsenal'
-import { asBowSkill, asFrame, weaponName } from './forms'
-import type { BowSkill, ElementId, FrameId, Mastery, Mode, State } from './types'
+import { asBowSkill, asFrame, asWheelSkill, weaponName } from './forms'
+import type { BowSkill, ElementId, FrameId, Mastery, Mode, State, WheelSkill } from './types'
 
 import { FORKS, type RouteId } from './routes'
 import { SPOILS, type SpoilId } from './spoils'
@@ -50,8 +50,10 @@ export function savePref(k:string,v:string){try{localStorage.setItem('emberward.
 export function equipped(){return asElement(pref('element','cinder'))}
 export function equippedFrame(){return asFrame(pref('frame','bow'))}
 export function equippedBowSkill(){return asBowSkill(pref('bowSkill','starRain'))}
-export function saveLoadout(element:ElementId,frame:FrameId,bowSkill:BowSkill){
+export function equippedWheelSkill(){return asWheelSkill(pref('wheelSkill','recall'))}
+export function saveLoadout(element:ElementId,frame:FrameId,bowSkill:BowSkill,wheelSkill?:WheelSkill){
   const savedElement=savePref('element',element), savedFrame=savePref('frame',frame)
-  const savedSkill=frame==='wheel'||savePref('bowSkill',bowSkill)
-  return savedElement&&savedFrame&&savedSkill
+  if(frame==='bow')return savePref('bowSkill',bowSkill)&&savedElement&&savedFrame
+  const savedWheel=wheelSkill===undefined||savePref('wheelSkill',wheelSkill)
+  return savedElement&&savedFrame&&savedWheel
 }

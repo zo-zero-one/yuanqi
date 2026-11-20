@@ -2,8 +2,8 @@ import { useId, useState, type CSSProperties } from 'react'
 import { Anvil, ArrowRight, Check, Crosshair, Eclipse, Feather, Flame, Snowflake, Sparkles, Zap } from 'lucide-react'
 import { ARMAMENTS, ELEMENTS } from './arsenal'
 import { ARTS } from './skills'
-import { BOW_SKILLS, FORMS, FORM_RULES, skillFor, weaponName } from './forms'
-import type { BowSkill, ElementId, FrameId } from './types'
+import { BOW_SKILLS, WHEEL_SKILLS, FORMS, FORM_RULES, skillFor, weaponName } from './forms'
+import type { BowSkill, ElementId, FrameId, WheelSkill } from './types'
 import { BellCabinet } from './BellCabinet'
 import { TrophyCabinet } from './TrophyCabinet'
 import './armory.css'
@@ -57,10 +57,11 @@ function MoonPlate({id}:{id:ElementId}) {
   </svg>
 }
 
-export function Armory({current,currentFrame,currentBowSkill,equip,cancel}:{current:ElementId;currentFrame:FrameId;currentBowSkill:BowSkill;equip:(id:ElementId,frame:FrameId,skill:BowSkill)=>void;cancel:()=>void}) {
-  const [id,setId]=useState(current), [frame,setFrame]=useState(currentFrame), [bowSkill,setBowSkill]=useState(currentBowSkill)
-  const kit=ARMAMENTS[id], spec=frame==='bow'?kit:wheels[id], form=skillFor(frame,bowSkill), name=weaponName(frame,id), Mark=KIT_MARK[id]
-  const sameWeapon=current===id&&currentFrame===frame, sameSkill=frame==='wheel'||currentBowSkill===bowSkill
+export function Armory({current,currentFrame,currentBowSkill,currentWheelSkill,equip,cancel}:{current:ElementId;currentFrame:FrameId;currentBowSkill:BowSkill;currentWheelSkill:WheelSkill;equip:(id:ElementId,frame:FrameId,bow:BowSkill,wheel:WheelSkill)=>void;cancel:()=>void}) {
+  const [id,setId]=useState(current), [frame,setFrame]=useState(currentFrame), [bowSkill,setBowSkill]=useState(currentBowSkill), [wheelSkill,setWheelSkill]=useState(currentWheelSkill)
+  const kit=ARMAMENTS[id], spec=frame==='bow'?kit:wheels[id], form=skillFor(frame,bowSkill,wheelSkill), name=weaponName(frame,id), Mark=KIT_MARK[id]
+  const sameWeapon=current===id&&currentFrame===frame, sameSkill=frame==='wheel'?currentWheelSkill===wheelSkill:currentBowSkill===bowSkill
+  const kiln=frame==='wheel'&&wheelSkill==='moonKiln'
   return <div className="ew-armory" style={{'--kit':kit.color} as CSSProperties}>
     <div className="ew-eyebrow"><i/> HUNTER’S WORKSHOP</div><h2 id="ew-dialog-title">猎装工坊</h2>
     <p className="ew-lead">先试选武器、元素与武技，确认装备后才更换。下方护符与战利品摘戴即时生效。</p>
@@ -72,7 +73,11 @@ export function Armory({current,currentFrame,currentBowSkill,equip,cancel}:{curr
     <section className="ew-forge-skill" aria-label="武器武技">
       <div className="ew-skill-heading"><b>Q · 武器武技</b><small>{frame==='bow'?'猎弩三系通用':'环刃专用'}</small></div>
       {frame==='bow'&&<div className="ew-skill-choices" role="group" aria-label="选择猎弩武技">{(Object.keys(BOW_SKILLS) as BowSkill[]).map(key=>{const Icon=key==='starRain'?Sparkles:Feather;return <button key={key} type="button" data-bow-skill={key} aria-pressed={key===bowSkill} onClick={()=>setBowSkill(key)}><Icon size={16} aria-hidden="true"/>{BOW_SKILLS[key].skill}</button>})}</div>}
-      {frame==='bow'&&bowSkill==='reversePlume'?<figure className="ew-plume-plate">
+      {frame==='wheel'&&<div className="ew-skill-choices" role="group" aria-label="选择环刃武技">{(Object.keys(WHEEL_SKILLS) as WheelSkill[]).map(key=>{const Icon=key==='recall'?Eclipse:Anvil;return <button key={key} type="button" data-wheel-skill={key} aria-pressed={key===wheelSkill} onClick={()=>setWheelSkill(key)}><Icon size={16} aria-hidden="true"/>{WHEEL_SKILLS[key].skill}</button>})}</div>}
+      {kiln?<figure className="ew-plume-plate ew-kiln-plate">
+        <img src="/art/moon-kiln.webp" width="864" height="576" alt="悬月铸轮猎具原画：三瓣黑陶炉颚、银月刃与琥珀炉印"/>
+        <figcaption><small>猎具图版 · 03</small><strong>引月或合炉</strong><p>{form.skillHint}</p></figcaption>
+      </figure>:frame==='bow'&&bowSkill==='reversePlume'?<figure className="ew-plume-plate">
         <img src="/art/reverse-plume.webp" width="864" height="576" alt="左侧是闭合的铜翎，右侧是同件猎具展开的青釉羽扇"/>
         <figcaption><small>猎具图版 · 02</small><strong>落翎与回扫</strong><p>{form.skillHint}</p></figcaption>
       </figure>:<p className="ew-skill-note">{frame==='wheel'&&<b>{form.skill}　</b>}{form.skillHint}</p>}
@@ -80,10 +85,11 @@ export function Armory({current,currentFrame,currentBowSkill,equip,cancel}:{curr
     <dl className="ew-forge-moves" aria-label="出招手记">
       <dt>点按</dt><dd>跟着射速点按，出手间隔不超过 {FORM_RULES.window} 秒，第三拍打出收招。</dd>
       <dt>长按</dt><dd>按住连射满 {FORM_RULES.charge} 秒，松手{frame==='bow'?'追加蓄力箭':'追加蓄力掷轮'}。</dd>
-      <dt>烬返</dt><dd>完美闪避后，普攻三倍贯穿；或先按 Q，无视冷却，追加一圈震击打断蓄力。两者择一。</dd>
+      {kiln&&<><dt>炉印</dt><dd>每拍轮缘只要命中就亮一印，最多两印。炉印越多，引月切回的路径越宽。</dd><dt>收招</dt><dd>等按钮变为「回收」，再按 Q 引月；若敌人在炉心，就不按，等它合炉。</dd></>}
+      <dt>烬返</dt><dd>完美闪避后，普攻三倍贯穿；或先按 Q，无视冷却，追加一圈震击打断蓄力。两者择一。{kiln&&'有炉时 Q 只管收轮，不消耗烬返。'}</dd>
       <dt>满印</dt><dd><b>R · {ARTS[id].name}</b>　{ARTS[id].hint}</dd>
     </dl>
-    <div className="ew-forge-actions"><button type="button" onClick={cancel}>取消预览</button><button type="button" className="ew-forge-equip" onClick={()=>equip(id,frame,bowSkill)}><Anvil size={17}/>{sameWeapon?(sameSkill?'保持装备，返回营地':'装备'+form.skill):'装备'+name}<ArrowRight size={16}/></button></div>
+    <div className="ew-forge-actions"><button type="button" onClick={cancel}>取消预览</button><button type="button" className="ew-forge-equip" onClick={()=>equip(id,frame,bowSkill,wheelSkill)}><Anvil size={17}/>{sameWeapon?(sameSkill?'保持装备，返回营地':'装备'+form.skill):'装备'+name}<ArrowRight size={16}/></button></div>
     <div className="ew-forge-cabinets"><BellCabinet/><TrophyCabinet/></div>
   </div>
 }
