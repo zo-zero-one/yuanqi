@@ -6,7 +6,7 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [开发与验收](docs/reverse-plume-plan.md)。
+**猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [已合入的 PR #10](https://github.com/zo-zero-one/yuanqi/pull/10) · [下一步：五人无提示对照](docs/reverse-plume-plan.md#五人无提示对照)。
 
 [13.3 秒实机对照：星雨、回扫、挥空与收翎](docs/reverse-plume.mp4) · [仪主双轨中的回扫](docs/reverse-plume-rails.webp) · [静音／减动态触屏实帧](docs/reverse-plume-touch.webp)。开场左右是同一把火弩、同一雾松首波和相同输入的两次实录；武技音轨用游戏合成器按事件重建，不是现场全程录音。
 
@@ -126,6 +126,6 @@ python scripts/browser_fork.py
 
 ## 素材
 
-- `public/art/`：本项目生成、剪裁与压缩的营地主视觉和三张区域插画，随仓库本地提供。README 的战场截图、终式三联图与实机短片均取自可玩构建。
+- `public/art/`：营地主视觉、区域与岔路插画、委托卡、猎装和图鉴原画均随仓库本地提供。回翎原画用于工坊；局内的羽匣、扇刃和命中碎金由 Three.js 实时绘制。README 单列概念图和生产包战斗截帧，短片的音轨来源见各自说明。
 - 角色、树木、鹿角、遗迹、地形材质、粒子、乐句和音效均由项目代码生成；没有使用《元气骑士前传》的模型、贴图、角色或音频。
 - 标题字体 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) 以 WOFF2 子集随包提供；SIL Open Font License 在 `public/fonts/`。界面图标使用 Lucide。
