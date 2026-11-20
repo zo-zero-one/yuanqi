@@ -2,10 +2,11 @@ import type { MirrorCue } from './mirrors'
 import type { ForkCue } from './routes'
 import type { BellCue } from './bell'
 import type { ShuttleCue } from './shuttle'
-import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue } from './types'
+import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue, PlumeCue } from './types'
 
-export type Cue = MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
+  if(f.kind==='blast'&&f.plumeCue)return f.plumeCue
   if(f.mirrorCue)return f.mirrorCue
   if(f.lootModel)return 'equip'
   if(f.forkCue)return f.forkCue
@@ -44,6 +45,10 @@ export function sound(c:Cue) {
   if(muted||!ctx||ctx.state!=='running')return
   const t=ctx.currentTime;if(t-(last[c]??-10)<(c==='hit'?.085:c==='spawn'?.3:.045))return;last[c]=t
   switch(c){
+    case 'pin':rush(.052,740,.18);note(223,72,.095,.23,'triangle');note(638,472,.061,.075,'sine',.012);break
+    case 'sweep':rush(.24,2460,.43);break
+    case 'strike':note(1043,801,.088,.20,'triangle');note(2491,2072,.136,.13,'sine',.008);note(3143,2570,.079,.072,'sine',.017);break
+    case 'fold':note(539,331,.070,.088,'triangle');note(312,190,.085,.10,'triangle',.068);break
     case 'collapse':rush(.078,3900,.24);note(1620,580,.088,.18,'triangle');note(2531,1890,.09,.09,'sine',.018);break
     case 'refract':note(111,41,.16,.32,'triangle');rush(.13,880,.25);note(1955,1510,.23,.21,'sine',.058);note(2840,2110,.18,.085,'triangle',.082);break
     case 'offAxis':note(417,312,.35,.13,'sine',.105);note(429,304,.37,.11,'sine',.105);break
