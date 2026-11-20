@@ -272,7 +272,7 @@ class PlayLoop {
       high = Math.max(high, f.id)
       if(f.formCue && form!=='reversal')form=f.formCue
       if(f.plumeCue && plume!=='strike')plume=f.plumeCue
-      if(f.kilnCue && f.kilnCue!=='kilnStrike'){this.lastKiln=f.kilnCue;this.kilnUntil=s.elapsed+.9;this.lastHud=-Infinity}
+      if(f.kilnCue && f.kilnCue!=='kilnStrike'){if(f.kilnCue==='kilnPlant')this.introUntil=Math.min(this.introUntil,s.elapsed);this.lastKiln=f.kilnCue;this.kilnUntil=s.elapsed+.9;this.lastHud=-Infinity}
       if (f.bellCue === 'burst') this.bellBurstUntil = s.elapsed + 1.3
       const cue=combatCue(f,s.element)
       if (cue && !(cue === 'clear' && s.phase === 'won') && s.elapsed - (this.played[cue] ?? -1) > .07) { this.played[cue] = s.elapsed; sound(cue) }
