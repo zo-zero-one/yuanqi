@@ -1,10 +1,18 @@
 import { ARMAMENTS } from './arsenal'
-import type { ElementId, FrameId, Technique } from './types'
+import type { BowSkill, ElementId, FrameId, Technique } from './types'
 
 export const FORMS = {
   bow: {name:'猎弩', skill:'星雨钉阵', skillHint:'在最近敌人脚下钉下星标，延迟落下两阵星雨。', cd:4.8},
   wheel: {name:'镜月环刃', skill:'镜轮回潮', skillHint:'震击身边的敌人，立即收回所有飞出的环刃。横移可改变回程路线。', cd:3.8},
 } as const
+export const BOW_SKILLS = {
+  starRain:{...FORMS.bow,short:'星雨'},
+  reversePlume:{skill:'回翎扇阵',short:'回翎',skillHint:'按一次 Q 在脚下落翎，2.5 秒内移开 3 米，羽扇会朝旧落点回扫。把追兵引进扇面；站着不动只会收翎。',cd:4.8},
+} as const
+const wheelSkill={...FORMS.wheel,short:'回潮'} as const
+export const skillFor=(frame:FrameId,bowSkill:BowSkill='starRain')=>frame==='wheel'?wheelSkill:BOW_SKILLS[bowSkill]
+export const asBowSkill=(value:unknown):BowSkill=>value==='reversePlume'?'reversePlume':'starRain'
+export const PLUME={life:2.5,travel:3,radius:4.5,halfAngle:50*Math.PI/180,damage:46} as const
 const wheels:Record<ElementId,string>={cinder:'焰纹月轮',rime:'霜棱月轮',arc:'鸣雷月轮'}
 export const weaponName=(frame:FrameId,element:ElementId)=>frame==='wheel'?wheels[element]:ARMAMENTS[element].name
 export const asFrame=(raw:unknown):FrameId=>raw==='wheel'?'wheel':'bow'

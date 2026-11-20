@@ -1,4 +1,5 @@
-import { FORMS, FORM_RULES as R } from './forms'
+import { plantPlume } from './plume'
+import { skillFor, FORM_RULES as R } from './forms'
 import type { Entity, FormCue, Input, Shot, State, V } from './types'
 
 type Signal = (cue:FormCue, at:V, size:number, angle?:number)=>void
@@ -30,12 +31,13 @@ export function tickTechnique(s:State,i:Input,dt:number,hit:Damage,emit:Signal) 
   t.skillCd=Math.max(0,t.skillCd-dt)
   const heavy=!!i.released&&t.held>=R.charge&&p.dash<=0
   t.held=!i.fire||i.released||p.dash>0?0:Math.min(R.charge,t.held+dt)
-  if(i.skill&&(t.skillCd<=0||p.riposte>0)){
+  if(i.skill&&(p.riposte>0||(t.skillCd<=0&&!t.plume))){
     const target=s.enemies.filter(e=>e.hp>0).reduce<Entity|undefined>((a,b)=>!a||Math.hypot(b.x-p.x,b.z-p.z)<Math.hypot(a.x-p.x,a.z-p.z)?b:a,undefined)
     if(s.frame==='wheel'||target){
-      t.skillCd=FORMS[s.frame].cd
+      t.skillCd=skillFor(s.frame,s.bowSkill).cd
       if(p.riposte>0){p.riposte=0;emit('reversal',p,R.reverseRadius,p.angle);area(s,p,R.reverseRadius,49,hit,true)}
-      if(s.frame==='bow'&&target){const at={x:target.x,z:target.z};t.stars.push({...at,time:.27,beat:0});emit('starAim',at,R.starRadius)}
+      if(s.frame==='bow'&&s.bowSkill==='reversePlume')plantPlume(s)
+      else if(s.frame==='bow'&&target){const at={x:target.x,z:target.z};t.stars.push({...at,time:.27,beat:0});emit('starAim',at,R.starRadius)}
       else if(s.frame==='wheel'){for(const b of s.shots)returnWheel(b);emit('recall',p,R.recallRadius,p.angle);area(s,p,R.recallRadius,36,hit)}
     }
   }
