@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Compass, Crown, Crosshair, Flag, Flame, Footprints, Gamepad2, History, Landmark, Map, Maximize, Minimize, Moon, Mouse, Mountain, ScrollText, Shield, Sparkles, Swords, Tent, Trees, Trophy, Volume2, VolumeX, Wind, X } from 'lucide-react'
-import { STAGES, type FrameId, type Mode, type State } from './types'
+import { STAGES, type BowSkill, type ElementId, type FrameId, type Mode, type State } from './types'
 import { RELICS } from './sim'
-import { addEntry, duration, entryWeapon, equipped, equippedFrame, loadBook, pref, savePref } from './logbook'
+import { addEntry, duration, entryWeapon, equipped, equippedBowSkill, equippedFrame, loadBook, pref, saveLoadout, savePref } from './logbook'
 import { muteSound, sound, unlockSound } from './sound'
-import { FORMS, FORM_RULES, weaponName } from './forms'
+import { FORM_RULES, skillFor, weaponName } from './forms'
 import { BELL } from './bell'
 import { Armory } from './Armory'
 import { HuntProfile, hunts } from './TrophyCabinet'
@@ -18,11 +18,11 @@ const locations = [
   { bio:'陨星砸裂了祭坛，也留下可传导星光的石轨。星织会的双梭在空中张开，盾誓岩卫守在阵前。', tactic:'织星司锁定的是你原先的位置，向斜角走出十字。让裁线穿过折星棱镜，或自己用震荡敲响，沿星轨反打。盾誓岩卫正面挡箭，可绕侧或用震荡、烬返破盾四秒。', threat:'星织会 · 织星司、盾誓岩卫；咒灵与影狼', icon:Landmark, rune:'II', tint:'star' },
   { bio:'长冬的主人立在月光之下。它每一次低头，都让林中的古树随之弯腰。', tactic:'横移避开鹿角冲锋；生命降至约一半后，留意接连落下的冰印与扇形弹幕。', threat:'领主 · 霜冠鹿王', icon:Crown, rune:'III', tint:'ice' },
 ] as const
-const controls = (frame:FrameId) => [
+const controls = (frame:FrameId,tech:ReturnType<typeof skillFor>) => [
   ['W A S D','移动','方向键同样可用。与兽群保持距离。'],
   ['鼠标左键',frame==='bow'?'弩箭':'回旋环刃',`左键朝指针出手；J 或触屏射击自动瞄敌，有萤种可炸到敌人时优先瞄种。${frame==='bow'?'':'掷出后横移，让回刃经过另一个目标。'}`],
   ['点按／长按','射击节奏',`按武器射速点按，连续出手的间隔不超过 ${FORM_RULES.window} 秒，第三次打出收招。按住后会自动连射，后续连射不计拍；连射满 ${FORM_RULES.charge} 秒，松手追加蓄力攻击。`],
-  ['Q',FORMS[frame].skill,FORMS[frame].skillHint],
+  ['Q',tech.skill,tech.skillHint],
   ['空格','闪避与烬返','沿移动方向突进。擦过攻击触发完美闪避，立即刷新震荡。接下来 3 秒内，下一次普攻三倍贯穿；也可先按 Q，无视武技冷却，追加一圈震击打断蓄力。两者消耗同一次烬返。'],
   ['E','余火震荡','发出环形冲击，打断蓄力并清除附近敌弹。靠近拾取余烬可缩短冷却。'],
   ['R','猎印终式',`${frame==='bow'?'主箭':'主刃'}造成伤害或完美闪避可积攒猎意。满印时按 R，向最近敌人发动当前元素的终式；可以边走边放。`],
@@ -38,7 +38,8 @@ function Eyebrow({children}:{children:React.ReactNode}){return <div className="e
 const modeTitle=(m:Mode)=>m==='hunt'?'标准狩猎':'梦魇狩猎'
 export default function Camp() {
   const [play,setPlay]=useState(false),[panel,setPanel]=useState<Panel>(null),[guide,setGuide]=useState<'controls'|'relics'>('controls'),[mode,setMode]=useState<Mode>(()=>pref('mode','hunt')==='nightmare'?'nightmare':'hunt'),[muted,setMuted]=useState(()=>pref('mute','0')==='1'),[book,setBook]=useState(loadBook),[full,setFull]=useState(false),[notice,setNotice]=useState('')
-  const [element,setElement]=useState(equipped),[frame,setFrame]=useState(equippedFrame)
+  const [element,setElement]=useState(equipped),[frame,setFrame]=useState(equippedFrame),[bowSkill,setBowSkill]=useState(equippedBowSkill)
+  const tech=skillFor(frame,bowSkill)
   const dialog=useRef<HTMLDialogElement>(null),bookRef=useRef(book)
   useEffect(()=>{muteSound(muted)},[muted])
   useEffect(()=>{const change=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change)},[])
@@ -47,10 +48,16 @@ export default function Camp() {
   function cue(){unlockSound();sound('click')}
   function open(p:Panel){cue();setPanel(p)}
   function toggleMute(){const next=!muted;setMuted(next);savePref('mute',next?'1':'0');muteSound(next);if(!next){unlockSound();sound('select')}}
+  function equip(id:ElementId,nextFrame:FrameId,nextSkill:BowSkill){
+    setElement(id);setFrame(nextFrame)
+    if(nextFrame==='bow')setBowSkill(nextSkill)
+    if(!saveLoadout(id,nextFrame,nextSkill))setNotice('本机存储不可用；本次配装可在当前页面出征和重试。')
+    sound('select');setPanel(null)
+  }
   function start(){unlockSound();sound('select');setPanel(null);setPlay(true)}
   function finish(s:State){const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)}
   async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
-  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play mode={mode} element={element} frame={frame} muted={muted} onMute={toggleMute} onFinish={finish} onExit={()=>setPlay(false)}/></Suspense>
+  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play mode={mode} element={element} frame={frame} bowSkill={bowSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={()=>setPlay(false)}/></Suspense>
   const region=typeof panel==='number'?locations[panel]:null
   return <div className="ew-camp">
     <header className="ew-head"><div className="ew-wrap ew-head-inner"><button type="button" className="ew-brand" onClick={()=>open(null)} aria-label="逐烬，返回营地"><Sigil/><span><b>逐烬</b><small>EMBERWARD</small></span></button>
@@ -59,7 +66,7 @@ export default function Camp() {
     <main>
       <section className="ew-hero" aria-label="逐烬，苍青边境"><div className="ew-scape"/><div className="ew-veil"/><div className="ew-motes" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{left:`${(13+i*17)%91}%`,top:`${30+(i*19)%65}%`,animationDelay:`-${i*1.3}s`}}/>)}</div>
         <div className="ew-wrap ew-hero-inner"><div className="ew-hero-copy"><div className="ew-vol"><span className="ew-star">✧</span> 第一卷 <i/> 苍青边境</div><h1>逐烬</h1><div className="ew-english">EMBERWARD</div><div className="ew-orn" aria-hidden="true"><i/><b/> <i/></div><p>极光之下，古老的鹿王已经苏醒。<br/>披上斗篷，{frame==='bow'?'执弩入林':'携月轮入林'}，寻回最后一簇余火。</p>
-        <div className="ew-actions"><button className="ew-launch" onClick={start}><Swords size={21}/><strong>开始远征</strong><ArrowRight size={19}/></button><button className="ew-difficulty" onClick={()=>open('mode')}><Shield size={17}/>{modeTitle(mode)}<ChevronDown size={14}/></button></div><button className="ew-forge-trigger" aria-label="猎装工坊" onClick={()=>open('forge')}><Crosshair size={16}/>猎装工坊 <small>{weaponName(frame,element)}</small><ChevronRight size={13}/></button></div>
+        <div className="ew-actions"><button className="ew-launch" onClick={start}><Swords size={21}/><strong>开始远征</strong><ArrowRight size={19}/></button><button className="ew-difficulty" onClick={()=>open('mode')}><Shield size={17}/>{modeTitle(mode)}<ChevronDown size={14}/></button></div><button className="ew-forge-trigger" aria-label="猎装工坊" onClick={()=>open('forge')}><Crosshair size={16}/>猎装工坊 <small>{weaponName(frame,element)} · {tech.short}</small><ChevronRight size={13}/></button></div>
         <div className="ew-art-label" aria-hidden="true"><span/>FIG. 01 <b>/</b> THE FROSTCROWN</div></div>
       </section>
       <section className="ew-route"><div className="ew-wrap"><div className="ew-section-head"><div className="ew-section-titles"><Compass className="ew-section-icon"/><h2>远征路线</h2><span>EXPEDITION ROUTE</span></div><button className="ew-atlas" onClick={()=>open('atlas')}>查看图鉴 <ArrowUpRight size={15}/></button></div>
@@ -68,8 +75,8 @@ export default function Camp() {
     <footer className="ew-foot"><div className="ew-wrap"><span><span className="ew-foot-glyph">✧</span> 逐烬 <i/> EMBERWARD</span><span><i className="ew-dot"/> 本地存档 <b>·</b> V 1.2</span></div></footer>
     {notice&&<div role="status" className="ew-notice">{notice}</div>}
     <dialog ref={dialog} className="ew-dialog" onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null)}} aria-labelledby="ew-dialog-title"><div className={'ew-sheet '+(region?'region':'')}><button onClick={()=>open(null)} className="ew-close" aria-label="关闭"><X size={19}/></button>
-      {panel==='forge'&&<Armory current={element} currentFrame={frame} equip={(id,nextFrame)=>{setElement(id);setFrame(nextFrame);savePref('element',id);savePref('frame',nextFrame);sound('select');setPanel(null)}}/>}
-      {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>雾松清场后先选去向，再领遗物。经典祭坛追星织梭，两座领地各有两件永久装备。密室可额外接受「碎镜围猎」：领主战近台震荡可拆镜，也可诱双轨压碎镜面、走中缝蓄力反击。普通密室掉落相同，最终都挑战霜冠鹿王。</div><div className="ew-control-list">{controls(frame).map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：左侧摇杆移动。点按「{frame==='bow'?'射击':'掷环'}」打三拍，长按蓄满后松手打出重击。轻点「武技」发动 {FORMS[frame].skill}；完美闪避后，同一按钮变为「反击」。猎印蓄满后轻点释放终式。</small></>:<div className="ew-relics">{Object.values(RELICS).map(r=>{const Icon=({split:Footprints,pierce:Crosshair,rapid:Wind,nova:Flame,dash:Compass,heart:Shield})[r.icon];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}
+      {panel==='forge'&&<Armory current={element} currentFrame={frame} currentBowSkill={bowSkill} equip={equip} cancel={()=>open(null)}/>}
+      {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>雾松清场后先选去向，再领遗物。经典祭坛追星织梭，两座领地各有两件永久装备。密室可额外接受「碎镜围猎」：领主战近台震荡可拆镜，也可诱双轨压碎镜面、走中缝蓄力反击。普通密室掉落相同，最终都挑战霜冠鹿王。</div><div className="ew-control-list">{controls(frame,tech).map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：左侧摇杆移动。点按「{frame==='bow'?'射击':'掷环'}」打三拍，长按蓄满后松手打出重击。轻点「武技」发动{tech.skill}；完美闪避后，同一按钮变为「反击」。猎印蓄满后轻点释放终式。</small></>:<div className="ew-relics">{Object.values(RELICS).map(r=>{const Icon=({split:Footprints,pierce:Crosshair,rapid:Wind,nova:Flame,dash:Compass,heart:Shield})[r.icon];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}
       {panel==='journal'&&<><Eyebrow>EXPEDITION LOG</Eyebrow><h2 id="ew-dialog-title">远征记录</h2><div className="ew-stats">{[[Flag,'出征',book.runs],[Trophy,'胜利',book.wins],[Clock3,'最快通关',book.fastest?duration(book.fastest):'—']].map(([I,label,value])=>{const Icon=I as typeof Flag;return <div key={String(label)}><Icon/><strong>{String(value)}</strong><small>{String(label)}</small></div>})}</div>{!book.entries.length?<div className="ew-empty"><History/><h3>第一页，留给你的远征。</h3><p>完成一次狩猎后，胜负、用时和战果会记在这里。</p><button className="ew-link-btn" onClick={start}>踏入雾松哨境 <ArrowRight size={16}/></button></div>:<div className="ew-log">{book.entries.map((r,i)=><div key={r.date+'-'+i}><span className={r.won?'won':'lost'}>{r.won?<Trophy size={16}/>:<Flag size={16}/>}</span><span><strong>{r.won?'狩猎成功':'远征失利'} · {routeStage(r.stage,r.hunt?.route).name}</strong><small>{new Date(r.date).toLocaleDateString('zh-CN')}　{modeTitle(r.mode)}</small><small className="ew-journal-kit">{entryWeapon(r)}{r.hunt&&` · ${huntLabel(r.hunt)}`}{r.mastery&&` · 反应 ${r.mastery.procs} / 点灯 ${r.mastery.beacons} / 破盾 ${r.mastery.breaks}`}{r.arts!==undefined&&` / 终式 ${r.arts}`}</small></span><span>{r.kills} 击败<br/><small>{duration(r.time)}</small></span></div>)}</div>}</>}
       {panel==='mode'&&<><Eyebrow>EXPEDITION CONTRACT</Eyebrow><h2 id="ew-dialog-title">选择狩猎难度</h2><p className="ew-lead">同一条远征路线，两种应战节奏。</p><div className="ew-modes">{(['hunt','nightmare'] as const).map(m=><button key={m} onClick={()=>{setMode(m);savePref('mode',m);open(null)}} className={mode===m?'selected':''}>{m==='hunt'?<Shield/>:<Moon/>}<span><small>{m==='hunt'?'THE HUNT':'NIGHTMARE'}</small><strong>{modeTitle(m)}</strong><p>{m==='hunt'?'标准敌人强度与预警时间，适合首次出征。':'敌人更坚韧、伤害更高，留给闪避的时间更短。'}</p></span>{mode===m?<Check size={18}/>:<ChevronRight size={16}/>}</button>)}</div></>}
       {panel==='atlas'&&<><Eyebrow>FRONTIER ATLAS</Eyebrow><h2 id="ew-dialog-title">苍青边境图鉴</h2><p className="ew-lead">雾松之后可走经典祭坛，也可为想要的装备改道。所有路线最后都通往鹿王庭。</p><div className="ew-index">{STAGES.map((st,i)=><button key={st.en} onClick={()=>open(i)}><img src={`/art/chapter-${i+1}.webp`} alt=""/><span><small>CHAPTER 0{i+1}</small><strong>{st.name}</strong></span><ChevronRight size={18}/></button>)}{hunts.map(r=><button key={r} onClick={()=>open(r)}><img src={`/art/route-${r}.webp`} alt=""/><span><small>CHAPTER 02 · 分岔领地</small><strong>{FORKS[r].name}</strong></span><ChevronRight size={18}/></button>)}</div></>}

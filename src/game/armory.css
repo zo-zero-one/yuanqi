@@ -25,14 +25,31 @@
 .ew-kit-rule{color:#e1e4d9;font-size:14px;line-height:1.55;margin:6px 0 2px}
 .ew-kit-tip,.ew-journal-kit{color:#a4b6a9;font-size:12px;line-height:1.5}
 .ew-kit-tip{margin:0}
+.ew-forge-skill{margin-top:13px;border:1px solid #73878070;background:#112523;padding:10px}
+.ew-skill-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;color:#e1cfaa;font:600 12px/1.5 system-ui}
+.ew-skill-heading small,.ew-plume-plate small{font:500 10px/1.4 system-ui;letter-spacing:.09em;color:#aabcb2}
+.ew-skill-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+.ew-skill-choices button[aria-pressed=true]{border:1px solid #9bd3c5;border-bottom-width:3px;padding-bottom:4px;color:#e7faf1;background:#2a4844;font-weight:700}
+.ew-skill-note,.ew-plume-plate p{color:#c8d7ce;font-size:12px;line-height:1.65;margin:7px 0 0}
+.ew-plume-plate{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:center;margin:9px 0 0;background:#1a2c2c;border:1px solid #8e91714d}
+.ew-plume-plate img{display:block;width:100%;height:auto}
+.ew-plume-plate figcaption{padding:9px 12px}
+.ew-plume-plate strong{display:block;font:600 17px/1.4 'Noto Serif CJK SC','Songti SC',serif;color:#f3dfb4}
+.ew-plume-plate p{margin-top:3px}
+.ew-forge-cabinets{margin-top:21px;padding-top:16px;border-top:1px solid #9b896152}
 .ew-forge-moves{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 10px;align-items:baseline;margin:12px 0 0;padding:10px 12px;background:#10201f;border-inline-start:2px solid var(--kit);font-size:12px;line-height:1.55;color:#c5d3ca}
 .ew-forge-moves dt{color:var(--kit);font-size:11px;font-weight:650;text-align:center}
 .ew-forge-moves dd{margin:0;overflow-wrap:anywhere}
 .ew-forge-moves b{color:#f0e4c9}
-.ew-armory .ew-forge-equip{width:100%;margin-top:13px;background:#d6bd94;color:#202523;font-weight:700;padding:10px 15px}
+.ew-forge-actions{display:grid;grid-template-columns:minmax(68px,.5fr) minmax(0,1.5fr);gap:6px;margin-top:13px}
+.ew-armory .ew-forge-equip{width:100%;background:#d6bd94;color:#202523;font-weight:700;padding:8px}
 .ew-forge-equip svg:last-child{margin-left:6px}
 .ew-journal-kit{display:block}
 @media(max-width:430px){
+  .ew-plume-plate{grid-template-columns:minmax(0,1fr)}
+  .ew-plume-plate figcaption{padding:8px 10px}
+  .ew-plume-plate small,.ew-plume-plate strong{display:inline-block}
+  .ew-plume-plate strong{margin-inline-start:8px;font-size:15px}
   .ew-armory .ew-forge-list button{font-size:11px;gap:2px;padding:5px 1px}
   .ew-forge-list button>svg:first-child{width:13px}
   .ew-forge-list button>svg:last-child:not(:first-child){width:9px}

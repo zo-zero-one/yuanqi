@@ -3,7 +3,9 @@ import type { Contact, Effect, ElementId, FieldCue } from './types'
 import { LIMIT, type Drop, type Entity, type Foe, type FX, type Input, type Mode, type Shot, type State, type V, type Warning } from './types'
 
 import { gainFocus, startArt, tickArt } from './skills'
-import { asFrame, FORM_RULES, newTechnique } from './forms'
+import type { BowSkill } from './types'
+import { resolvePlume } from './plume'
+import { asBowSkill, asFrame, FORM_RULES, newTechnique } from './forms'
 import { aimAt, nextBeat, returnWheel, steerWheel, tickTechnique } from './technique'
 import type { FormCue, FrameId } from './types'
 import { FIELD, beaconFor, updateBeacon, turnGuard, guarded, breakGuard } from './field'
@@ -74,8 +76,8 @@ function wave(s:State) {
   })
   s.between=-1
 }
-export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen',spoils?:SpoilsSave):State {
-  const s:State={mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen',spoils?:SpoilsSave,bowSkill:BowSkill='starRain'):State {
+  const s:State={bowSkill:asBowSkill(bowSkill),mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:100,maxHp:100,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
@@ -96,9 +98,9 @@ function attack(s:State,i:Input,flourish?:Shot['flourish']) {
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
   effect(s,'muzzle',p,.65,undefined,.13).angle=p.angle;p.cd=kit.interval*(wheel?1.2:1)*(has(s,'flint')?.70:1)*(s.surge>0?FIELD.cadence:1)
 }
-function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light') {
+function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light',plume=false) {
   if(e.hp<=0)return
-  e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone}
+  e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact=plume?{target:e.id,angle,tone,plume:true}:{target:e.id,angle,tone}
   if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
@@ -277,9 +279,10 @@ export function step(s:State,i:Input,dt:number) {
     if(heavy){s.technique.buffer=s.technique.beat=s.technique.window=0;attack(s,i,'release')}
     else if((i.fire||s.technique.buffer>0)&&p.cd===0)attack(s,i.aim||!s.technique.bufferAim?i:{...i,aim:s.technique.bufferAim},nextBeat(s)?'finisher':undefined);else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
+  if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy',true))
   tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   updateBeacon(s,dt,emitter(s))
   const remain:Drop[]=[];for(const d of s.drops){d.age+=dt;let r=dist(d,p);if(r<4.15&&d.age>.16){const t=Math.min(1,dt*8);d.x+=(p.x-d.x)*t;d.z+=(p.z-d.z)*t;r=dist(d,p)}if(r<.6&&d.age>.14)pick(s,d);else remain.push(d)}s.drops=remain
-  if(s.phase==='fight'&&s.enemies.length===0){if(s.between<0)s.between=s.wave>=s.waves?.55:1.05;s.between-=dt;if(s.between<=0){if(s.wave<s.waves)wave(s);else clear(s)}}
+  if(s.phase==='fight'&&s.enemies.length===0){if(s.technique.plume)delete s.technique.plume;if(s.between<0)s.between=s.wave>=s.waves?.55:1.05;s.between-=dt;if(s.between<=0){if(s.wave<s.waves)wave(s);else clear(s)}}
 }
