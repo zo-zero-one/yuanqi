@@ -1,9 +1,9 @@
 import { useId, useState, type CSSProperties } from 'react'
-import { Anvil, ArrowRight, Check, Crosshair, Eclipse, Flame, Snowflake, Zap } from 'lucide-react'
+import { Anvil, ArrowRight, Check, Crosshair, Eclipse, Feather, Flame, Snowflake, Sparkles, Zap } from 'lucide-react'
 import { ARMAMENTS, ELEMENTS } from './arsenal'
 import { ARTS } from './skills'
-import { FORMS, FORM_RULES, weaponName } from './forms'
-import type { ElementId, FrameId } from './types'
+import { BOW_SKILLS, FORMS, FORM_RULES, skillFor, weaponName } from './forms'
+import type { BowSkill, ElementId, FrameId } from './types'
 import { BellCabinet } from './BellCabinet'
 import { TrophyCabinet } from './TrophyCabinet'
 import './armory.css'
@@ -57,25 +57,33 @@ function MoonPlate({id}:{id:ElementId}) {
   </svg>
 }
 
-export function Armory({current,currentFrame,equip}:{current:ElementId;currentFrame:FrameId;equip:(id:ElementId,frame:FrameId)=>void}) {
-  const [id,setId]=useState(current), [frame,setFrame]=useState(currentFrame)
-  const kit=ARMAMENTS[id], spec=frame==='bow'?kit:wheels[id], form=FORMS[frame], name=weaponName(frame,id), Mark=KIT_MARK[id]
+export function Armory({current,currentFrame,currentBowSkill,equip,cancel}:{current:ElementId;currentFrame:FrameId;currentBowSkill:BowSkill;equip:(id:ElementId,frame:FrameId,skill:BowSkill)=>void;cancel:()=>void}) {
+  const [id,setId]=useState(current), [frame,setFrame]=useState(currentFrame), [bowSkill,setBowSkill]=useState(currentBowSkill)
+  const kit=ARMAMENTS[id], spec=frame==='bow'?kit:wheels[id], form=skillFor(frame,bowSkill), name=weaponName(frame,id), Mark=KIT_MARK[id]
+  const sameWeapon=current===id&&currentFrame===frame, sameSkill=frame==='wheel'||currentBowSkill===bowSkill
   return <div className="ew-armory" style={{'--kit':kit.color} as CSSProperties}>
     <div className="ew-eyebrow"><i/> HUNTER’S WORKSHOP</div><h2 id="ew-dialog-title">猎装工坊</h2>
-    <p className="ew-lead">护符摘戴即时生效。武器与元素在确认装备后带入远征。</p>
-    <BellCabinet/><TrophyCabinet/>
+    <p className="ew-lead">先试选武器、元素与武技，确认装备后才更换。下方护符与战利品摘戴即时生效。</p>
     <div className="ew-forge-frames" role="group" aria-label="选择武器形态">{(['bow','wheel'] as const).map(k=>{const Icon=k==='bow'?Crosshair:Eclipse;return <button type="button" key={k} data-frame-choice={k} aria-pressed={frame===k} onClick={()=>setFrame(k)}><Icon size={17} aria-hidden="true"/>{FORMS[k].name}</button>})}</div>
     <div className="ew-forge-list" role="group" aria-label="选择猎装">{ELEMENTS.map(k=>{const M=KIT_MARK[k];return <button type="button" key={k} aria-pressed={id===k} onClick={()=>setId(k)} data-kit={k}><M size={17}/><span>{weaponName(frame,k)}</span>{currentFrame===frame&&current===k&&<Check size={12} aria-label="已装备"/>}</button>})}</div>
     <div className="ew-forge-blueprint"><small>FIELD ARMOURY <i>/</i> {codes[id]}</small>{frame==='bow'?<Plate id={id}/>:<MoonPlate id={id}/>}<span>{spec.en}</span></div>
     <div className="ew-forge-spec"><Mark size={20}/><h3>{name}</h3><strong>{kit.role}</strong></div>
     <p className="ew-kit-rule">{spec.action}</p><p className="ew-kit-tip">猎人笔记　{spec.hint}</p>
+    <section className="ew-forge-skill" aria-label="武器武技">
+      <div className="ew-skill-heading"><b>Q · 武器武技</b><small>{frame==='bow'?'猎弩三系通用':'环刃专用'}</small></div>
+      {frame==='bow'&&<div className="ew-skill-choices" role="group" aria-label="选择猎弩武技">{(Object.keys(BOW_SKILLS) as BowSkill[]).map(key=>{const Icon=key==='starRain'?Sparkles:Feather;return <button key={key} type="button" data-bow-skill={key} aria-pressed={key===bowSkill} onClick={()=>setBowSkill(key)}><Icon size={16} aria-hidden="true"/>{BOW_SKILLS[key].skill}</button>})}</div>}
+      {frame==='bow'&&bowSkill==='reversePlume'?<figure className="ew-plume-plate">
+        <img src="/art/reverse-plume.webp" width="864" height="576" alt="左侧是闭合的铜翎，右侧是同件猎具展开的青釉羽扇"/>
+        <figcaption><small>猎具图版 · 02</small><strong>落翎与回扫</strong><p>{form.skillHint}</p></figcaption>
+      </figure>:<p className="ew-skill-note">{frame==='wheel'&&<b>{form.skill}　</b>}{form.skillHint}</p>}
+    </section>
     <dl className="ew-forge-moves" aria-label="出招手记">
       <dt>点按</dt><dd>跟着射速点按，出手间隔不超过 {FORM_RULES.window} 秒，第三拍打出收招。</dd>
       <dt>长按</dt><dd>按住连射满 {FORM_RULES.charge} 秒，松手{frame==='bow'?'追加蓄力箭':'追加蓄力掷轮'}。</dd>
-      <dt>Q</dt><dd><b>{form.skill}</b>　{form.skillHint}</dd>
       <dt>烬返</dt><dd>完美闪避后，普攻三倍贯穿；或先按 Q，无视冷却，追加一圈震击打断蓄力。两者择一。</dd>
       <dt>满印</dt><dd><b>R · {ARTS[id].name}</b>　{ARTS[id].hint}</dd>
     </dl>
-    <button type="button" className="ew-forge-equip" onClick={()=>equip(id,frame)}><Anvil size={17}/>{current===id&&currentFrame===frame?'保持装备，返回营地':'装备'+name}<ArrowRight size={16}/></button>
+    <div className="ew-forge-actions"><button type="button" onClick={cancel}>取消预览</button><button type="button" className="ew-forge-equip" onClick={()=>equip(id,frame,bowSkill)}><Anvil size={17}/>{sameWeapon?(sameSkill?'保持装备，返回营地':'装备'+form.skill):'装备'+name}<ArrowRight size={16}/></button></div>
+    <div className="ew-forge-cabinets"><BellCabinet/><TrophyCabinet/></div>
   </div>
 }
