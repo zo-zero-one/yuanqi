@@ -1,3 +1,4 @@
+import { plantKiln } from './kiln'
 import { plantPlume } from './plume'
 import { skillFor, FORM_RULES as R } from './forms'
 import type { Entity, FormCue, Input, Shot, State, V } from './types'
@@ -31,12 +32,16 @@ export function tickTechnique(s:State,i:Input,dt:number,hit:Damage,emit:Signal) 
   t.skillCd=Math.max(0,t.skillCd-dt)
   const heavy=!!i.released&&t.held>=R.charge&&p.dash<=0
   t.held=!i.fire||i.released||p.dash>0?0:Math.min(R.charge,t.held+dt)
-  if(i.skill&&(p.riposte>0||(t.skillCd<=0&&!t.plume))){
+  if(i.skill&&!t.kiln&&(p.riposte>0||(t.skillCd<=0&&!t.plume))){
     const target=s.enemies.filter(e=>e.hp>0).reduce<Entity|undefined>((a,b)=>!a||Math.hypot(b.x-p.x,b.z-p.z)<Math.hypot(a.x-p.x,a.z-p.z)?b:a,undefined)
-    if(s.frame==='wheel'||target){
-      t.skillCd=skillFor(s.frame,s.bowSkill).cd
+    const kiln=s.frame==='wheel'&&s.wheelSkill==='moonKiln'
+    if((s.frame==='wheel'&&!kiln)||target){
+      t.skillCd=skillFor(s.frame,s.bowSkill,s.wheelSkill).cd
       if(p.riposte>0){p.riposte=0;emit('reversal',p,R.reverseRadius,p.angle);area(s,p,R.reverseRadius,49,hit,true)}
-      if(s.frame==='bow'&&s.bowSkill==='reversePlume')plantPlume(s)
+      if(kiln){
+        const live=target&&target.hp>0?target:s.enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
+        if(live)plantKiln(s,live)
+      }else if(s.frame==='bow'&&s.bowSkill==='reversePlume')plantPlume(s)
       else if(s.frame==='bow'&&target){const at={x:target.x,z:target.z};t.stars.push({...at,time:.27,beat:0});emit('starAim',at,R.starRadius)}
       else if(s.frame==='wheel'){for(const b of s.shots)returnWheel(b);emit('recall',p,R.recallRadius,p.angle);area(s,p,R.recallRadius,36,hit)}
     }
