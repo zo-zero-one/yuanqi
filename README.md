@@ -8,6 +8,10 @@
 
 **猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [开发与验收](docs/reverse-plume-plan.md)。
 
+[13.3 秒实机对照：星雨、回扫、挥空与收翎](docs/reverse-plume.mp4) · [仪主双轨中的回扫](docs/reverse-plume-rails.webp) · [静音／减动态触屏实帧](docs/reverse-plume-touch.webp)。开场左右是同一把火弩、同一雾松首波和相同输入的两次实录；武技音轨用游戏合成器按事件重建，不是现场全程录音。
+
+![同弩同波：星雨锁敌、铜翎留地、换位打中和挥空](docs/reverse-plume.webp)
+
 **密室新委托 · 碎镜围猎：** 雾松清场，预览「沉星密室」时可勾选委托，领第一件遗物才出发。前两波不变；末波两名执镜侍分守暗银镜台。靠近按 **E／震荡**，镜面向内塌掉，这一侧不再封路；或让仪主的双轨擦过镜台，锁定后走中缝，趁星环错轴蓄满反击。不接委托也能拿到完全相同的目镜、肩铠与重复补偿。[领地规则](docs/modules/territories.md#碎镜围猎密室的可选末波) · [交付计划及试玩提纲](docs/shattered-mirror-plan.md)。
 
 [13.8 秒生产包慢放：震荡内塌、重压翻片与满弦反击](docs/shattered-mirror.mp4) · [普通双轨基线](docs/mirror-baseline.webp)。短片左侧是整帧，右侧是同帧局部放大；两次命中配同一份游戏合成器的原音色，不是全程录音。
@@ -105,7 +109,8 @@ python scripts/browser_fork.py
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
 - `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；碎镜真人复猎的结果见[归档记录](docs/shattered-mirror-plan.md#7-试玩结果决定下一项投资)，下一轮的试玩问题见[回翎武技开发交接](docs/reverse-plume-plan.md)。
 - `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
-- 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
+- `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。
+- 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 YUANQI_PLUME_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
 
 | 位置 | 职责 |
 | --- | --- |

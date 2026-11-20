@@ -38,11 +38,11 @@ def run(shots, nightmare):
                         c.tick(5); take(p,shots,'rails-fan'+('-nightmare' if nightmare else '')); c.tick(6); assert p.evaluate(HUD)['tell']=='press'; seen=True; print('PASS live feather fan and locked twin tracks',h['hp'],event,flush=True);break
                 x+=dx*5.65*(2+2*(j+1)+(11 if seen else 0))/60; continue
             tx,tz=6.6*math.sin(t*.64),6.6*math.cos(t*.64)
+            if nightmare and deer:tx,tz=5.8*math.sin(t*.84),5.8*math.cos(t*.84)
             if seeking:tx,tz=3.,2.4
             dx=(1 if tx>x else -1) if abs(tx-x)>.30 else 0; dz=(1 if tz>z else -1) if abs(tz-z)>.30 else 0
-            n=4 if seeking else 18; fire=(nightmare and h['tell']!='press') if seeking else (not nightmare or not deer or turn%5!=0)
+            n=4 if seeking else 6 if nightmare and deer else 18; fire=(nightmare and h['tell']!='press') if seeking else (not nightmare or not deer or round(t*60)%78<72)
             c.play(dx,dz,fire,[] if seeking else ['ultimate','nova'] if h['area']=='沉星密室' and h['wave']==2 else ['skill','ultimate','nova'])
-            if nightmare and deer and turn%7==0 and (dx or dz):p.keyboard.press('Space')
             c.tick(n); p.wait_for_timeout(2); d=5.65*n/60/(math.hypot(dx,dz) or 1);x=max(-10.8,min(10.8,x+dx*d));z=max(-10.8,min(10.8,z+dz*d));t+=n/60
         assert (p.evaluate(HUD)['phase'],claims,seen,prize,seen_deer)==('won',2,True,True,True),(p.evaluate(HUD),claims,seen,prize,seen_deer)
         assert not errors,errors;print('PASS actual commission, two choices, lens, deer, victory:', 'nightmare' if nightmare else 'hunt');browser.close()
