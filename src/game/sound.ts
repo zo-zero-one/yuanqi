@@ -2,11 +2,12 @@ import type { MirrorCue } from './mirrors'
 import type { ForkCue } from './routes'
 import type { BellCue } from './bell'
 import type { ShuttleCue } from './shuttle'
-import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue, PlumeCue } from './types'
+import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue, KilnCue, PlumeCue } from './types'
 
-export type Cue = PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = KilnCue | PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
-  if(f.kind==='hit'&&f.contact?.plume)return null
+  if(f.kind==='hit'&&(f.contact?.plume||f.contact?.kiln))return null
+  if(f.kind==='blast'&&f.kilnCue)return f.kilnCue
   if(f.kind==='blast'&&f.plumeCue)return f.plumeCue
   if(f.mirrorCue)return f.mirrorCue
   if(f.lootModel)return 'equip'
@@ -42,10 +43,21 @@ function rush(duration:number,freq:number,level:number) {
   if(!noise){noise=ctx.createBuffer(1,ctx.sampleRate*.6,ctx.sampleRate);const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1}
   const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),t=ctx.currentTime;src.buffer=noise;filter.type='bandpass';filter.frequency.setValueAtTime(freq,t);filter.frequency.exponentialRampToValueAtTime(freq*.24,t+duration);filter.Q.value=.65;gain.gain.setValueAtTime(level,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);src.connect(filter);filter.connect(gain);gain.connect(master);src.start();src.stop(t+duration);src.onended=()=>{src.disconnect();gain.disconnect();filter.disconnect()}
 }
+let kilnBeats=0
 export function sound(c:Cue) {
+  if(c==='kilnPlant')kilnBeats=0
+  if(c==='kilnBeat')kilnBeats++
   if(muted||!ctx||ctx.state!=='running')return
   const t=ctx.currentTime;if(t-(last[c]??-10)<(c==='hit'?.085:c==='spawn'?.3:.045))return;last[c]=t
   switch(c){
+    case 'kilnPlant':rush(.073,920,.17);note(211,98,.14,.19,'triangle');note(387,319,.12,.092,'sine',.033);break
+    case 'kilnBeat':{
+      const f=kilnBeats===2?494:392
+      note(168,112,.067,.19,'triangle');note(f,f*.95,.24,.15);note(f*2.71,f*2.66,.135,.083,'sine',.011);break
+    }
+    case 'kilnDraw':rush(.23,2310,.30);note(814,329,.24,.106,'sine');note(1280,583,.16,.053,'triangle',.032);break
+    case 'kilnClose':note(286,139,.10,.12,'triangle');note(238,104,.12,.14,'triangle',.033);note(165,68,.19,.19,'triangle',.072);break
+    case 'kilnStrike':note(1543,1284,.072,.12,'triangle');note(2617,2420,.117,.083,'sine',.014);break
     case 'pin':rush(.052,740,.18);note(223,72,.095,.23,'triangle');note(638,472,.061,.075,'sine',.012);break
     case 'sweep':rush(.24,2460,.43);break
     case 'strike':note(1043,801,.088,.20,'triangle');note(2491,2072,.136,.13,'sine',.008);note(3143,2570,.079,.072,'sine',.017);break

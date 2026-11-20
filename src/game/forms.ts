@@ -1,5 +1,6 @@
 import { ARMAMENTS } from './arsenal'
-import type { BowSkill, ElementId, FrameId, Technique } from './types'
+import { KILN } from './kiln'
+import type { BowSkill, ElementId, FrameId, Technique, WheelSkill } from './types'
 
 export const FORMS = {
   bow: {name:'猎弩', skill:'星雨钉阵', skillHint:'在最近敌人脚下钉下星标，延迟落下两阵星雨。', cd:4.8},
@@ -9,8 +10,12 @@ export const BOW_SKILLS = {
   starRain:{...FORMS.bow,short:'星雨'},
   reversePlume:{skill:'回翎扇阵',short:'回翎',skillHint:'按一次 Q 在脚下落翎，2.5 秒内移开 3 米，羽扇会朝旧落点回扫。把追兵引进扇面；站着不动只会收翎。',cd:4.8},
 } as const
-const wheelSkill={...FORMS.wheel,short:'回潮'} as const
-export const skillFor=(frame:FrameId,bowSkill:BowSkill='starRain')=>frame==='wheel'?wheelSkill:BOW_SKILLS[bowSkill]
+export const WHEEL_SKILLS={
+  recall:{...FORMS.wheel,short:'回潮'},
+  moonKiln:{skill:'悬月铸轮',short:'架炉',skillHint:'向最近敌人架炉，炉缘两拍可蓄印。再按 Q 引月切回你的位置；不收轮则三瓣合拢，击打炉心。',cd:KILN.cd},
+} as const
+export const asWheelSkill=(value:unknown):WheelSkill=>value==='moonKiln'?'moonKiln':'recall'
+export const skillFor=(frame:FrameId,bowSkill:BowSkill='starRain',wheelSkill:WheelSkill='recall')=>frame==='wheel'?WHEEL_SKILLS[wheelSkill]:BOW_SKILLS[bowSkill]
 export const asBowSkill=(value:unknown):BowSkill=>value==='reversePlume'?'reversePlume':'starRain'
 export const PLUME={life:2.5,travel:3,radius:4.5,halfAngle:50*Math.PI/180,damage:46} as const
 const wheels:Record<ElementId,string>={cinder:'焰纹月轮',rime:'霜棱月轮',arc:'鸣雷月轮'}
