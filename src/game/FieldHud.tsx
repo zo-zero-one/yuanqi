@@ -4,6 +4,7 @@ import { ARMAMENTS } from './arsenal'
 import { weaponName } from './forms'
 import { FIELD } from './field'
 import { routeGround } from './routes'
+import { claspHint } from './prismClasp'
 import { prismRails, orderResult } from './prismOrder'
 import { LANDMARKS } from './landmarks'
 import type { State } from './types'
@@ -33,7 +34,7 @@ export function fieldSnapshot(s:State){
     rail:o.rail, phase:o.phase, result:orderResult(o), dir:heading(m.x-s.player.x,m.z-s.player.z),
     range:Math.round(Math.hypot(m.x-s.player.x,m.z-s.player.z)), primed:m.phase==='primed',
   } : null
-  return {prism,cart,mirror,tell,terrain,device,frame:s.frame,element:s.element,procs:s.mastery.procs,breaks:s.mastery.breaks,beacons:s.mastery.beacons,charge:s.arcReady,surge:s.surge,guard:guard?guard.guard:null,
+  return {clasp:claspHint(s),claspUses:s.prismClasp?.uses,prism,cart,mirror,tell,terrain,device,frame:s.frame,element:s.element,procs:s.mastery.procs,breaks:s.mastery.breaks,beacons:s.mastery.beacons,charge:s.arcReady,surge:s.surge,guard:guard?guard.guard:null,
     lamp:b?{lit:b.lit,progress:Math.round(b.progress*100),near:distance<=b.radius,dir:heading(dx,dz)}:null}
 }
 export type Tactics=ReturnType<typeof fieldSnapshot>
@@ -43,6 +44,10 @@ function DeviceNote({m}:{m:NonNullable<Tactics['device']>}){
   return <div className="ew-device-line" data-landmark={m.kind} data-phase={m.phase} data-source={m.source??undefined}><Icon aria-hidden="true"/><b>{LANDMARKS[m.kind].name}{m.phase==='ready'&&` · ${m.dir}`}</b><small>{m.phase==='ready'?(bloom?'闪避穿花':'震荡敲响'):m.phase==='primed'?(m.source==='enemy'?'借敌招 · 蓄势':'已触发 · 蓄势'):m.source==='enemy'?'借招已释放':'本波已用'}</small></div>
 }
 export function FieldNotes({f}:{f:Tactics}){const b=f.lamp,m=f.mirror,c=f.cart
+  if (f.clasp) return <div className="ew-tactics" data-clasp-uses={f.claspUses}>
+    <div className="ew-device-line"><Diamond aria-hidden="true"/><b>折星扣</b><small>回转 {f.claspUses} 次</small></div>
+    <div className="ew-mirror-hint">{f.clasp}</div>
+  </div>
   const prism=f.prism
   if (prism) return <div className="ew-tactics" data-prism-order={prism.phase} data-rail={prism.rail??'none'}>
     <div className="ew-device-line"><Diamond/><b>{prism.phase==='fired'?prism.result:'转棱截阵'}</b>

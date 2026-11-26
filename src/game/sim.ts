@@ -26,10 +26,12 @@ import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
+import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
 import { selectRail } from './prismOrder'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
+  prismClasp:{name:'折星扣',en:'PRISM CLASP',desc:`转棱截阵成功后可选。震荡打断起手后 ${CLASP.window} 秒内，蓄满松手的主箭或去程环刃命中原敌，本次震荡冷却缩短 ${CLASP.refund} 秒。每次震荡限一次。`,icon:'nova'},
   resound:{name:'复鸣',en:'AFTERCHIME',desc:'穿种引爆后留下第二枚萤种；再以主击穿过可引爆一次。不会连生。需佩棘羽铃。',icon:'split'},
   huskheart:{name:'蜜囊',en:'HONEYCOMB',desc:'入手时获得一层蜜壳；蓄满松手的主击命中也能补壳。下一次实际受伤最多减免 10 点，不叠层。',icon:'heart'},
   reweave:{name:'续织',en:'STAR KNOT',desc:'星线首次被敌人越过时记下交点。线自然消散后，交点成为下一条线的第一个钉点。需佩星织梭。',icon:'pierce'},
@@ -127,6 +129,7 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   const heavyShot = antler || !!flourish
   const mult = charged ? 3 : fullPower ? 1.8 : flourish === 'finisher' ? 1.45 : 1
   const main=shoot(s,p,p.angle,wheel?18:charged||heavyShot?31:23,damage*mult*(wheel?.86:1),false,pierce+(charged?2:heavyShot?1:0)+(wheel?2:0),charged,true)
+  if (flourish==='release' && s.prismClasp?.opening) main.claspPulse=s.prismClasp.opening.pulse
   if (s.kit.opening) main.hookOpening=s.kit.opening.id
   if (antler) {
     delete s.kit.antler
@@ -163,10 +166,19 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
   if(e.kind==='brute'||((s.kills-s.aidKills)%5===0&&s.player.hp<85)) s.drops.push({id:id(s),kind:'heart',x:clamp(e.x+.48),z:e.z,age:0})
 }
 function nova(s:State) {
-  const p=s.player,r=has(s,'sun')?6.4:4.6; p.novaCd=p.novaMax;effect(s,'nova',p,r,undefined,.56)
+  const p=s.player,r=novaRadius(s)
+  p.novaCd=p.novaMax
+  const pulse=effect(s,'nova',p,r,undefined,.56).id
+  if (s.prismClasp) delete s.prismClasp.opening
   pulseMirrors(s,r)
   spoilNova(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));strikePrism(s,r)
-  for(const e of s.enemies)if(dist(p,e)<r+e.radius){ breakGuard(s,e,emitter(s));shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s));hurtEnemy(s,e,has(s,'sun')?81:54,true) }
+  for(const e of s.enemies)if(dist(p,e)<r+e.radius){
+    const casting=s.prismClasp && e.hp>0 && windingUp(s,e)
+    breakGuard(s,e,emitter(s))
+    shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
+    hurtEnemy(s,e,has(s,'sun')?81:54,true)
+    if (casting && e.hp>0 && !windingUp(s,e)) recordInterrupt(s,pulse,e.id)
+  }
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
 }
 function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;leaveDecoy(s);spoilPerfect(s);if(has(s,'mirrorstep'))s.technique.skillCd=0;plantBell(s);gainFocus(s,20);s.player.novaCd=0;s.player.riposte=3;s.player.cd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
@@ -293,6 +305,7 @@ function advanceShots(s:State,dt:number) {
       const heading=Math.atan2(sh.vx,sh.vz)
       if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)),false,heading,'guard');if(sh.wheel==='out'){returnWheel(sh);sh.touched.push(e.id)}else sh.ttl=0;stopped=true;break}
       if(sh.shuttleStamp!==undefined&&crossed){const t=crossed[j].t;pinContact(s,sh,{x:ox+t*(sh.x-ox),z:oz+t*(sh.z-oz)})}
+      if(sh.claspPulse!==undefined)claspHit(s,sh,e.id)
       if(has(s,'huskheart')&&sh.primary&&sh.flourish==='release'&&sh.wheel!=='back')s.honeyWard=true
       shedAntler(s,sh,e)
       if (sh.antlerShot && sh.primary) {
@@ -322,6 +335,9 @@ function clear(s:State) {
   if(s.phase==='reward'){
     const available=['twin','thread','flint','sun','fox','root'].filter(k=>!has(s,k));s.choices=[]
     if(s.stage===1&&s.route!=='classic')s.choices=s.route==='nest'?['resound','huskheart']:['reweave','mirrorstep']
+    const order=s.prismOrder
+    if(s.stage===1 && s.route==='classic' && order?.phase==='fired' && (order.wolves>=2 || order.interrupted))
+      s.choices.push('prismClasp')
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
@@ -344,6 +360,7 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
     s.ferry=true
     if (mooringOrder && s.kit.owned.includes('whistle')) s.moorings = mooringPosts()
   }
+  if(k==='prismClasp')s.prismClasp={uses:0}
   if(k==='huskheart')s.honeyWard=true
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
@@ -354,6 +371,7 @@ export function step(s:State,i:Input,dt:number) {
   const p=s.player;s.elapsed+=dt;s.arcReady=Math.max(0,s.arcReady-dt);s.surge=Math.max(0,s.surge-dt);s.comboTime=Math.max(0,s.comboTime-dt);if(!s.comboTime)s.combo=0
   s.stagger=Math.max(0,s.stagger-dt);for(const f of s.fx)f.age+=dt;s.fx=s.fx.filter(f=>f.age<f.life)
   p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
+  if (s.prismClasp?.opening && s.prismClasp.opening.until<=s.elapsed) delete s.prismClasp.opening
   if (s.kit.opening && s.kit.opening.until<=s.elapsed) delete s.kit.opening
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
   if(i.dash&&p.dashCd===0){abandonHook(s);s.bell.origin={x:p.x,z:p.z};if(s.element==='arc')s.arcReady=3;p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
@@ -387,6 +405,8 @@ export function step(s:State,i:Input,dt:number) {
   if (s.cart) moveCart(s, dt)
   tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt,beforeFlight);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
+  const clasp=s.prismClasp, opening=clasp?.opening
+  if (clasp && opening && (s.phase!=='fight' || !s.enemies.some(e=>opening.targets.includes(e.id)))) delete clasp.opening
   if (s.enemies.length === 0 || s.phase !== 'fight') {
     delete s.kit.antler
     delete s.kit.decoy

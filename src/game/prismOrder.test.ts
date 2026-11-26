@@ -24,6 +24,7 @@ test('settlement distinguishes not reached, not fired, skipped and a spent miss'
   const order=encounter('diagonal').prismOrder!
   for(const [phase,label] of [['accepted','尚未进入截阵波次'],['aim','尚未放轨'],['skipped','清场时未放轨'],['fired','未截住双狼或裁线']] as const)
     expect(orderResult({...order,phase})).toBe(label)
+  expect(orderResult({...order,phase:'fired',wolves:1,interrupted:true})).toBe('截住一狼，打断裁线')
 })
 
 for (const mode of ['hunt','nightmare'] as const) {

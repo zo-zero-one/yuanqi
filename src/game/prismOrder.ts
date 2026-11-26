@@ -30,7 +30,7 @@ export function selectRail(order: PrismOrder, prism: Landmark, hunter: V) {
 export function orderResult(order: PrismOrder) {
   if (order.wolves>=2 && order.interrupted) return '截住双狼，打断裁线'
   if (order.wolves>=2) return '截住双狼'
-  if (order.interrupted) return '打断裁线'
+  if (order.interrupted) return order.wolves===1 ? '截住一狼，打断裁线' : '打断裁线'
   if (order.phase==='accepted') return '尚未进入截阵波次'
   if (order.phase==='aim') return '尚未放轨'
   if (order.phase==='skipped') return '清场时未放轨'

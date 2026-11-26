@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+**转棱截阵。** 在雾松择物时接下沉星祭坛委托。第二波走上西座，用横轨截住双狼，或走上东座，等织星司亮出十字后震荡放斜轨。成功后可选折星扣，终战用震荡打断首领，再蓄满松手追中它，震荡冷却缩短两秒。[踏座、时机与奖励](docs/modules/territories.md#转棱截阵--祭坛的可选第二波) · [四格战斗实帧](docs/turn-prism.webp)
+
 **渡口复猎。** 首胜收下余羽哨，下一趟选渡口时可以勾「断缆委托」。站到缆桩前诱鸦锁向，再横走出带。撞断一桩，鸦在落点收翅 2.65 秒。渡口再胜可装备回潮钩，回到雾松步行躲开影狼冲锋，两秒内主击打中原敌，追加 24 伤害。[环刃站定与横移对照实录](docs/ferry-wheel.mp4) · [断缆实帧](docs/ferry-moorings.webp) · [领钩与雾松追击](docs/tidehook.webp) · [回潮钩规则](docs/modules/spoils.md#渡火鸦再胜--回潮钩)
 
 **灰烬渡口。** 鹿王首胜后，下一趟打完第二区，在择物页点「灰烬渡口」，再领取遗物出发。渡火鸦伏翼后锁定飞路，侧移等它落地收翅再反击。半血后单爪点地还会再掠一次。首胜可试戴余羽哨，完闪在起点留下灰羽诱饵，引开一名追兵。[渡口原画](public/art/ash-ferry.webp) · [渡火鸦四格战斗实帧](docs/ash-ferry-combat.webp) · [终战与余羽哨](docs/ash-ferry-design.md)
@@ -122,6 +124,7 @@ python scripts/browser_hunt_target.py
 python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
+- `python3 scripts/browser_turn_prism.py` 从营地完成祭坛委托与王庭追击。默认以猎弩跑截狼、断咏、挥空和普通路线，加 `--mobile --frame wheel --cases caster` 可用模拟触屏验证环刃断咏及终战回转。两次择物与关键操作使用对应输入，过场战斗用键盘驱动。
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
 - `browser_ferry.py` 从新档解锁渡口，追踪并击败渡火鸦，再试戴余羽哨回雾松引敌。默认使用键盘，`--mobile` 在 390×844 视口用触控操作渡口远征与试戴后的战斗。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。

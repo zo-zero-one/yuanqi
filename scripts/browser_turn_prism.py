@@ -1,14 +1,15 @@
 """Play the shrine commission from camp using production UI, keyboard and optional touch."""
 import argparse
+import re
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from browser_mirrors import Controls
 from browser_moorings import begin
 from browser_smoke import load, take
 
 
-def play(page,ctx,case,mobile,shots):
+def play(page,ctx,case,mobile,shots,frame):
     def press(button):
         button.tap(force=True) if mobile else button.click(force=True)
 
@@ -17,23 +18,32 @@ def play(page,ctx,case,mobile,shots):
 
     arena=page.locator('.ew-play')
     cards=page.locator('.ew-field-card')
-    def advance_to_reward():
+    def advance_to(screen_goal):
         for _ in range(260):
             screen=arena.get_attribute('data-screen')
-            if screen=='reward':
+            if screen==screen_goal:
                 page.evaluate('pilot.reset()')
                 return
             assert screen=='fight',arena.inner_text()
             page.evaluate('pilot.advance(4)')
-        raise AssertionError('No reward screen')
+        raise AssertionError('Did not reach '+screen_goal)
 
     def ordinary_relic():
         preferred=cards.filter(has_text='燧火机簧').or_(cards.filter(has_text='双生箭羽'))
         press(preferred.first if preferred.count() else cards.first)
 
+    if frame=='wheel':
+        press(page.get_by_role('button',name='猎装工坊'))
+        press(page.locator('[data-frame-choice=wheel]'))
+        press(page.locator('.ew-forge-equip'))
     begin(page)
-    advance_to_reward()
+    assert arena.get_attribute('data-frame')==frame
+    advance_to('reward')
+    assert cards.count()==3 and not cards.filter(has_text='折星扣').count()
     order=page.get_by_role('button',name='接受转棱截阵')
+    assert order.get_attribute('aria-pressed')=='false'
+    press(order)
+    press(order)
     assert order.get_attribute('aria-pressed')=='false'
     press(order)
     press(page.locator('[data-fork=vault]'))
@@ -43,9 +53,11 @@ def play(page,ctx,case,mobile,shots):
         press(order)
     ordinary_relic()
     if case=='plain':
-        advance_to_reward()
+        advance_to('reward')
         assert not page.locator('[data-prism-result]').count()
-        assert not cards.filter(has_text='折星扣').count()
+        assert cards.count()==3 and not cards.filter(has_text='折星扣').count()
+        ordinary_relic()
+        advance_to('won')
         return
 
     drive=Controls(page,ctx,mobile)
@@ -87,13 +99,57 @@ def play(page,ctx,case,mobile,shots):
     assert expected in panel.inner_text(),panel.inner_text()
     capture('strike')
     drive.reset()
-    advance_to_reward()
+    advance_to('reward')
     assert expected in page.locator('[data-prism-result]').inner_text()
     capture('result')
-    print(case,'touch' if mobile else 'keyboard',expected,flush=True)
+    print(case,frame,'touch' if mobile else 'keyboard',expected,flush=True)
+    assert cards.count()==3
+    clasp=cards.filter(has_text='折星扣')
+    if case=='miss':
+        assert not clasp.count()
+        ordinary_relic()
+        advance_to('won')
+        assert expected in page.locator('[data-prism-result]').inner_text()
+        return
+
+    assert clasp.count()==1
+    press(clasp)
+    panel=page.locator('[data-clasp-uses]')
+    assert page.locator('.ew-sector h1').inner_text()=='鹿王庭'
+    drive.play(0,-1,False)
+    drive.tick(48)
+    drive.reset()
+    for _ in range(100):
+        if '震荡可打断' in panel.inner_text():
+            break
+        drive.tick(3)
+    assert '震荡可打断' in panel.inner_text(),arena.inner_text()
+    expect(page.locator('.ew-intro')).to_have_count(0)
+    capture('boss-wind')
+    drive.play(0,0,True,('nova',))
+    drive.tick(12)
+    assert '打断成功' in panel.inner_text(),arena.inner_text()
+    drive.tick(48)
+    assert page.locator('[data-control=attack]').get_attribute('data-state')=='full'
+    def cooldown():
+        label=page.locator('[data-control=nova]').get_attribute('aria-label')
+        return float(re.search(r'冷却 ([0-9.]+)',label).group(1))
+    before=cooldown()
+    capture('boss-full')
+    drive.reset()
+    drive.tick(21)
+    expect(panel).to_have_attribute('data-clasp-uses','1')
+    after=cooldown()
+    assert 2.1 < before-after < 2.6,(before,after)
+    capture('boss-hit')
+    advance_to('won')
+    assert expected in page.locator('[data-prism-result]').inner_text()
+    assert int(page.locator('[data-clasp-total]').get_attribute('data-clasp-total'))>=1
+    capture('won')
+    print('鹿王庭',frame,'震荡冷却',before,'→',after,'秒，通关',flush=True)
 
 
-def run(cases,mobile,shots):
+def run(cases,mobile,shots,frame):
     with sync_playwright() as pw:
         browser=pw.chromium.launch(args=['--enable-unsafe-swiftshader'])
         for case in cases:
@@ -101,7 +157,7 @@ def run(cases,mobile,shots):
                                     has_touch=mobile,is_mobile=mobile,locale='zh-CN')
             errors=[]
             page=load(ctx,errors)
-            play(page,ctx,case,mobile,shots)
+            play(page,ctx,case,mobile,shots,frame)
             assert not errors,errors
             ctx.close()
         browser.close()
@@ -112,5 +168,6 @@ if __name__=='__main__':
     p.add_argument('--cases',nargs='+',choices=['pack','caster','miss','plain'],default=['pack','caster','miss','plain'])
     p.add_argument('--mobile',action='store_true')
     p.add_argument('--shots',type=Path)
+    p.add_argument('--frame',choices=['bow','wheel'],default='bow')
     args=p.parse_args()
-    run(args.cases,args.mobile,args.shots)
+    run(args.cases,args.mobile,args.shots,args.frame)

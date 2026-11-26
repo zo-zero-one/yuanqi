@@ -47,7 +47,7 @@ def run(shots):
         page.get_by_role('button', name='猎人手册').click()
         page.get_by_role('button', name='遗物目录').click()
         names = page.locator('.ew-relics h3').all_text_contents()
-        assert len(names) == len(set(names)) == 10 and {'复鸣', '蜜囊', '续织', '镜步'}.issubset(names), names
+        assert len(names) == len(set(names)) == 11 and {'折星扣', '复鸣', '蜜囊', '续织', '镜步'}.issubset(names), names
         page.keyboard.press('Escape')
         page.get_by_role('button', name='标准狩猎').click()
         page.get_by_role('button', name='NIGHTMARE 梦魇狩猎', exact=False).click()
