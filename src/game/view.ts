@@ -230,11 +230,6 @@ export class WorldView {
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const contact=this.contacts.get(e.id),customHit=contact?.contact?.plume||contact?.contact?.kiln
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=customHit?0:clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
-      if (frostLine?.tripped.has(e.id)) {
-        const y = isLord(k) ? 3.4 : e.radius + 1.35
-        this.shuttleBrush.stamp('knot',e.x,y,e.z,.88,.7,.88,.1,-.9,0,'#bbc7ff',1)
-        this.shuttleBrush.stamp('aster',e.x,y+.02,e.z,.32,.30,.32,.1,-.9,0,'#fff1b1',1)
-      }
       const offAxis=k==='orrery'&&s.mirror?.lord===e.id&&s.mirror.until>s.elapsed
       const hover=k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&!customHit&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
@@ -251,6 +246,11 @@ export class WorldView {
       this.shadow(e.x+.04,e.z+.055,e.radius*2.48,e.radius*(k==='hound'||k==='stag'?3.05:2.45),e.angle,k==='hex'?.42:.65)
       if(k==='hex')this.glow(e.x,1.54+hover,e.z,.88,'#ef9dfb',.32+(wind?.24:0));if(wind&&k!=='hex')this.glow(e.x,.77,e.z,1.65,rose,.17+.12*Math.sin(t*16)**2)
       const w=isLord(k)?1.84:k==='brute'?1.26:.96,h=.085,ratio=clamp(e.hp/Math.max(1,e.maxHp)),y=tall[k]*(k==='stag'?1.14:1.02)+hover+.13
+      if (frostLine?.tripped.has(e.id)) {
+        const x = e.x - w*.5 - .46
+        this.shuttleBrush.stamp('knot',x,y+.11,e.z,1.06,.82,1.06,0,.84,0,'#8572db',1)
+        this.shuttleBrush.stamp('aster',x,y+.14,e.z,.31,.3,.31,0,.84,0,'#fff1b1',1)
+      }
       this.bars.put(this.billboard(e.x,y,e.z,w+.07,h+.075),'#26343b');if(ratio>.003)this.bars.put(this.billboard(e.x-(1-ratio)*w*.5,y+.009,e.z+.009,w*ratio,h),hit>.45?'#fff6c8':k==='stag'?'#f2b882':k==='hex'?'#ef98bc':'#f58c7d')
     }
     for(const [id,m] of this.walkers)if(m.tick!==this.tick)this.walkers.delete(id)

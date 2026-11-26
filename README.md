@@ -6,7 +6,7 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**星角回步。** 同时佩戴星织梭与霜角扣，横移蓄满两次架线，拾起掉落的角。把追兵引过星线，趁它头上还有星结用角扣重击命中，闪避立刻就绪。可以先用闪避抢角，再靠这次命中脱身。每条线可完成一次。[搭配与命中规则](docs/modules/spoils.md#星角回步)
+**星角回步。** 同时佩戴星织梭与霜角扣，横移蓄满两次架线，拾起掉落的角。把追兵引过星线，趁它头上还有星结用角扣重击命中，闪避立刻就绪。可以先用闪避抢角，再靠这次命中脱身。每条线可完成一次。[越线敌人与追击窗口实帧](docs/frost-weave.webp) · [搭配与命中规则](docs/modules/spoils.md#星角回步)
 
 **结算配装复盘。** 胜利或失利后可看这趟每件装备实际做了什么。星织梭记敌人越线，霜角扣记奖励重击命中。中途换装也能分别看清次数。点「前往藏柜」即可换装或追踪下一件。[结算实帧](docs/gear-recap.webp) · [计数口径](docs/modules/spoils.md#结算配装复盘)
 
@@ -128,6 +128,7 @@ python scripts/browser_gear_recap.py
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
 - `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；碎镜真人复猎的结果见[归档记录](docs/shattered-mirror-plan.md#7-试玩结果决定下一项投资)。回翎的观察提纲保留作[整版内测参考](docs/reverse-plume-plan.md)。
 - `browser_hunt_target.py` 从新藏柜追踪心甲，改走祭坛，再两度讨伐巢母。另查禁存储时中退保留、雾松拾铃即完成。`--mobile` 用 390×844 视口点按工坊和岔路，首胜换戴角扣后去密室取得星织梭。战斗沿用键盘驱动，`--shots 目录` 保存路线卡实帧。
+- `python3 scripts/browser_frost_weave.py` 从经典路线首胜获得配装。用正常方向、蓄力、点射和两次闪避实打星角回步，核对冷却和结算次数。加 `--mobile` 检查模拟触屏，加 `--shots 目录` 导出星结与重击实帧。
 - `browser_gear_recap.py` 从空存档通关经典路线，走结算藏柜戴星织梭和霜角扣。下一趟实打越线与奖励重击，换下星织梭后核对失利复盘、换装与再出猎。可加 `--mobile` 以 390×844 模拟触屏完成第二趟，或加 `--shots 目录` 导出结算实帧。
 - `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
 - `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。

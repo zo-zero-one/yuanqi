@@ -125,7 +125,8 @@ class PlayLoop {
     this.shownKilnPhase=h.kiln.phase
     if(t<this.kilnUntil && (h.kiln.phase!=='idle'||this.lastKiln==='kilnDraw'||this.lastKiln==='kilnClose'))h.kilnEvent=this.lastKiln
     if (h.active === 'antler' && !h.antlerHint && t < this.antlerHitUntil) h.antlerHint = '角扣重击 · 命中'
-    if (h.active === 'antler' && t < this.frostWeaveUntil) h.antlerHint = '星角回步 · 命中，闪避就绪'
+    if (h.active === 'antler' && !h.antlerPhase && t < this.frostWeaveUntil)
+      h.antlerHint = h.dash > 0 ? '星角回步 · 命中' : '星角回步 · 命中，闪避就绪'
     h.completed = this.completed
     h.stagPrize = this.stagPrize
     h.pending=this.destination;h.pendingContract=this.contract
