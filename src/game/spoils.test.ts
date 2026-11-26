@@ -317,3 +317,31 @@ test('角片落在墙内，暂停停表，越过可拾，最后一敌优先清�
   expect(s.kit.antler?.phase).toBe('loaded')
   s.enemies=[];advance(s,1);expect(s.kit.antler).toBeUndefined();expect(s.embers).toBe(0)
 })
+
+test('拾角前已按下的缓存留住角，拾角后再按并按住可跨越射击冷却，挥空也耗角', () => {
+  const s=antlerRun()
+  s.kit.antler={phase:'fallen',x:0,z:0,origin:{x:0,z:0},life:1}
+  s.player.cd=.08
+  advance(s,1,{fire:true,pressed:true})
+  advance(s,7,{fire:true})
+  expect(s.kit.antler).toMatchObject({phase:'loaded'})
+  expect(s.shots.some(sh=>sh.antlerShot)).toBe(false)
+  advance(s,1,{released:true})
+  s.player.cd=.27
+  advance(s,1,{fire:true,pressed:true,aim:{x:-10,z:0}})
+  advance(s,17,{fire:true,aim:{x:-10,z:0}})
+  expect(s.shots.some(sh=>sh.antlerShot)).toBe(true)
+  advance(s,80);expect(s.kit.procs).toBe(0);expect(s.kit.antler).toBeUndefined()
+})
+
+test('拾角按触达时刻和剩余寿命判定，空放震荡不会代替拾角', () => {
+  const s=antlerRun()
+  s.kit.antler={phase:'fallen',x:.84,z:0,origin:{x:0,z:0},life:.001}
+  advance(s,1,{dash:true,mx:1})
+  expect(s.kit.antler).toBeUndefined()
+  s.kit.antler={phase:'fallen',x:-8,z:-8,origin:{x:-7,z:-7},life:.5}
+  advance(s,1,{nova:true})
+  expect(s.kit.antler.phase).toBe('fallen')
+  wearSpoil(s,null)
+  expect(s.kit.antler).toBeUndefined()
+})

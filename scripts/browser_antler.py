@@ -32,6 +32,9 @@ def hunt(browser, case, size, shots, frames=None):
     trip(page, errors, 'vault' if case=='keep' else 'classic', None, mobile=touch, stay_on_victory=True)
     card = page.locator('[data-stag-prize]')
     assert card.is_visible() and card.locator('img').evaluate('img=>img.complete && img.naturalWidth>0')
+    book=page.evaluate("JSON.parse(localStorage.getItem('emberward.log.v1'))")
+    assert book['wins']==book['runs']==1
+    assert book['entries'][0]['hunt']['lord']==(case=='keep')
     before = archive(page)
     assert 'antler' in before['owned']
     assert before['active'] == ('lens' if case=='keep' else None)
@@ -64,15 +67,18 @@ def hunt(browser, case, size, shots, frames=None):
                         page.screenshot(path=str(folder/f'{frame_no:04}.jpg'),type='jpeg',quality=92)
                         frame_no+=1
                     count-=n
-            c.play(0,0,True)
             attack=page.locator('[data-control=attack]')
-            for _ in range(26):
-                tick(3)
-                if attack.get_attribute('data-state')=='full': break
-            assert attack.get_attribute('data-state')=='full', (attack.inner_text(), page.locator('.ew-play').get_attribute('data-screen'))
-            c.play(0,0,False)
-            for _ in range(16):
-                tick(3)
+            for attempt in range(2):
+                c.play(0,0,True)
+                for _ in range(26):
+                    tick(3)
+                    if attack.get_attribute('data-state')=='full': break
+                assert attack.get_attribute('data-state')=='full',attack.inner_text()
+                if touch: tick(12)
+                c.play(0,0,False)
+                for _ in range(16):
+                    tick(3)
+                    if strip.get_attribute('data-antler')=='fallen': break
                 if strip.get_attribute('data-antler')=='fallen': break
             assert strip.get_attribute('data-antler')=='fallen',strip.inner_text()
             capture('fall')
@@ -81,11 +87,11 @@ def hunt(browser, case, size, shots, frames=None):
                 assert strip.get_attribute('data-antler') is None
                 capture('expire')
             else:
-                for _ in range(48):
+                for chase in range(48):
                     if strip.get_attribute('data-antler')!='fallen': break
                     direction = strip.locator('span').inner_text().split(' · ')[0]
                     dx,dz=DIRECTIONS[direction]
-                    c.play(dx,dz,touch)
+                    c.play(dx,dz,touch and chase in (3,4))
                     tick(3)
                 assert strip.get_attribute('data-antler')=='loaded',strip.inner_text()
                 capture('catch')
@@ -101,6 +107,16 @@ def hunt(browser, case, size, shots, frames=None):
                 assert '命中' in strip.inner_text(),strip.inner_text()
                 assert page.locator('.ew-objective span b').first.inner_text()=='1'
                 capture('hit')
+                if case=='bow':
+                    c.reset()
+                    page.get_by_role('button',name='暂停游戏').click()
+                    page.get_by_role('button',name='返回营地').click()
+                    # Repeat clear wearing the clasp; the abandoned second run adds no log row.
+                    trip(page,errors,'classic',None,stay_on_victory=True)
+                    assert page.get_by_role('button',name='再次出猎',exact=True).is_visible()
+                    assert not page.locator('[data-stag-prize]').count()
+                    assert archive(page)['owned'].count('antler')==1
+                    assert page.evaluate("JSON.parse(localStorage.getItem('emberward.log.v1')).wins")==2
     assert not errors, errors
     ctx.close()
     print('PASS',case,width,height,flush=True)

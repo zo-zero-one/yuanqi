@@ -336,7 +336,7 @@ export class WorldView {
       const t = this.motion ? Math.min(1,(ANTLER.life-piece.life)/.22) : 1
       const x = piece.origin.x+(piece.x-piece.origin.x)*t, z=piece.origin.z+(piece.z-piece.origin.z)*t
       const height = .22+.45*(1-t)+.56*Math.sin(t*Math.PI)
-      this.antlerShard.put(frame(x,height,z,1.55,1.55,1.55,.25+t*.55,.04,(1-t)*1.8-.20))
+      this.antlerShard.put(frame(x,height,z,1.55,1.55,1.55,.12+(1-t)*.55,-.84,(1-t)*1.8-.18))
       this.shadow(piece.x,piece.z,.90,.63,.28,.45)
       this.glow(piece.x,.22,piece.z,1.52,'#abe1d6',piece.life<.7?.30:.46)
     }
