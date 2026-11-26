@@ -23,10 +23,11 @@ export function brushBloom(s:State,ox:number,oz:number){
   if(Math.hypot(m.x-ox-t*dx,m.z-oz-t*dz)<=LANDMARKS.bloom.touch)prime(s,'bloom')
 }
 export function strikePrism(s:State,novaRadius:number){
+  if (s.prismOrder?.phase==='aim' && !s.prismOrder.rail) return
   const m=s.landmark;if(m&&m.kind==='prism'&&Math.hypot(m.x-s.player.x,m.z-s.player.z)<=novaRadius)prime(s,'prism')
 }
 export function borrowCast(s:State,w:Warning,contains:(w:Warning,p:V)=>boolean){
-  const m=s.landmark;if(!m||m.phase!=='ready'||!contains(w,m))return
+  const m=s.landmark;if(s.prismOrder?.phase==='aim'||!m||m.phase!=='ready'||!contains(w,m))return
   if((m.kind==='bloom'&&w.pattern==='pollen')||(m.kind==='prism'&&w.pattern==='lattice'))prime(s,m.kind,'enemy')
 }
 export function landmarkHits(m:Landmark,e:Entity){
@@ -40,5 +41,15 @@ export function tickLandmark(s:State,dt:number,hit:(e:Entity,n:number)=>void){
   m.left=Math.max(0,m.left-dt);if(m.left>1e-8)return
   m.left=0;m.phase='spent';const c=LANDMARKS[m.kind]
   s.fx.push({id:++s.serial,x:m.x,z:m.z,kind:'blast',frontierCue:m.kind,angle:m.angle,life:.68,age:0,size:c.reach})
-  for(const e of s.enemies)if(e.hp>0&&landmarkHits(m,e))hit(e,c.damage)
+  const order=s.prismOrder?.phase==='aim' ? s.prismOrder : null
+  if (order) order.phase='fired'
+  for (const e of s.enemies) {
+    if (e.hp<=0 || !landmarkHits(m,e)) continue
+    const cast=order && e.kind==='weaver' && s.warnings.find(w=>w.owner===e.id && w.pattern==='lattice' && w.time>0)
+    hit(e,c.damage)
+    if (order) {
+      if (e.kind==='hound') order.wolves++
+      if (cast && !s.warnings.includes(cast)) order.interrupted=true
+    }
+  }
 }

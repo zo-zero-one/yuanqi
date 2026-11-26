@@ -26,6 +26,8 @@ import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
+import { selectRail } from './prismOrder'
+
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
   resound:{name:'复鸣',en:'AFTERCHIME',desc:'穿种引爆后留下第二枚萤种；再以主击穿过可引爆一次。不会连生。需佩棘羽铃。',icon:'split'},
@@ -82,6 +84,20 @@ function wave(s:State) {
     const lord=spawn(s,'orrery',0,-6.6)
     const posts=([-1,1] as const).map(side=>{const p=postFor(side,0),g=spawn(s,'cantor',p.x,p.z-1.7);p.guard=g.id;g.cooldown=side<0?.85:2.05;g.reinforcement=side===1;return p})
     s.mirror={lord:lord.id,posts,cast:-1,until:0};s.between=-1;return
+  }
+  if (s.prismOrder && s.stage===1 && s.route==='classic') {
+    if (s.wave===2) {
+      s.prismOrder.phase='aim'
+      // The pair approaches across the horizontal track; the caster starts on the diagonal.
+      spawn(s,'hound',4.9,5.55)
+      spawn(s,'hound',6.7,5.75)
+      spawn(s,'weaver',3.42,-1.65).cooldown=1.72
+      spawn(s,'brute',-8.4,-7.6)
+      spawn(s,'hex',8.1,-7.4)
+      s.between=-1
+      return
+    }
+    if (s.wave===3 && s.prismOrder.phase==='aim') s.prismOrder.phase='skipped'
   }
   kinds.forEach((kind,j)=>{
     if(kind==='stag'||kind==='matron'||kind==='orrery') return spawn(s,kind,0,-6.6)
@@ -309,9 +325,19 @@ function clear(s:State) {
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
-export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false, cartOrder=false, ferry=false, mooringOrder=false) {
+type Departure = { route:RouteId; commission?:'prism'|'mirrors'|'cart'; ferry?:boolean; moorings?:boolean }
+export function chooseRelic(s:State,k:string,destination:RouteId|Departure='classic',mirrorOrder=false, cartOrder=false, ferry=false, mooringOrder=false) {
+  const route=typeof destination==='string' ? destination : destination.route
+  if (typeof destination==='object') {
+    mirrorOrder=destination.commission==='mirrors'
+    cartOrder=destination.commission==='cart'
+    ferry=!!destination.ferry
+    mooringOrder=!!destination.moorings
+  }
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
   if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
+  if (s.stage===0 && route==='classic' && typeof destination==='object' && destination.commission==='prism')
+    s.prismOrder={phase:'accepted',rail:null,wolves:0,interrupted:false}
   if (s.stage === 0 && route === 'nest' && cartOrder) s.cartOrder = 'accepted'
   if (s.stage === 1 && s.cartOrder) delete s.cartOrder
   if (s.stage===1 && ferry && s.kit.owned.includes('antler')) {
@@ -342,6 +368,7 @@ export function step(s:State,i:Input,dt:number) {
   if (loaded && i.pressed) loaded.tap = true
   const recastKiln=!!(i.skill&&s.technique.kiln)
   const heavy=tickTechnique(s,i,dt,(e,n,interrupt)=>hurtEnemy(s,e,n,interrupt,undefined,'heavy'),formSignal(s))
+  if(s.prismOrder?.phase==='aim' && s.landmark) selectRail(s.prismOrder,s.landmark,p)
   if(i.nova&&p.novaCd===0)nova(s)
   if(p.dash>0){const ox=p.x,oz=p.z;p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt);brushBloom(s,ox,oz)}else{
     p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)
