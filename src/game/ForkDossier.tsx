@@ -34,7 +34,7 @@ export function ForkDossier({selected, owned, onPick, contract, onToggle, target
       <img src={itemArt(target)} width="48" height="48" alt=""/>
       <div><strong>{itemName(target)}</strong><span>{huntingStep(target, owned)}</span><p>{pairingHint(target, charm, trophy)}</p></div>
     </aside>}
-    <p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?'绕侧击破盾誓，沿旧路进入鹿王庭。':spec.line}</p>
+    <p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?'绕侧击破盾誓，前往第三地区。':spec.line}</p>
     {selected!=='classic' && <button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}>
       <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>
     </button>}

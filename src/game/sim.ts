@@ -1,3 +1,4 @@
+import { leaveDecoy, followDecoy } from './whistle'
 import { interruptRaven, moveRaven } from './ferry'
 import { ARMAMENTS, asElement, chillSpeed, onPrimary, shatter, type Signal } from './arsenal'
 import type { Contact, Effect, ElementId, FieldCue } from './types'
@@ -144,7 +145,7 @@ function nova(s:State) {
   for(const e of s.enemies)if(dist(p,e)<r+e.radius){ breakGuard(s,e,emitter(s));shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s));hurtEnemy(s,e,has(s,'sun')?81:54,true) }
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
 }
-function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;spoilPerfect(s);if(has(s,'mirrorstep'))s.technique.skillCd=0;plantBell(s);gainFocus(s,20);s.player.novaCd=0;s.player.riposte=3;s.player.cd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
+function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;leaveDecoy(s);spoilPerfect(s);if(has(s,'mirrorstep'))s.technique.skillCd=0;plantBell(s);gainFocus(s,20);s.player.novaCd=0;s.player.riposte=3;s.player.cd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
 function hurtPlayer(s:State,amount:number) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
@@ -201,6 +202,7 @@ function driveEnemies(s:State,dt:number,previous:V) {
       })
       continue
     }
+    if (s.kit.decoy && followDecoy(s,e,dt)) continue
     const p=s.cart ? skateTarget(s,e) : s.player
     const d=Math.max(.01,dist(e,p)),dx=(p.x-e.x)/d,dz=(p.z-e.z)/d;e.angle=Math.atan2(dx,dz)
     let speed=e.kind==='hound'?2.85:e.kind==='moth'?(d>3.3?2.7:0):e.kind==='weaver'?(d>7?1.8:d<4?-1:0):e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
@@ -309,6 +311,7 @@ export function step(s:State,i:Input,dt:number) {
   p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
   if(i.dash&&p.dashCd===0){s.bell.origin={x:p.x,z:p.z};if(s.element==='arc')s.arcReady=3;p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
+  if(s.kit.decoy && (s.kit.decoy.left-=dt)<=1e-8)delete s.kit.decoy
   tickSpoils(s,dt);tickBell(s,dt);tickShuttle(s,dt)
   s.terrainTone=s.stage===1&&s.route==='vault'&&!p.moving&&p.dash<=0&&routeGround('vault',p.x,p.z)==='glass'?Math.min(.36,s.terrainTone+dt):0
   if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n,angle)=>hurtEnemy(s,e,n,false,angle,'heavy'),cue)}
@@ -339,6 +342,7 @@ export function step(s:State,i:Input,dt:number) {
   s.enemies=s.enemies.filter(e=>e.hp>0)
   if (s.enemies.length === 0 || s.phase !== 'fight') {
     delete s.kit.antler
+    delete s.kit.decoy
     if (s.kit.active === 'antler' && s.between < 0) {
       for (const shot of s.shots) delete shot.antlerStamp
       s.fx = s.fx.filter(f => f.antlerCue !== 'antlerFall')

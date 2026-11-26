@@ -292,6 +292,13 @@ export class WorldView {
     if(f.cartCue){if(this.cartMeshes)paintCartCue(this.cartBrush,f,this.motion);return}
     if(f.mirrorCue){paintBreak(this.mirrorBrush,f,this.motion);return}
     if(f.lootModel){const w=f.lootModel,py=this.motion?.54+1.05*Math.sin(Math.min(1,u*1.5)*Math.PI*.5):1.29;this.trophies[w].put(frame(x,py,z,1.12,1.12,1.12,this.motion?u*.9:.32));this.glow(x,py,z,2.6,'#ffdb94',a*.69);return}
+    if(f.ferryCue){
+      if(f.ferryCue==='ravenLand')for(let j=0;j<6;j++){
+        const a=j*TAU/6,d=.29+(this.motion?f.age*2:.12)
+        this.forkBrush.stamp('plumage',f.x+Math.sin(a)*d,.14,f.z+Math.cos(a)*d,.22,.14,.36,a,.8,0,'#d8c7a4',1-f.age/f.life)
+      }
+      return
+    }
     if(f.forkCue){paintForkImpact(this.forkBrush,f,this.motion);return}
     if(k==='blast'&&f.bellCue){paintBellCue(this.bellBrush,f,this.motion);return}
     if(k==='blast'&&f.shuttleCue){paintShuttleCue(this.shuttleBrush,f,this.motion);return}
@@ -361,6 +368,12 @@ export class WorldView {
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
     if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
+    const decoy=s.kit.decoy
+    if(decoy){
+      const scale=Math.min(1,decoy.left*5)*.52, parts=this.actors.raven
+      for(const part of parts)part.put(frame(decoy.x,.02,decoy.z,scale,scale,scale,-.55),'#b5c3bd')
+      this.shadow(decoy.x,decoy.z,1.24,.89,-.55)
+    }
     const move=s.raven
     if (move && (move.phase==='wind'||move.phase==='fly')) {
       const start=move.phase==='fly'?s.enemies.find(e=>e.kind==='raven')??move.from:move.from
@@ -372,6 +385,10 @@ export class WorldView {
       if (sh.antlerShot && sh.primary) {
         this.antlerShard.put(frame(sh.x,y,sh.z,.59,.78,.59,a,1.3,0))
         this.glow(sh.x,y,sh.z,1.22,'#d0efdf',.55)
+      }
+      if(sh.ravenFeather){
+        this.forkBrush.stamp('plumage',sh.x,.70,sh.z,.38,.40,.79,a,.3,0,'#e6a079',1)
+        this.shadow(sh.x,sh.z,.40,.62,a);continue
       }
       if(!hostile&&(sh.wheel||sh.flourish)){
         paintForm(this.brush,flightMarks(sh,s.element,s.elapsed,this.motion))

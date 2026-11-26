@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test'
 import { chooseRelic, createRun, step } from './sim'
 import { blankInput } from './types'
 import { interruptRaven, moveRaven, ravenLanding } from './ferry'
+import { followDecoy, leaveDecoy } from './whistle'
+import { wearSpoil } from './spoils'
+import { addEntry, decodeBook } from './logbook'
 
 function terminal(unlocked=true) {
   const s=createRun('hunt',341)
@@ -53,5 +56,32 @@ test('low health relocks once and landing after interrupting flight opens a full
   tick(45);expect(s.raven?.phase).toBe('fly')
   interruptRaven(s.raven!);tick(30)
   expect(s.raven).toMatchObject({phase:'perch',left:1.5})
-  s.phase='lost';const at=s.raven?.left;ticks(s,10);expect(s.raven?.left).toBe(at)
+  s.phase='lost';const at=s.raven!.left;ticks(s,10);expect(s.raven?.left).toBe(at)
+})
+
+test('the whistle picks one eligible pursuer without cancelling a committed attack or changing aim',()=>{
+  const s=createRun('hunt',31)
+  s.kit.owned.push('whistle');wearSpoil(s,'whistle')
+  s.bell.origin={x:0,z:0}
+  const [locked,follower]=s.enemies
+  Object.assign(locked,{x:.8,z:0,wind:.3,stun:0})
+  Object.assign(follower,{x:2,z:0,wind:0,stun:0})
+  leaveDecoy(s)
+  expect(s.kit.decoy?.target).toBe(follower.id)
+  expect(followDecoy(s,locked,1/60)).toBe(false)
+  expect(followDecoy(s,follower,1/60)).toBe(true)
+  leaveDecoy(s);followDecoy(s,follower,1/60)
+  expect(s.kit.uses.whistle).toBe(1)
+  wearSpoil(s,null);expect(s.kit.decoy).toBeUndefined()
+  wearSpoil(s,'whistle');follower.elite=true;leaveDecoy(s)
+  expect(s.kit.decoy?.target).toBeNull();expect(s.kit.uses.whistle).toBe(1)
+})
+test('victory receipts survive journal truncation and distinguish ferry from legacy wins',()=>{
+  const legacy=decodeBook(JSON.stringify({runs:28,wins:1,fastest:120,embers:5,entries:[]}))
+  expect(legacy.courtWon).toBe(true);expect(legacy.ferryWon).toBe(false)
+  const s=terminal();s.phase='won'
+  let book=addEntry(legacy,s)
+  s.phase='lost';for(let i=0;i<27;i++)book=addEntry(book,s)
+  const reload=decodeBook(JSON.stringify(book))
+  expect(reload.ferryWon).toBe(true);expect(reload.entries.every(r=>!r.won)).toBe(true)
 })

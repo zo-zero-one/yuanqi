@@ -7,7 +7,7 @@ import * as now from '../src/game/sim'
 import { blankInput } from '../src/game/types'
 import type { State } from '../src/game/types'
 
-const antler=process.argv.includes('--antler'), cart=antler||process.argv.includes('--cart'), kiln=cart||process.argv.includes('--kiln'), plume=process.argv.includes('--plume'), base=antler?'a66a6d0':cart?'5aa7153':kiln?'5e06864':plume?'b475f87':'f9b2c10', root=join(import.meta.dir,'..'), tmp=mkdtempSync(join(tmpdir(),'yuanqi-mirror-'))
+const ferry=process.argv.includes('--ferry'), antler=ferry||process.argv.includes('--antler'), cart=antler||process.argv.includes('--cart'), kiln=cart||process.argv.includes('--kiln'), plume=process.argv.includes('--plume'), base=ferry?'f19c6e5':antler?'a66a6d0':cart?'5aa7153':kiln?'5e06864':plume?'b475f87':'f9b2c10', root=join(import.meta.dir,'..'), tmp=mkdtempSync(join(tmpdir(),'yuanqi-mirror-'))
 function git(args:string[]){const r=Bun.spawnSync(['git',...args],{cwd:root});if(!r.success)throw Error(r.stderr.toString());return r.stdout}
 try {
   const dir=join(tmp,'src/game');mkdirSync(dir,{recursive:true})
@@ -25,7 +25,7 @@ try {
         const comparable = { ...b, kit, bell, shuttle }
         const { bowSkill, ...prior } = comparable
         const { mirror, mirrorOrder, aidKills, ...unchanged } = prior
-        const equal = kiln ? isDeepStrictEqual(a, comparable) : bowSkill === 'starRain' && (plume
+        const equal = ferry ? isDeepStrictEqual(a,b) : kiln ? isDeepStrictEqual(a, comparable) : bowSkill === 'starRain' && (plume
           ? isDeepStrictEqual(a, prior) : mirror === null && !mirrorOrder && aidKills === 0 && isDeepStrictEqual(a, unchanged))
         if (!equal) throw Error(`Diverged: ${route}/${mode}/${frame}/${element}/${bowQ} tick ${n}`)
         checks++

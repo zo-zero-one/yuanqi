@@ -40,7 +40,7 @@ const controls = (frame:FrameId,tech:ReturnType<typeof skillFor>,kiln:boolean) =
   ['借敌招','战场机关','雾松：闪避穿过爆萤花，或引棘铃蛾的粉环扫过花心。祭坛：震荡敲响折星棱镜，或引织星司的十字裁线穿过它。每波可用一次，只伤敌人。'],
   ['Esc','暂停','调整节奏或返回营地。离开页面将自动暂停。'],
 ]
-type Panel = null | 'guide' | 'journal' | 'mode' | 'atlas' | 'forge' | 'cabinet' | SpoilRoute | number
+type Panel = null | 'guide' | 'journal' | 'mode' | 'atlas' | 'forge' | 'cabinet' | 'ferry' | SpoilRoute | number
 function Sigil({small=false}:{small?:boolean}) {return <svg className={small?'ew-sigil small':'ew-sigil'} viewBox="0 0 58 62" fill="none" aria-hidden="true"><path d="M29 3 23 15l2 11L12 18 4 6l3 18 12 11-16-5 9 13 12 6 5 11 5-11 12-6 9-13-16 5 12-11 3-18-8 12-13 8 2-11z" fill="currentColor"/><path d="m29 31-6 8 6 13 6-13z" fill="#172022"/><path d="m29 34-3 6 3 6 3-6z" fill="#ee7650"/></svg>}
 function Eyebrow({children}:{children:React.ReactNode}){return <div className="ew-eyebrow"><i/>{children}</div>}
 const modeTitle=(m:Mode)=>m==='hunt'?'标准狩猎':'梦魇狩猎'
@@ -61,14 +61,15 @@ export default function Camp() {
     return matched
   }, [])
   useEffect(() => {
-    if (book.wins > 0) spoilsVault.recognizeWins(book.wins)
+    if (book.courtWon) spoilsVault.grantFinale('antler')
+    if (book.ferryWon) spoilsVault.grantFinale('whistle')
     setTarget(currentTarget())
     const changed = (e: StorageEvent) => {
       if (e.key === null || [HUNT_KEY, CHARM_KEY, SPOILS_KEY].includes(e.key)) setTarget(currentTarget())
     }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
-  }, [book.wins])
+  }, [book.courtWon,book.ferryWon])
   useEffect(()=>{muteSound(muted)},[muted])
   useEffect(()=>{const change=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change)},[])
   useEffect(()=>{const d=dialog.current;if(!d)return;if(panel!==null&&!d.open)d.showModal();if(panel===null&&d.open)d.close()},[panel])
@@ -84,9 +85,10 @@ export default function Camp() {
   }
   function start(){unlockSound();sound('select');setPanel(null);setPlay(true)}
   function finish(s:State){const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)
-    if (s.phase !== 'won' || s.ferry) return false
-    const fresh = !spoilsVault.read().owned.includes('antler')
-    spoilsVault.recognizeWins(next.wins)
+    if (s.phase !== 'won') return false
+    const prize=s.ferry?'whistle':'antler'
+    const fresh = !spoilsVault.read().owned.includes(prize)
+    spoilsVault.grantFinale(prize)
     return fresh
   }
   async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
@@ -110,10 +112,11 @@ export default function Camp() {
     <dialog ref={dialog} className="ew-dialog" onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null)}} aria-labelledby="ew-dialog-title"><div className={'ew-sheet '+(region?'region':'')}><button onClick={()=>open(null)} className="ew-close" aria-label="关闭"><X size={19}/></button>
       {panel==='cabinet'&&<><div className="ew-armory"><h2 id="ew-dialog-title">猎装藏柜</h2><GearCabinets expanded target={target} onMark={mark}/></div><button type="button" className="ew-link-btn" onClick={()=>open(null)}><Tent size={16}/>返回营地</button></>}
       {panel==='forge'&&<Armory target={target} onMark={mark} current={element} currentFrame={frame} currentBowSkill={bowSkill} currentWheelSkill={wheelSkill} equip={equip} cancel={()=>open(null)}/>}
-      {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>雾松清场后先选去向，再领遗物。经典祭坛追星织梭，两座领地各有两件永久装备。密室可额外接受「碎镜围猎」：领主战近台震荡可拆镜，也可诱双轨压碎镜面、走中缝蓄力反击。普通密室掉落相同，最终都挑战霜冠鹿王。</div><div className="ew-control-list">{controls(frame,tech,kiln).map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：左侧摇杆移动。点按「{frame==='bow'?'射击':'掷环'}」打三拍，长按蓄满后松手打出重击。轻点「武技」发动{tech.skill}；{kiln?'看到「回收」再点同一按钮引月，不点则自动合炉。有炉时优先收轮，无炉时才用「反击」。':'完美闪避后，同一按钮变为「反击」。'}猎印蓄满后轻点释放终式。</small></>:<div className="ew-relics">{Object.values(RELICS).map(r=>{const Icon=({split:Footprints,pierce:Crosshair,rapid:Wind,nova:Flame,dash:Compass,heart:Shield})[r.icon];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}
+      {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>雾松清场后先选去向，再领遗物。经典祭坛追星织梭，两座领地各有两件永久装备。密室可额外接受「碎镜围猎」：领主战近台震荡可拆镜，也可诱双轨压碎镜面、走中缝蓄力反击。普通密室掉落相同，鹿王首胜后还可改走渡口。</div><div className="ew-control-list">{controls(frame,tech,kiln).map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：左侧摇杆移动。点按「{frame==='bow'?'射击':'掷环'}」打三拍，长按蓄满后松手打出重击。轻点「武技」发动{tech.skill}；{kiln?'看到「回收」再点同一按钮引月，不点则自动合炉。有炉时优先收轮，无炉时才用「反击」。':'完美闪避后，同一按钮变为「反击」。'}猎印蓄满后轻点释放终式。</small></>:<div className="ew-relics">{Object.values(RELICS).map(r=>{const Icon=({split:Footprints,pierce:Crosshair,rapid:Wind,nova:Flame,dash:Compass,heart:Shield})[r.icon];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}
       {panel==='journal'&&<><Eyebrow>EXPEDITION LOG</Eyebrow><h2 id="ew-dialog-title">远征记录</h2><div className="ew-stats">{[[Flag,'出征',book.runs],[Trophy,'胜利',book.wins],[Clock3,'最快通关',book.fastest?duration(book.fastest):'—']].map(([I,label,value])=>{const Icon=I as typeof Flag;return <div key={String(label)}><Icon/><strong>{String(value)}</strong><small>{String(label)}</small></div>})}</div>{!book.entries.length?<div className="ew-empty"><History/><h3>第一页，留给你的远征。</h3><p>完成一次狩猎后，胜负、用时和战果会记在这里。</p><button className="ew-link-btn" onClick={start}>踏入雾松哨境 <ArrowRight size={16}/></button></div>:<div className="ew-log">{book.entries.map((r,i)=><div key={r.date+'-'+i}><span className={r.won?'won':'lost'}>{r.won?<Trophy size={16}/>:<Flag size={16}/>}</span><span><strong>{r.won?'狩猎成功':'远征失利'} · {routeStage(r.stage,r.hunt?.route,r.ferry).name}</strong><small>{new Date(r.date).toLocaleDateString('zh-CN')}　{modeTitle(r.mode)}</small><small className="ew-journal-kit">{entryWeapon(r)}{r.hunt&&` · ${huntLabel(r.hunt)}`}{r.mastery&&` · 反应 ${r.mastery.procs} / 点灯 ${r.mastery.beacons} / 破盾 ${r.mastery.breaks}`}{r.arts!==undefined&&` / 终式 ${r.arts}`}</small></span><span>{r.kills} 击败<br/><small>{duration(r.time)}</small></span></div>)}</div>}</>}
       {panel==='mode'&&<><Eyebrow>EXPEDITION CONTRACT</Eyebrow><h2 id="ew-dialog-title">选择狩猎难度</h2><p className="ew-lead">同一条远征路线，两种应战节奏。</p><div className="ew-modes">{(['hunt','nightmare'] as const).map(m=><button key={m} onClick={()=>{setMode(m);savePref('mode',m);open(null)}} className={mode===m?'selected':''}>{m==='hunt'?<Shield/>:<Moon/>}<span><small>{m==='hunt'?'THE HUNT':'NIGHTMARE'}</small><strong>{modeTitle(m)}</strong><p>{m==='hunt'?'标准敌人强度与预警时间，适合首次出征。':'敌人更坚韧、伤害更高，留给闪避的时间更短。'}</p></span>{mode===m?<Check size={18}/>:<ChevronRight size={16}/>}</button>)}</div></>}
-      {panel==='atlas'&&<><Eyebrow>FRONTIER ATLAS</Eyebrow><h2 id="ew-dialog-title">苍青边境图鉴</h2><p className="ew-lead">雾松之后可走经典祭坛，也可为想要的装备改道。所有路线最后都通往鹿王庭。</p><div className="ew-index">{STAGES.map((st,i)=><button key={st.en} onClick={()=>open(i)}><img src={`/art/chapter-${i+1}.webp`} alt=""/><span><small>CHAPTER 0{i+1}</small><strong>{st.name}</strong></span><ChevronRight size={18}/></button>)}{hunts.map(r=><button key={r} onClick={()=>open(r)}><img src={`/art/route-${r}.webp`} alt=""/><span><small>CHAPTER 02 · 分岔领地</small><strong>{FORKS[r].name}</strong></span><ChevronRight size={18}/></button>)}</div></>}
+      {panel==='atlas'&&<><Eyebrow>FRONTIER ATLAS</Eyebrow><h2 id="ew-dialog-title">苍青边境图鉴</h2><p className="ew-lead">雾松之后可走经典祭坛，也可为想要的装备改道。鹿王首胜后，第二次择物时也可改去灰烬渡口。</p><div className="ew-index">{STAGES.map((st,i)=><button key={st.en} onClick={()=>open(i)}><img src={`/art/chapter-${i+1}.webp`} alt=""/><span><small>CHAPTER 0{i+1}</small><strong>{st.name}</strong></span><ChevronRight size={18}/></button>)}<button onClick={()=>open('ferry')}><img src="/art/ash-ferry.webp" alt=""/><span><small>CHAPTER 03 · 首胜后开放</small><strong>灰烬渡口</strong></span><ChevronRight size={18}/></button>{hunts.map(r=><button key={r} onClick={()=>open(r)}><img src={`/art/route-${r}.webp`} alt=""/><span><small>CHAPTER 02 · 分岔领地</small><strong>{FORKS[r].name}</strong></span><ChevronRight size={18}/></button>)}</div></>}
+      {panel==='ferry'&&<><img className="ew-fork-panorama" src="/art/ash-ferry.webp" alt="芦岸间的旧渡船"/><h2 id="ew-dialog-title">灰烬渡口</h2><p className="ew-lead">鹿王首胜后，在第二处择物时选渡口。看伏翼认飞路，双爪抓木时还击。半血后留意单爪点地的第二掠。</p><p>渡火鸦首胜 · 余羽哨。完闪留下诱饵，引开附近一名追兵。</p><button className="ew-link-btn" onClick={()=>open('atlas')}>返回图鉴</button></>}
       {(panel==='nest'||panel==='vault')&&<><HuntProfile route={panel}/><button className="ew-link-btn" onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button></>}
       {typeof panel==='number'&&region&&<><div className="ew-region-art" style={{backgroundImage:`url('/art/chapter-${panel+1}.webp')`}}/><div className="ew-region-body"><Eyebrow>CHAPTER 0{panel+1} / {STAGES[panel].en}</Eyebrow><h2 id="ew-dialog-title">{STAGES[panel].name}</h2><p className="ew-lead">{region.bio}</p><div className="ew-dossier"><span><Swords/>区域威胁</span><p>{region.threat}</p><span><Compass/>猎人笔记</span><p>{region.tactic}</p>{panel===2&&<><span>首胜战利品</span><p>霜角扣。蓄满命中打落霜角，绕侧拾起，下一次点射或掷环就是重击。</p></>}</div><div className="ew-region-nav"><button onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button><button onClick={()=>open((panel+1)%3)}>下一区域 <ArrowRight size={15}/></button></div></div></>}
     </div></dialog>

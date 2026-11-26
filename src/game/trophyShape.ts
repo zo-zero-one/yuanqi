@@ -1,8 +1,8 @@
 import { Brush, type Pt } from './art'
 import type { SpoilId } from './spoils'
 
-export const trophyIds: SpoilId[] = ['plume','shell','lens','facetguard','antler']
-export const trophyMount:Record<SpoilId,[number,number,number,number]>={plume:[-.31,1.07,-.15,.46],shell:[0,.88,.23,.62],lens:[.13,1.49,.28,.36],facetguard:[.34,1.05,.01,.59],antler:[.39,.96,.44,.52]}
+export const trophyIds: SpoilId[] = ['plume','shell','lens','facetguard','antler','whistle']
+export const trophyMount:Record<SpoilId,[number,number,number,number]>={whistle:[.34,.85,.18,.61],plume:[-.31,1.07,-.15,.46],shell:[0,.88,.23,.62],lens:[.13,1.49,.28,.36],facetguard:[.34,1.05,.01,.59],antler:[.39,.96,.44,.52]}
 const brass='#b2834d',rim='#f5cd79',jade='#579a85',dark='#31474a',silver='#b6cbd9',indigo='#49445e',amethyst='#9f8ed3',ice='#c6eff5'
 function antlerBranch(b: Brush) {
   const root: Pt = [-.1,-.10,.10], joint: Pt = [.02,.22,.06], bend: Pt = [.28,.45,.02]
@@ -21,7 +21,13 @@ export function antlerShardShape() {
   return b.bake()
 }
 export function trophyShape(id:SpoilId){const b=new Brush(),gem=(p:Pt,s:Pt,c:string,rot:Pt=[0,0,0])=>b.solid('gem',p,s,c,rot)
-  if (id === 'antler') {
+  if (id === 'whistle') {
+    b.stick([-.22,-.44,0],[.22,.48,.04],.15,.10,'#ddbe98',9)
+    b.stick([-.16,-.30,0],[-.12,-.21,0],.173,.17,brass,9)
+    for(let j=0;j<3;j++) gem([-.05+.08*j,-.08+.16*j,.13],[.053,.068,.02],dark)
+    b.stick([.16,.46,0],[.40,.34,0],.045,.033,'#9c7351')
+    for(let i=0;i<3;i++)gem([.34+i*.09,.10-i*.08,0],[.095,.28,.05],i===1?'#acb6b1':'#596872',[0,0,i*.20-.20])
+  } else if (id === 'antler') {
     const loop = (n: number): Pt => {
       const a = n * Math.PI / 8
       return [.30 * Math.cos(a), -.35 + .26 * Math.sin(a), .04]

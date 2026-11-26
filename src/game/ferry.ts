@@ -5,6 +5,10 @@ export const FERRY = {
   line: '看芦絮认落点，侧移避开渡火鸦的飞路。',
 } as const
 export const RAVEN = { wind: .9, secondWind: .75, flight: .5, recover: 1.5, fan: .8, walk: .65, width: .95 }
+export type FerryCue = 'ravenWind'|'ravenRush'|'ravenLand'|'ravenFan'|'decoyCall'
+export function ferryCue(s:State,at:V,cue:FerryCue) {
+  s.fx.push({id:++s.serial,kind:'blast',x:at.x,z:at.z,size:1,age:0,life:.36,ferryCue:cue})
+}
 export type RavenPhase = 'wind' | 'fly' | 'perch' | 'fan' | 'walk'
 export type RavenMove = {
   phase: RavenPhase; left: number; from: V; to: V; double: boolean; second: boolean; touched: boolean
@@ -32,6 +36,7 @@ export function ravenLanding(from:V, hunter:V):V {
   return {x:from.x+dx*length, z:from.z+dz*length}
 }
 function lock(s:State,e:Entity,double:boolean,second:boolean):RavenMove {
+  ferryCue(s,e,'ravenWind')
   const from = position(e), to = ravenLanding(from,s.player)
   e.angle = Math.atan2(to.x-from.x,to.z-from.z)
   return { phase:'wind', left:(second?RAVEN.secondWind:RAVEN.wind)*(s.mode==='nightmare'?.85:1),
@@ -65,15 +70,16 @@ export function moveRaven(s:State,e:Entity,prev:V,dt:number,hit:()=>void,feather
   }
   if (m.left>1e-8) return
   switch (m.phase) {
-    case 'wind': m.phase='fly'; m.left=RAVEN.flight; break
+    case 'wind': ferryCue(s,e,'ravenRush'); m.phase='fly'; m.left=RAVEN.flight; break
     case 'fly':
       if (m.double && !m.second) s.raven=lock(s,e,true,true)
-      else perch(m)
+      else { perch(m); ferryCue(s,e,'ravenLand') }
       break
     case 'perch':
       m.phase='fan'; m.left=RAVEN.fan*(s.mode==='nightmare'?.85:1)
       e.angle=Math.atan2(s.player.x-e.x,s.player.z-e.z); break
     case 'fan':
+      ferryCue(s,e,'ravenFan')
       for(const offset of [-1,0,1]) feather(e.angle+offset*Math.PI/10)
       m.phase='walk'; m.left=RAVEN.walk; break
     case 'walk':
