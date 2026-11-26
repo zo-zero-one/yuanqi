@@ -52,7 +52,7 @@
 ## 本轮验收结果
 
 - **默认猎弩。** 种子 `1026550180` 的雾松开局，贴车射击并截停一条会撞车的俯冲，满两格车壳送达。用同一浏览器档案依次完成猎弩送达、破壳、清场未送达、撤回委托四局，领到披扣、心甲、两次重复补偿。每局两次择物、击败鹿王，刷新后核对胜局数。
-- **默认环刃。** 同种子从空档出发。390×844 模拟触屏以摇杆和掷环同时操作，离车后停下，观察到扑车和扑猎人两种锁定、一次真实破甲和一次擦边落空，回车后以 1/2 壳送达。暂停冻结当前车位。静音和减动态下仍有冲线、缺甲与结果提示。真人偏好和实体设备性能待测。
+- **默认环刃。** 同种子从空档出发。390×844、320×700、844×390 三种模拟触屏以摇杆和掷环同时操作，离车后停下，观察到扑车和扑猎人两种锁定、一次真实破甲和一次擦边落空，回车后以 1/2 壳送达。暂停冻结当前车位。静音和减动态下仍有冲线、缺甲与结果提示。真人偏好和实体设备性能待测。
 - **规则与旧路线。** `bun run check`、`bun run build`、含四项 WebGL 开关的 193 项自动化测试通过。新用例涵盖同拍破壳优先、失守只结算一次、打断／死去的出招者、暂停、真实几何与音效路由。`bun scripts/compare_mirror_baseline.ts --cart` 在 96 次远征中比对 238,117 个固定步；基线为 `5aa7153`。岔路七局、碎镜六组生产包回归通过。
 
-复现护送用 `python3 scripts/browser_cart.py --shots /tmp/cart-shots`；录制用 `python3 scripts/browser_cart.py --cases bow wheel broken --frames /tmp/cart-frames`。无声短片以每 0.1 游戏秒取一帧、每秒十帧播放，左侧为完整生产包画面，右侧为同帧局部放大。[实机短片](firefly-cart.mp4) · [四种战斗反馈](firefly-cart.webp)
+复现护送用 `python3 scripts/browser_cart.py --shots /tmp/cart-shots`。窄屏与横屏分别用 `--cases wheel --touch-size 320x700` 和 `--cases wheel --touch-size 844x390`，脚本在护送中检查六个操作区与战术栏的位置。录制用 `python3 scripts/browser_cart.py --cases bow wheel broken --frames /tmp/cart-frames`。无声短片以每 0.1 游戏秒取一帧、每秒十帧播放，左侧为完整生产包画面，右侧为同帧局部放大。[实机短片](firefly-cart.mp4) · [四种战斗反馈](firefly-cart.webp)

@@ -15,6 +15,22 @@ CART = """() => {
 }"""
 
 
+def check_touch_layout(page):
+    # Use the visible HUD and control hit boxes in the actual escort wave.
+    rects=page.evaluate("""() => Object.fromEntries(
+      [...document.querySelectorAll('[data-control], .ew-objective')].filter(e=>
+        e.dataset.control!=='world' && e.getClientRects().length
+      ).map(e=>[e.dataset.control || 'objective',e.getBoundingClientRect().toJSON()]))""")
+    width,height=page.viewport_size['width'],page.viewport_size['height']
+    names=['objective','stick','attack','skill','dash','nova','ultimate']
+    for i,name in enumerate(names):
+        a=rects[name]
+        assert a['x']>=-1 and a['y']>=-1 and a['right']<=width+1 and a['bottom']<=height+1, (name,a,width,height)
+        for other in names[i+1:]:
+            b=rects[other]
+            assert min(a['right'],b['right'])<=max(a['left'],b['left'])+1 or min(a['bottom'],b['bottom'])<=max(a['top'],b['top'])+1,(name,other,a,b)
+
+
 def run_case(ctx, case, shots, frames, errors):
     page = load(ctx, errors)
     touch = case == 'wheel'
@@ -101,6 +117,7 @@ def run_case(ctx, case, shots, frames, errors):
             assert not data
         if data and data['cart']=='active':
             visiting += 1
+            if touch and visiting==1: check_touch_layout(page)
             n = 6
             progress = int(data['progress'])
             moving = data['moving']=='true'
@@ -187,10 +204,12 @@ if __name__=='__main__':
     parser.add_argument('--cases',nargs='+',choices=['cancel','bow','wheel','broken','late'],default=['bow','broken','late','cancel','wheel'])
     parser.add_argument('--shots',type=Path)
     parser.add_argument('--frames',type=Path,help='Capture the escort wave at 10 game frames per second')
+    parser.add_argument('--touch-size',choices=['390x844','320x700','844x390'],default='390x844')
     args=parser.parse_args()
+    width,height=map(int,args.touch_size.split('x'))
     with sync_playwright() as pw:
         with pw.chromium.launch(args=['--enable-unsafe-swiftshader']) as browser:
             desktop=browser.new_context(viewport={'width':1040,'height':680},locale='zh-CN')
-            mobile=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,locale='zh-CN',reduced_motion='reduce')
+            mobile=browser.new_context(viewport={'width':width,'height':height},is_mobile=True,has_touch=True,locale='zh-CN',reduced_motion='reduce')
             for case in args.cases:
                 run_case(mobile if case=='wheel' else desktop,case,args.shots,args.frames,[])

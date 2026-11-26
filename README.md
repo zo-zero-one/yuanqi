@@ -117,7 +117,7 @@ python scripts/browser_fork.py
 - `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
 - `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。
 - `browser_kiln.py --expedition`：旧档、工坊确认／取消、失焦以外的手动暂停、三屏双指、两难度三元素、禁存储重试，以及铸轮经典路线通关。`browser_kiln_book.py --shots 目录 --frames 目录`：同一局实打两种猎谱、检查闪避刷新并导出正常动态画面；无实机钩子。
-- `python3 scripts/browser_cart.py` 从营地实打普通巢穴与护送，复核猎弩迎击、双指环刃离车再送达、破壳、清场未送达、巢母收藏及鹿王战绩。`--shots 目录` 导出局内画面，`--frames 目录` 保存护送的连续帧。
+- `python3 scripts/browser_cart.py` 从营地实打普通巢穴与护送，复核猎弩迎击、双指环刃离车再送达、破壳、清场未送达、巢母收藏及鹿王战绩。`--shots 目录` 导出局内画面，`--frames 目录` 保存护送的连续帧。`--cases wheel --touch-size 320x700` 或 `844x390` 可复测窄屏和横屏。
 - 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 YUANQI_PLUME_WEBGL=1 YUANQI_KILN_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
 
 | 位置 | 职责 |
