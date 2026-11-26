@@ -13,7 +13,7 @@ function huntRecord(x:unknown):HuntRecord|undefined {
   return {route:v.route,lord:v.lord,used:Number(v.used),find:typeof v.find==='string'&&Object.hasOwn(SPOILS,v.find)?v.find as SpoilId:undefined}
 }
 export function huntLabel(h:HuntRecord){return [FORKS[h.route].name,h.lord&&'领主已讨伐',h.find&&`获${SPOILS[h.find].name}`,h.used>0&&`战利品触发 ${h.used} 次`].filter(Boolean).join(' · ')}
-export interface Entry { date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[]; element?:ElementId; frame?:FrameId; unknownFrame?:true; mastery?:Mastery; arts?:number; hunt?:HuntRecord }
+export interface Entry { ferry?:true; date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[]; element?:ElementId; frame?:FrameId; unknownFrame?:true; mastery?:Mastery; arts?:number; hunt?:HuntRecord }
 export interface Book { runs:number; wins:number; embers:number; fastest:number; entries:Entry[] }
 const key='emberward.log.v1'
 const nonneg=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0
@@ -40,7 +40,7 @@ export function decodeBook(raw:string|null):Book {
 export function loadBook():Book{try{return decodeBook(localStorage.getItem(key))}catch{return emptyBook()}}
 export function addEntry(book:Book,s:State):Book {
   if(s.phase!=='won'&&s.phase!=='lost')return book
-  const won=s.phase==='won',row:Entry={date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics],hunt:s.stage>0?{route:s.route,lord:s.kit.serial>0,find:s.kit.last??undefined,used:s.kit.procs}:undefined,element:s.element,frame:s.frame,arts:s.art.uses,mastery:{...s.mastery}}
+  const won=s.phase==='won',row:Entry={...(s.ferry?{ferry:true as const}:{}),date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics],hunt:s.stage>0?{route:s.route,lord:s.kit.serial>0,find:s.kit.last??undefined,used:s.kit.procs}:undefined,element:s.element,frame:s.frame,arts:s.art.uses,mastery:{...s.mastery}}
   const next={runs:book.runs+1,wins:book.wins+Number(won),embers:book.embers+s.embers,fastest:won&&(!book.fastest||s.elapsed<book.fastest)?s.elapsed:book.fastest,entries:[row,...book.entries].slice(0,25)}
   try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next
 }

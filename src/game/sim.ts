@@ -1,3 +1,4 @@
+import { interruptRaven, moveRaven } from './ferry'
 import { ARMAMENTS, asElement, chillSpeed, onPrimary, shatter, type Signal } from './arsenal'
 import type { Contact, Effect, ElementId, FieldCue } from './types'
 import { LIMIT, type Drop, type Entity, type Foe, type FX, type Input, type Mode, type Shot, type State, type V, type Warning } from './types'
@@ -41,8 +42,8 @@ const rooms: Foe[][][] = [
   [['brute','weaver','hound','hound','hex'],['hex','brute','hound','weaver','hound'],['brute','hound','weaver','brute','hound','hex']],
   [['stag']],
 ]
-const hp: Record<Foe,number> = { skate:68,cantor:84,matron:580,orrery:640,hound: 58, hex: 72, brute: 145, stag: 1150, moth: 61, weaver: 82 }
-const radius: Record<Foe,number> = { skate:.56,cantor:.58,matron:1.18,orrery:1.13,hound: .52, hex: .57, brute: .84, stag: 1.17, moth: .57, weaver: .62 }
+const hp: Record<Foe,number> = { raven:960,skate:68,cantor:84,matron:580,orrery:640,hound: 58, hex: 72, brute: 145, stag: 1150, moth: 61, weaver: 82 }
+const radius: Record<Foe,number> = { raven:1.05,skate:.56,cantor:.58,matron:1.18,orrery:1.13,hound: .52, hex: .57, brute: .84, stag: 1.17, moth: .57, weaver: .62 }
 const clamp = (n:number) => Math.max(-LIMIT, Math.min(LIMIT,n))
 const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
 const id = (s:State) => ++s.serial
@@ -62,6 +63,9 @@ function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6);return e
 }
 function wave(s:State) {
+  if (s.stage===2 && s.ferry) {
+    s.wave++; spawn(s,'raven',0,-6.6); s.between=-1; return
+  }
   if (s.cart) delete s.cart
   s.landmark=landmarkFor(s.stage===1&&s.route==='nest'?0:s.stage)
   const waves=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage]
@@ -121,8 +125,10 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
   if(e.hp<=0)return
   e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone,...(source?{[source]:true}:{})}
   if (s.cart && e.kind==='skate' && (interrupt || e.hp===0)) interceptCartDive(s,e.id)
-  if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
+  if(interrupt && e.kind==='raven' && s.raven) interruptRaven(s.raven)
+  else if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
+  if (e.kind==='raven') { delete s.raven; s.shots=s.shots.filter(shot=>!shot.ravenFeather) }
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
   s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);effect(s,'kill',e,e.radius*1.7,undefined,.55)
   if(e.kind==='matron'&&s.stage===1&&s.route==='nest')awardSpoil(s,'nest');if(e.kind==='orrery'&&s.stage===1&&s.route==='vault')awardSpoil(s,'vault')
@@ -143,7 +149,7 @@ function hurtPlayer(s:State,amount:number) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
   const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
-  if(p.hp===0){s.phase='lost';delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
+  if(p.hp===0){s.phase='lost';delete s.raven;delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
@@ -185,10 +191,16 @@ function act(s:State,e:Entity,d:number,p:V) {
   }
   e.turn++
 }
-function driveEnemies(s:State,dt:number) {
+function driveEnemies(s:State,dt:number,previous:V) {
   for(const e of s.enemies) {
     if(e.hp<=0)continue;turnGuard(e,s,dt);e.chill=Math.max(0,e.chill-dt);e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
     if(e.stun>0||e.wind>0)continue
+    if (e.kind==='raven') {
+      moveRaven(s,e,previous,dt,()=>hurtPlayer(s,22),angle=>{
+        shoot(s,e,angle,6,12,true).ravenFeather=true
+      })
+      continue
+    }
     const p=s.cart ? skateTarget(s,e) : s.player
     const d=Math.max(.01,dist(e,p)),dx=(p.x-e.x)/d,dz=(p.z-e.z)/d;e.angle=Math.atan2(dx,dz)
     let speed=e.kind==='hound'?2.85:e.kind==='moth'?(d>3.3?2.7:0):e.kind==='weaver'?(d>7?1.8:d<4?-1:0):e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
@@ -279,11 +291,12 @@ function clear(s:State) {
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
-export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false, cartOrder=false) {
+export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false, cartOrder=false, ferry=false) {
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
   if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
   if (s.stage === 0 && route === 'nest' && cartOrder) s.cartOrder = 'accepted'
   if (s.stage === 1 && s.cartOrder) delete s.cartOrder
+  if (s.stage===1 && ferry && s.kit.owned.includes('antler')) s.ferry=true
   if(k==='huskheart')s.honeyWard=true
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
@@ -300,6 +313,7 @@ export function step(s:State,i:Input,dt:number) {
   s.terrainTone=s.stage===1&&s.route==='vault'&&!p.moving&&p.dash<=0&&routeGround('vault',p.x,p.z)==='glass'?Math.min(.36,s.terrainTone+dt):0
   if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n,angle)=>hurtEnemy(s,e,n,false,angle,'heavy'),cue)}
   if(s.terrainTone>=.35&&i.fire&&!i.released)s.technique.held=Math.min(FORM_RULES.charge,s.technique.held+dt*.65)
+  const beforeFlight = s.ferry ? {x:p.x,z:p.z} : p
   const fallenFrom = s.kit.antler?.phase === 'fallen' ? { x: p.x, z: p.z } : null
   const loaded = s.kit.antler?.phase === 'loaded' ? s.kit.antler : null
   if (loaded && i.pressed) loaded.tap = true
@@ -321,7 +335,7 @@ export function step(s:State,i:Input,dt:number) {
   if(s.technique.kiln)resolveKiln(s,dt,recastKiln,(e,n)=>hurtEnemy(s,e,n,false,undefined,'light','kiln'))
   if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy','plume'))
   if (s.cart) moveCart(s, dt)
-  tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
+  tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt,beforeFlight);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
   if (s.enemies.length === 0 || s.phase !== 'fight') {
     delete s.kit.antler

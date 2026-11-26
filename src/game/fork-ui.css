@@ -19,3 +19,8 @@
 .ew-fork-target span,.ew-fork-target p,.ew-hunt-result{font:12px/1.55 system-ui;color:#d6e0cf}
 .ew-fork-target p{margin:3px 0 0;color:#bdd3c5}
 .ew-hunt-result{margin:8px 0;padding:6px 9px;border-left:2px solid #9ac3ab;background:#263e34}
+
+.ew-finales { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+.ew-finales button { display:grid; gap:4px; text-align:left; padding:11px; color:#dedbc8; background:#263533; border:1px solid #65746a; }
+.ew-finales button[aria-pressed=true] { border-color:#d8bc80; background:#36453d; }
+.ew-finales small { font-size:12px; color:#d4cbb2; }

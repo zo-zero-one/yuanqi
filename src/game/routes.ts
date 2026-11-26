@@ -1,5 +1,7 @@
 import { STAGES, type Foe, type State, type V, type Warning } from './types'
 
+import { FERRY } from './ferry'
+
 export type RouteId = 'classic'|'nest'|'vault'
 export type ForkCue = 'husks'|'wingbeat'|'geode'|'press'|'swoop'|'facet'|'plume'|'shell'|'lens'|'facetguard'
 export const FORKS = {
@@ -7,14 +9,14 @@ export const FORKS = {
   nest:{name:'棘羽巢穴',en:'THE AMBER ROOST',tag:'棘羽群',line:'借蜜洼拖住掠翅，从巢母振翅的内圈反击。',boss:'琥珀巢母',loot:'蜕羽披扣 / 蜜壳心甲'},
   vault:{name:'沉星密室',en:'THE SUNKEN ORRERY',tag:'星织会',line:'占折光台蓄力，穿过沉重晶压之间的空隙。',boss:'碎曜仪主',loot:'折曜目镜 / 碎镜肩铠'},
 } as const
-export const routeStage=(stage:number,route:RouteId='classic')=>stage===1?FORKS[route]:STAGES[stage]??STAGES[0]
+export const routeStage=(stage:number,route:RouteId='classic',ferry=false)=>stage===2&&ferry?FERRY:stage===1?FORKS[route]:STAGES[stage]??STAGES[0]
 export const routeWaves:Record<'nest'|'vault',Foe[][]>={
   nest:[['skate','moth','hound','skate'],['skate','brute','moth','hound','skate'],['matron','skate']],
   vault:[['cantor','hound','weaver','brute'],['weaver','cantor','hound','brute','cantor'],['orrery','cantor']],
 }
 export const GROUND_PATCHES:Record<RouteId,(V & {r:number})[]>={classic:[],nest:[{x:-4.4,z:1,r:2.55},{x:3.7,z:-3.8,r:2.1}],vault:[{x:-4.8,z:-1.9,r:2.15},{x:4,z:3.9,r:2.1}]}
 export function routeGround(route:RouteId,x:number,z:number){return GROUND_PATCHES[route].some(p=>(p.x-x)**2+(p.z-z)**2<=p.r*p.r)?route==='nest'?'resin':'glass':null}
-export const isLord=(k:Foe)=>k==='matron'||k==='orrery'||k==='stag'
+export const isLord=(k:Foe)=>k==='matron'||k==='orrery'||k==='stag'||k==='raven'
 export const isTerritory=(s:State)=>s.stage===1&&s.route!=='classic'
 type AttackCue=Extract<ForkCue,'husks'|'wingbeat'|'geode'|'press'|'swoop'|'facet'>
 type Mark=V & {shape:Warning['shape'];pattern:AttackCue;radius:number;length:number;wind:number;damage:number;angle:number;inner?:number}
