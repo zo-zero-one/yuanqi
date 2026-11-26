@@ -27,3 +27,7 @@
 .ew-finales [data-finale=court] { background-image:linear-gradient(90deg,#102422e6,#172727ad),url(/art/chapter-3.webp); }
 .ew-finales [data-finale=ferry] { background-position:center 49%; text-shadow:0 1px 3px #10191f; background-image:linear-gradient(90deg,#101c27ee 0%,#172632a8 42%,#1b2e3a25 72%),url(/art/ash-ferry.webp); }
 .ew-finales small { font-size:12px; color:#d4cbb2; }
+
+.ew-mooring-order { display:flex; align-items:center; gap:.7rem; padding:.65rem .8rem; color:#e3dcc6; background:#263532; text-align:left; font:13px/1.55 system-ui; }
+.ew-mooring-order input { accent-color:#d8bc80; flex:none; }
+.ew-objective [data-moorings] { color:#f2d4a2; }

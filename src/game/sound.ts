@@ -59,6 +59,7 @@ export function sound(c:Cue) {
     case 'ravenRush': rush(.25,850,.24);break
     case 'ravenLand': note(188,67,.10,.15,'triangle');note(137,62,.11,.12,'triangle',.075);break
     case 'ravenFan': rush(.14,1700,.18);break
+    case 'postBreak': note(155,42,.16,.23,'sawtooth');note(435,94,.10,.12,'triangle',.05);break
     case 'decoyCall': note(920,1180,.13,.13,'sine');note(860,680,.14,.09,'sine',.09);break
     case 'antlerFall': rush(.06,2400,.12);note(1170,770,.12,.10,'triangle');break
     case 'antlerCatch': note(690,860,.08,.16,'triangle');note(1300,1780,.11,.10,'sine',.045);break

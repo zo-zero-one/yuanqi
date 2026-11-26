@@ -1,3 +1,4 @@
+import { mooringPosts } from './ferry'
 import { leaveDecoy, followDecoy } from './whistle'
 import { interruptRaven, moveRaven } from './ferry'
 import { ARMAMENTS, asElement, chillSpeed, onPrimary, shatter, type Signal } from './arsenal'
@@ -65,6 +66,7 @@ function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
 }
 function wave(s:State) {
   if (s.stage===2 && s.ferry) {
+    s.landmark=null
     s.wave++; spawn(s,'raven',0,-6.6); s.between=-1; return
   }
   if (s.cart) delete s.cart
@@ -293,12 +295,15 @@ function clear(s:State) {
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
-export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false, cartOrder=false, ferry=false) {
+export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false, cartOrder=false, ferry=false, mooringOrder=false) {
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
   if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
   if (s.stage === 0 && route === 'nest' && cartOrder) s.cartOrder = 'accepted'
   if (s.stage === 1 && s.cartOrder) delete s.cartOrder
-  if (s.stage===1 && ferry && s.kit.owned.includes('antler')) s.ferry=true
+  if (s.stage===1 && ferry && s.kit.owned.includes('antler')) {
+    s.ferry=true
+    if (mooringOrder && s.kit.owned.includes('whistle')) s.moorings = mooringPosts()
+  }
   if(k==='huskheart')s.honeyWard=true
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI

@@ -37,6 +37,22 @@ export function raven([body,left,right,leftClaw,rightClaw]:Brush[]) {
   for(let i=-2;i<=2;i++)body.solid('gem',[i*.13,.90,-.99],[.13,.10,.71],'#283a4d',[.17,i*.10,0])
 }
 
+export function mooringShape(broken: boolean) {
+  const b = new Brush()
+  const h = broken ? .27 : 1.13
+  b.stick([0,0,0],[0,h,0],.32,.29,'#694b37',8)
+  b.ring([0,.14,0],.34,.34,.075,'#ab8c63',12)
+  if (broken) {
+    for (const x of [-.18,.08,.20]) b.stick([x,.23,0],[x+.04,.48-x*.6,.07],.08,.012,'#dfb781',4)
+    b.stick([.12,.12,.14],[.9,.07,.46],.065,.05,'#d2ba85',6)
+  } else {
+    for (const y of [.68,.80,.92]) b.ring([0,y,0],.33,.33,.09,'#dec18e',12)
+    b.stick([.28,.74,.08],[.64,.10,.35],.059,.045,'#ddc397',6)
+    b.solid('box',[0,1.12,0],[.83,.13,.29],'#a78558')
+  }
+  return b.bake()
+}
+
 export function ferryLandscape() {
   const root=new T.Group(), timber=new Brush()
   const planks=['#938c78','#a39c86','#a59f8b','#938b77']

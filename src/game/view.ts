@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { itemArt, sculpt, TAU, type Model } from './art'
-import { ferryLandscape } from './ferryArt'
+import { ferryLandscape, mooringShape } from './ferryArt'
 import { RAVEN } from './ferry'
 import { scenery } from './environment'
 import { fieldShape, KIT_INK, WHEEL_MESH, type FieldShape, type SilkMesh } from './fieldArt'
@@ -93,6 +93,19 @@ export class WorldView {
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
+  private mooringMeshes?: [Batch,Batch]
+  private drawMoorings(posts: NonNullable<State['moorings']>) {
+    if (!this.mooringMeshes) {
+      const mat = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+      this.materials.push(mat)
+      this.mooringMeshes = [new Batch(this.scene,mooringShape(false),mat,2),new Batch(this.scene,mooringShape(true),mat,2)]
+      this.batches.push(...this.mooringMeshes)
+    }
+    for (const post of posts) {
+      this.mooringMeshes[post.broken ? 1 : 0].put(frame(post.x,0,post.z,1,1,1))
+      this.shadow(post.x,post.z,.9,.7,0,.4)
+    }
+  }
   private antlerShard: Batch
   private trophies:Record<SpoilId,Batch>
   private kiln?:Record<KilnShape,Batch>
@@ -238,7 +251,8 @@ export class WorldView {
       pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
       for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='raven'){
-        const move=s.raven
+        if (s.moorings) this.drawMoorings(s.moorings)
+    const move=s.raven
         const fold=move?.phase==='fly'?.06:move?.phase==='wind'?(move.second?(i===1?.12:.88):.70):move?.phase==='fan'&&i===1?.15:1.02
         this.part(body[i],hit,-d*.40,1.28,0,0,d*fold*.78,-d*fold*.70)
       }else if(k==='skate'||k==='matron')this.part(body[i],hit,0,k==='matron'?1.52:.91,0,0,0,d*(wind?.68:this.motion?.32*Math.sin(phase*2.3):.14));else if(k==='orrery')this.part(body[i],hit,0,1.7,0,offAxis?d*.92:wind?d*.46:.13,offAxis?d*.48:this.motion?phase*.28*d:0,offAxis?d*.61:d*.2,offAxis?d*.22:0,offAxis?-.24:0);else if(k==='cantor')this.part(body[i],hit,0,.99,0,wind?-.32:0,0,d*.13);else if(k==='moth')this.part(body[i],hit,-d*.12,1.07,.02,0,0,d*(wind?.60:this.motion?.40*Math.sin(phase*3):.1));else if(k==='weaver')this.part(body[i],hit,-d*.30,.87,0,wind?-.16:0,0,d*(wind?.27:.05));else if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
@@ -379,6 +393,7 @@ export class WorldView {
       for(const part of parts)part.put(frame(decoy.x,.02,decoy.z,scale,scale,scale,-.55),'#b5c3bd')
       this.shadow(decoy.x,decoy.z,1.24,.89,-.55)
     }
+    if (s.moorings) this.drawMoorings(s.moorings)
     const move=s.raven
     if (move && (move.phase==='wind'||move.phase==='fly')) {
       const start=move.phase==='fly'?s.enemies.find(e=>e.kind==='raven')??move.from:move.from
