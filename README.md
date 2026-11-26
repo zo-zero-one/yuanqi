@@ -6,7 +6,7 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**灰烬渡口。** 鹿王首胜后，下一趟打完第二区，在择物页点「灰烬渡口」，再领取遗物出发。渡火鸦伏翼后锁定飞路，侧移等它落地收翅再反击。半血后单爪点地还会再掠一次。首胜可试戴余羽哨，完闪在起点留下灰羽诱饵，引开一名追兵。[渡火鸦四格战斗实帧](docs/ash-ferry-combat.webp) · [终战与余羽哨](docs/ash-ferry-design.md)
+**灰烬渡口。** 鹿王首胜后，下一趟打完第二区，在择物页点「灰烬渡口」，再领取遗物出发。渡火鸦伏翼后锁定飞路，侧移等它落地收翅再反击。半血后单爪点地还会再掠一次。首胜可试戴余羽哨，完闪在起点留下灰羽诱饵，引开一名追兵。[渡口原画](public/art/ash-ferry.webp) · [渡火鸦四格战斗实帧](docs/ash-ferry-combat.webp) · [终战与余羽哨](docs/ash-ferry-design.md)
 
 **星角回步。** 同时佩戴星织梭与霜角扣，横移蓄满两次架线，拾起掉落的角。把追兵引过星线，趁它头上还有星结用角扣重击命中，闪避立刻就绪。可以先用闪避抢角，再靠这次命中脱身。每条线可完成一次。[越线敌人与追击窗口实帧](docs/frost-weave.webp) · [搭配与命中规则](docs/modules/spoils.md#星角回步)
 

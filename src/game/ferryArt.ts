@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Brush, type Pt } from './art'
+import { boardSeam, boardWidth, deckHalfWidth, deckSurface } from './ferryDeck'
+import { lantern, type Lamp } from './environment'
 
 export function raven([body,left,right,leftClaw,rightClaw]:Brush[]) {
   body.solid('rock',[0,1.03,0],[.58,.59,.94],'#344757')
@@ -19,6 +21,14 @@ export function raven([body,left,right,leftClaw,rightClaw]:Brush[]) {
       wing.tri(root,ridge,[x+sign*.23,1.26,z-.32],'#637889')
       wing.tri(ridge,tip,[x+sign*.23,1.26,z-.32],sign<0&&i>=4?'#c6bda3':'#39495c')
     }
+    // Smaller overlapping coverts lift the shoulder away from the dark flight feathers.
+    for (let i=0;i<5;i++) {
+      const x=sign*(.45+i*.21),z=.39-i*.13
+      const crown:Pt=[x,1.52-i*.03,z], ridge:Pt=[x+sign*.25,1.49-i*.03,z-.19]
+      const tip:Pt=[x+sign*.54,1.34-i*.025,z-.45]
+      wing.tri(crown,[x-sign*.06,1.39-i*.03,z-.23],tip,'#344957')
+      wing.tri(crown,tip,ridge,i%2?'#526976':'#5c7280')
+    }
     const claws=sign<0?leftClaw:rightClaw
     const foot=sign*.33
     claws.stick([foot,.78,0],[foot,.20,.13],.085,.056,'#ab7956')
@@ -32,19 +42,20 @@ export function ferryLandscape() {
   const planks=['#938c78','#a39c86','#a59f8b','#938b77']
   // Keep the top below the ground decals and leave the navigable deck clear.
   for(let row=-13;row<=13;row++) {
-    const seam=(row%3)*2.2
-    for(const [a,b] of [[-11.6,seam],[seam,11.6]]) {
-      timber.solid('box',[(a+b)/2,-.19,row*.86],[b-a-.036,.36,.84],planks[Math.abs(row+(a<0?2:0))%4])
-      const z=row*.86
+    const seam=boardSeam(row)
+    for(const [a,b] of [[-deckHalfWidth,seam],[seam,deckHalfWidth]]) {
+      const z=row*boardWidth
+      timber.solid('box',[(a+b)/2,-.19,z],[b-a-.036,.36,boardWidth-.02],planks[Math.abs(row+(a<0?2:0))%4])
       for (const x of [a+.15,b-.15]) timber.ring([x,.003,z+.19],.047,.047,.035,'#615f54',6)
-      const span=b-a, base=a+span*.18
-      timber.quad([base,.001,z-.16],[base+span*.25,.001,z-.13],
-        [base+span*.53,.001,z-.18],[base+span*.26,.001,z-.165],'#8e8875')
-      if(row%3===0){
-        const knot=a+span*.64
-        timber.ring([knot,.002,z+.19],.23,.065,.024,'#787667',12)
-      }
     }
+  }
+  const lamps:Lamp[]=[]
+  for(const [x,z] of [[-11.85,-5.2],[11.85,5.2]]) {
+    timber.stick([x,.38,z],[x,2.40,z],.14,.10,'#534a40')
+    const hook=x+Math.sign(x)*.54
+    timber.stick([x,2.30,z],[hook,2.28,z],.09,.07,'#79694d')
+    timber.stick([hook,2.28,z],[hook,1.93,z],.027,.027,'#80755c')
+    lantern(timber,lamps,hook,z,1.14,1.05,'#f6bf78')
   }
   for(const side of [-1,1]) {
     for(let i=-2;i<=2;i++) {
@@ -85,8 +96,28 @@ export function ferryLandscape() {
   }
   const river=new T.Mesh(ripples.bake(),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
   const wood=new T.Mesh(timber.bake(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  const water=new T.Mesh(new T.PlaneGeometry(90,90),new T.MeshBasicMaterial({color:'#365e64'}))
-  water.rotation.x=-Math.PI/2;water.position.y=-.6;root.add(water,river,wood,debris)
-  return {root,sky:'#50676e',mist:'#8d9d9a',lamps:[],update(_time:number){},
-    dispose(){for(const mesh of [wood,water,river,debris]){mesh.geometry.dispose();mesh.material.dispose()}}}
+  const water=new T.Mesh(new T.PlaneGeometry(90,90),new T.ShaderMaterial({
+    uniforms:{clock:{value:0}},
+    vertexShader:`varying vec2 bank;
+      void main(){bank=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 bank; uniform float clock;
+      void main(){
+        float current=sin(bank.y*.64+sin(bank.x*.87)+clock*.27);
+        float shoal=exp(-abs(abs(bank.x)-13.)*.23);
+        vec3 color=mix(vec3(.014,.055,.073),vec3(.054,.140,.151),shoal*(.83+current*.12));
+        float crest=sin(bank.y*7.+1.4*sin(bank.x*1.15+bank.y*.49)+clock*.6);
+        float glint=smoothstep(.68,.98,crest)*smoothstep(.38,.84,current);
+        color+=vec3(.047,.084,.090)*glint*shoal;
+        gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }`
+  }))
+  const deck=deckSurface()
+  water.rotation.x=-Math.PI/2;water.position.y=-.6;root.add(water,river,wood,debris,deck)
+  return {root,sky:'#50676e',mist:'#8d9d9a',lamps,
+    update(time:number){water.material.uniforms.clock.value=time},
+    dispose(){
+      deck.material.map?.dispose()
+      for(const mesh of [wood,water,river,debris,deck]){mesh.geometry.dispose();mesh.material.dispose()}
+    }}
 }

@@ -48,13 +48,14 @@
 
 ## 美术和声音
 
-渡口沿用苍青边境的冷色环境与猎人红斗篷，主场用浅灰旧木，边缘露出靛青河面。鸦用炭蓝覆羽、钩喙和灰白缺口做剪影。侧看时双翼有厚度，从俯视也能看出伏肩、单爪点地与双爪抓木。伏翼时先听木板受力，飞过是短促低风，真正抓木才有两声爪响。伤害只在实际接触处出焦屑。飞路中部保留地面纹理；减动态模式用固定齿缘、倒伏芦束和姿态变化传达同一时序。渡口卡取环境全景，藏柜取骨哨近景，局内鸦、诱饵和芦束使用实时模型。[现有地貌与遮挡约束](modules/fork-landscape.md)
+渡口沿用苍青边境的冷色环境与猎人红斗篷，主场用浅灰旧木，边缘露出靛青河面。鸦用炭蓝覆羽、钩喙和灰白缺口做剪影。侧看时双翼有厚度，从俯视也能看出伏肩、单爪点地与双爪抓木。伏翼时先听木板受力，飞过是短促低风，真正抓木才有两声爪响。伤害只在实际接触处出焦屑。飞路中部保留地面纹理；减动态模式用固定齿缘、倒伏芦束和姿态变化传达同一时序。渡口图鉴和选路卡使用渡火鸦掠过甲板的原画，藏柜和胜利页使用骨哨近景，局内鸦、诱饵和芦束使用实时模型。[现有地貌与遮挡约束](modules/fork-landscape.md)
 
 ### 概念原画交接
 
-待产出一张 3:2 横幅渡口概念图，出图使用项目指定的 OpenAI 兼容图像接口与 `gpt-image-2`。附实际提交的提示词，便于恢复出图。原画定位在环境和角色材质，战斗规则图见上文。
+两张原画已由 `gpt-image-2` 生成。制作时使用站点 `https://api.pytn.blog` 的 `POST /v1/images/generations`，按 `data[0].b64_json` 解码原始 PNG，再转为随游戏分发的 WebP。
 
-> Original keyframe environment and creature concept for 逐烬 / Emberward, a painterly fantasy action RPG with a small red-hooded hunter. Wide 3:2 landscape, a single coherent scene, elevated three-quarter view of an abandoned river ferry at blue dusk. Camera close enough to read the charcoal-blue raven's hooked corvid bill, broad layered soot-black flight feathers, three ash-white notches on one folded wing tip and a few dull copper ember edges. The huge raven skims very low across worn pale timber, talons forward ready to brake, physically bent ivory reeds at its landing spot. On a separate quiet side of the deck a small cloaked hunter carrying a compact hand crossbow turns toward the landing. Keep the central open ground and its side escape readable. Old ferry ropes and piling posts frame the far rim, muted deep teal river visible beyond, smoky blue sky, cool reflected light with narrow warm accents. Sculptural hand-painted game key art, deliberately grouped shapes and surfaces, restrained texture, elegant modern dark storybook illustration. Clear physical contact shadow under the bird. No UI, map symbols, titles, text, watermark, neon stripes, magical laser beams, firestorm or phoenix anatomy.
+- **渡口横幅。** 原图 1536×1024，游戏图为 1440×960。苍青暮色里，鸦头与浅色河雾相叠，红斗篷在飞路外侧。图鉴展示环境，选路卡在文字一侧压暗。[渡口原画](../public/art/ash-ferry.webp)
+- **余羽哨。** 原图 1024×1024，游戏图为 640×640。骨哨有斜口、两个指孔和一根灰白尖的黑羽。藏柜、胜利页和配装复盘共用此图，局内佩戴模型沿用同样的骨、铜与羽饰。[余羽哨原画](../public/art/codex-whistle.webp)
 
 ## 接入与交付顺序
 
@@ -75,4 +76,4 @@
 - 规则验证使用实际武器投射物。收翅窗口内从零蓄满的弩箭可命中。同一位置、同一出手方向掷环，横走让回刃切中，留在原地则落空。三种中段路线、两种难度、两个终点共 12 种组合分别核对首领与遗物。
 - 桌面键盘与 390×844 模拟触屏均在生产包用猎弩经过选渡口、双掠、领哨和雾松引敌。结算读到引敌次数，两次刷新后藏柜保留哨与佩戴状态。先运行 `bun run build`，然后分别运行 `python3 scripts/browser_ferry.py` 和 `python3 scripts/browser_ferry.py --mobile`。
 - 原王庭路径在 120 局中全部通关，与开工基线逐步比对的 295,661 个固定步均相同。复现命令为 `bun scripts/compare_mirror_baseline.ts --ferry`。
-- 选路卡与图鉴的渡口全景、藏柜的骨哨近景均取自本作三维模型。指定图像接口返回额度不足，独立环境概念原画待补，提示词保留在上文。
+- 渡口甲板增加顺板向的木纹、钉头与边缘受潮的色差。两盏灯在可走区域外标出船沿，河面明暗缓慢流动。减动态设置固定水纹。飞路仍使用战斗规则给出的起点、宽度和落点。

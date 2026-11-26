@@ -24,9 +24,15 @@ export function trophyShape(id:SpoilId){const b=new Brush(),gem=(p:Pt,s:Pt,c:str
   if (id === 'whistle') {
     b.stick([-.22,-.44,0],[.22,.48,.04],.15,.10,'#ddbe98',9)
     b.stick([-.16,-.30,0],[-.12,-.21,0],.173,.17,brass,9)
-    for(let j=0;j<3;j++) gem([-.05+.08*j,-.08+.16*j,.13],[.053,.068,.02],dark)
-    b.stick([.16,.46,0],[.40,.34,0],.045,.033,'#9c7351')
-    for(let i=0;i<3;i++)gem([.34+i*.09,.10-i*.08,0],[.095,.28,.05],i===1?'#acb6b1':'#596872',[0,0,i*.20-.20])
+    for(let j=0;j<2;j++) gem([-.09+.08*j,-.15+.17*j,.13],[.053,.061,.019],dark)
+    b.solid('box',[.085,.24,.135],[.115,.11,.019],'#534335',[0,0,-.43])
+    const ring=(angle:number):Pt=>[.25+.082*Math.cos(angle),.3+.082*Math.sin(angle),.08]
+    for(let j=0;j<10;j++) b.stick(ring(j*Math.PI/5),ring((j+1)*Math.PI/5),.022,.022,brass,5)
+    b.stick([.30,.25,.08],[.43,.12,.06],.032,.033,'#8a6c4c')
+    const root:Pt=[.43,.13,.06],spine:Pt=[.46,-.13,.105],edge:Pt=[.55,-.12,.07],notch:Pt=[.43,-.28,.08]
+    b.tri(root,spine,edge,'#677079'); b.tri(root,[.36,-.10,.06],spine,'#39444d')
+    b.tri(spine,notch,edge,'#56616a');b.tri(spine,[.36,-.10,.06],notch,'#414a53')
+    b.tri(notch,[.52,-.21,.07],[.40,-.40,.07],'#c4c0af')
   } else if (id === 'antler') {
     const loop = (n: number): Pt => {
       const a = n * Math.PI / 8

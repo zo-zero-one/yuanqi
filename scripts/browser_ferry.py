@@ -20,6 +20,13 @@ def run(mobile, shots):
                 node.tap(force=True)
             else:
                 node.click(force=True)
+        capture_prefix = 'touch-' if mobile else ''
+        press(p.get_by_role('button',name='查看图鉴'))
+        press(p.get_by_role('button',name='灰烬渡口',exact=False))
+        art=p.locator('.ew-fork-panorama')
+        assert art.evaluate('async img => { await img.decode(); return img.naturalWidth >= 900 && img.naturalWidth / img.naturalHeight === 1.5 }')
+        take(p,shots,capture_prefix+'atlas')
+        p.keyboard.press('Escape')
         trip(p,errors,'classic',None,stay_on_victory=True)
         assert p.locator('[data-stag-prize]').is_visible()
         press(p.get_by_role('button',name='返回营地'))
@@ -46,6 +53,8 @@ def run(mobile, shots):
                     names=cards.all_text_contents()
                     for opt in [ferry,court,ferry]:press(opt)
                     assert cards.all_text_contents()==names and '灰烬渡口' in p.locator('.ew-lede').inner_text()
+                    assert 'ash-ferry.webp' in ferry.evaluate('el => getComputedStyle(el).backgroundImage')
+                    take(p,shots,capture_prefix+'finales')
                 preferred=cards.filter(has_text='双生箭羽').or_(cards.filter(has_text='燧火机簧'))
                 press(preferred.first if preferred.count() else cards.first)
                 choices+=1;x,z,t=0.,2.,0.;continue
@@ -72,6 +81,9 @@ def run(mobile, shots):
         assert phase=='won' and choices==2 and {'wind','fly','perch','fan','second'}<=seen,(phase,choices,seen)
         assert '余羽哨' in p.locator('[data-prize=whistle]').inner_text()
         assert '寻猎完成' in p.locator('.ew-hunt-result').inner_text()
+        prize=p.locator('[data-prize=whistle] img')
+        assert prize.evaluate('async img => { await img.decode(); return img.naturalWidth >= 512 && img.naturalWidth === img.naturalHeight }')
+        take(p,shots,capture_prefix+'prize')
         p.evaluate(RNG,31)
         press(p.get_by_role('button',name='装备余羽哨并再出猎'))
         strip=p.locator('[data-worn-trophy=whistle]');strip.wait_for()

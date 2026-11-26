@@ -83,7 +83,7 @@ function pine(b:Brush,x:number,z:number,h:number,k:number,stage:number,r:()=>num
 }
 function rock(b:Brush,x:number,z:number,s:number,col:string,r:()=>number,icy=false) {const a=r()*TAU,m=.65+r()*.47;b.solid('rock',[x,.1*s,z],[s,s*m,s*.76],col,[r()*.3,a,r()*.38]);if(icy&&r()>.47)b.solid('rock',[x-.04*s,s*m*.49,z-.05*s],[s*.84,s*m*.56,.72*s],'#b7c9be',[.06,a,.07])}
 function plinth(b:Brush,x:number,z:number,r:number,h:number,col:string,n=7,y=0){b.stick([x,y,z],[x,y+h,z],r,r*.94,col,n)}
-function lantern(b:Brush,lamps:Lamp[],x:number,z:number,y:number,s:number,hue:string) {
+export function lantern(b:Brush,lamps:Lamp[],x:number,z:number,y:number,s:number,hue:string) {
   const up=(k:number)=>y+k*s
   b.form([[up(0),s*.19,s*.19,x,z],[up(.13),s*.29,s*.29,x,z],[up(.21),s*.23,s*.23,x,z],[up(.54),s*.20,s*.20,x,z],[up(.65),s*.31,s*.31,x,z],[up(.76),s*.13,s*.13,x,z]],['#51464c','#ad865c',hue,'#5b5051','#866650'],6)
   for(let j=0;j<4;j++){const a=(j+.5)*TAU/4;b.stick([x+Math.cos(a)*.21*s,up(.17),z+Math.sin(a)*.21*s],[x+Math.cos(a)*.19*s,up(.56),z+Math.sin(a)*.19*s],.023*s,.025*s,'#66504b',4)}
