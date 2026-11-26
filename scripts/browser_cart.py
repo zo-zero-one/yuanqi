@@ -128,6 +128,7 @@ def run_case(ctx, case, shots, errors):
         elif data:
             if not result:
                 result=data['cart'];shot(result)
+                print(case,result,visiting,seen,flush=True)
         if h['area']=='棘羽巢穴' and h['wave']==1 and case in ('bow','wheel'):
             # Approach the trailhead while clearing the first wave.
             if t>1.8:

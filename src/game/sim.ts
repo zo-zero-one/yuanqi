@@ -17,7 +17,7 @@ import { bellAim, burstBell, collectBell, dropBell, entryTime, newBell, plantBel
 import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread } from './shuttle'
 
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
-import { moveCart, settleCart, startCart } from './cart'
+import { moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
 import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
 import { newSpoils, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
@@ -143,14 +143,15 @@ function warn(s:State,e:Entity,shape:Warning['shape'],pattern:Warning['pattern']
   const total=t*(s.mode==='nightmare'?.85:1);e.wind=Math.max(e.wind,total)
   const w:Warning={id:id(s),x:at.x,z:at.z,owner:e.id,shape,pattern,dx:Math.sin(a),dz:Math.cos(a),radius:r,length:len,inner,time:total,total,damage,dodged:false};s.warnings.push(w);return w
 }
-function act(s:State,e:Entity,d:number) {
-  const p=s.player;e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
+function act(s:State,e:Entity,d:number,p:V) {
+  e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
   if(e.kind==='skate'||e.kind==='cantor'||e.kind==='matron'||e.kind==='orrery'){
-    const moves=forkCast(e.kind,e,p,e.turn,e.hp/e.maxHp<.52);if(!moves.length)return
+    const aim = s.cart && p===s.cart ? {x:p.x+.32*Math.cos(e.angle),z:p.z-.32*Math.sin(e.angle)} : p
+    const moves=forkCast(e.kind,e,aim,e.turn,e.hp/e.maxHp<.52);if(!moves.length)return
     const seal=s.mirror&&e.kind==='cantor'?sideSeal(s,e):null
     const press=s.mirror&&moves[0].pattern==='press',cast=s.serial+1
     if(press && s.warnings.some(w=>w.sealSide&&cutsGap({...moves[0],dx:Math.sin(moves[0].angle),dz:Math.cos(moves[0].angle)},moves[1],w,w.radius)))return
-    for(const c of moves){const w=warn(s,e,c.shape,c.pattern,seal??c,seal?MIRROR.seal:c.radius,c.length,c.wind,c.damage,c.angle,c.inner);if(seal)w.sealSide=seal.side;if(press)w.cast=cast}
+    for(const c of moves){const w=warn(s,e,c.shape,c.pattern,seal??c,seal?MIRROR.seal:c.radius,c.length,c.wind,c.damage,c.angle,c.inner);if(s.cartOrder==='active'&&c.pattern==='swoop')w.cartTarget=p===s.cart?'cart':'hunter';if(seal)w.sealSide=seal.side;if(press)w.cast=cast}
     e.cooldown=(e.kind==='matron'||e.kind==='orrery')?(e.hp/e.maxHp<.52?1.86:2.52):e.kind==='skate'?2.1:2.7;e.turn++;return
   }
   if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,13);e.cooldown=1.6 }
@@ -172,16 +173,16 @@ function act(s:State,e:Entity,d:number) {
   e.turn++
 }
 function driveEnemies(s:State,dt:number) {
-  const p=s.player
   for(const e of s.enemies) {
     if(e.hp<=0)continue;turnGuard(e,s,dt);e.chill=Math.max(0,e.chill-dt);e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
     if(e.stun>0||e.wind>0)continue
+    const p=s.cart ? skateTarget(s,e) : s.player
     const d=Math.max(.01,dist(e,p)),dx=(p.x-e.x)/d,dz=(p.z-e.z)/d;e.angle=Math.atan2(dx,dz)
     let speed=e.kind==='hound'?2.85:e.kind==='moth'?(d>3.3?2.7:0):e.kind==='weaver'?(d>7?1.8:d<4?-1:0):e.kind==='hex'?(d>7.5?1.95:d<5?-1.4:0):e.kind==='stag'?(d>4?1.8:0):1.64
     if(e.kind==='skate')speed=d>2.5?2.8:1.4;else if(e.kind==='cantor')speed=d>6?2:d<3?-1.1:0;else if(e.kind==='matron')speed=d>3?1.75:.6;else if(e.kind==='orrery')speed=d>6?1.45:.35
     if(s.stage===1&&s.route==='nest'&&routeGround('nest',e.x,e.z)==='resin')speed*=.56
     speed*=chillSpeed(e); if(s.mode==='nightmare')speed*=1.1
-    if(e.cooldown===0)act(s,e,d)
+    if(e.cooldown===0)act(s,e,d,p)
     if(e.wind>0)continue
     const sidestep=e.kind==='skate'?Math.sin(s.elapsed*1.15+e.id)*1.25:e.kind==='hex'?Math.sin(s.elapsed*.9+e.id)*.8:0
     e.x=clamp(e.x+(dx*speed+dz*sidestep)*dt);e.z=clamp(e.z+(dz*speed-dx*sidestep)*dt)
@@ -207,7 +208,7 @@ function resolveWarnings(s:State,dt:number) {
       if(w.pattern==='swoop'||w.pattern==='facet'||w.pattern==='husks'||w.pattern==='wingbeat'||w.pattern==='geode'||w.pattern==='press'){
         const f=effect(s,'blast',w,w.radius,undefined,.72);f.forkCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz);f.reach=w.length;f.inner=w.inner
         if(w.pattern==='press')pressMirrors(s,w,e)
-        if(w.pattern==='swoop'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37}
+        if(w.pattern==='swoop'){if(s.cart)strikeCart(s,w);e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37}
       }else if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
       else if(w.pattern==='pollen'||w.pattern==='lattice'){
         borrowCast(s,w,inside)
