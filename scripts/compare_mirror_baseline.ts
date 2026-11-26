@@ -7,25 +7,27 @@ import * as now from '../src/game/sim'
 import { blankInput } from '../src/game/types'
 import type { State } from '../src/game/types'
 
-const kiln=process.argv.includes('--kiln'), plume=process.argv.includes('--plume'), base=kiln?'5e06864':plume?'b475f87':'f9b2c10', root=join(import.meta.dir,'..'), tmp=mkdtempSync(join(tmpdir(),'yuanqi-mirror-'))
+const cart=process.argv.includes('--cart'), kiln=cart||process.argv.includes('--kiln'), plume=process.argv.includes('--plume'), base=cart?'5aa7153':kiln?'5e06864':plume?'b475f87':'f9b2c10', root=join(import.meta.dir,'..'), tmp=mkdtempSync(join(tmpdir(),'yuanqi-mirror-'))
 function git(args:string[]){const r=Bun.spawnSync(['git',...args],{cwd:root});if(!r.success)throw Error(r.stderr.toString());return r.stdout}
 try {
   const dir=join(tmp,'src/game');mkdirSync(dir,{recursive:true})
   for(const path of git(['ls-tree','-r','--name-only',base,'src/game']).toString().trim().split('\n').filter(p=>p.endsWith('.ts')&&!p.endsWith('.test.ts')))writeFileSync(join(tmp,path),git(['show',`${base}:${path}`]))
   const old=await import(pathToFileURL(join(dir,'sim.ts')).href) as typeof now;let ticks=0,wins=0,runs=0
   for(const route of ['classic','nest','vault'] as const)for(const order of ((kiln||plume)&&route==='vault'?[false,true]:[false]))for(const mode of ['hunt','nightmare'] as const)for(const frame of ['bow','wheel'] as const)for(const element of ['cinder','rime','arc'] as const)for(const bowQ of kiln&&frame==='bow'?(['starRain','reversePlume'] as const):(['starRain'] as const)){
-    const run=(module:typeof now)=>module.createRun(mode,102,element,frame,'unseen','unseen',undefined,bowQ)
-    const a=run(old),b=run(now);let checks=0
-    function compare(n:number){const {bowSkill,...prior}=b;const {mirror,mirrorOrder,aidKills,...unchanged}=prior;const equal=kiln?isDeepStrictEqual(a,b):bowSkill==='starRain'&&(plume?isDeepStrictEqual(a,prior):mirror===null&&!mirrorOrder&&aidKills===0&&isDeepStrictEqual(a,unchanged));if(!equal)throw Error(`Diverged: ${route}/${mode}/${frame}/${element}/${bowQ} tick ${n}`);checks++}
-    compare(0)
-    for(let n=1;n<=18000;n++){
-      if(a.phase==='won'||a.phase==='lost')break
-      if(a.phase==='reward'){const k=a.choices.find(k=>['twin','flint','thread'].includes(k))??a.choices[0];old.chooseRelic(a,k,route,order);now.chooseRelic(b,k,route,order);compare(n);continue}
-      const p=a.player,x=Math.sin(a.elapsed*.65)*6.6-p.x,z=Math.cos(a.elapsed*.65)*6.6-p.z,d=Math.hypot(x,z)||1
-      const input={...blankInput(),mx:x/d,mz:z/d,fire:n%78<64,released:n%78===64,pressed:n%78===0,nova:a.enemies.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<4.1),skill:n%49===0,dash:a.warnings.some(w=>w.time<.13&&old.inside(w,p,.2))}
-      old.step(a,input,1/60);now.step(b,input,1/60);compare(n);ticks++
+    for (const wheelQ of cart && frame==='wheel' ? ['recall','moonKiln'] as const : ['recall'] as const) {
+      const run=(module:typeof now)=>module.createRun(mode,102,element,frame,'unseen','unseen',undefined,bowQ,wheelQ)
+      const a=run(old),b=run(now);let checks=0
+      function compare(n:number){const {bowSkill,...prior}=b;const {mirror,mirrorOrder,aidKills,...unchanged}=prior;const equal=kiln?isDeepStrictEqual(a,b):bowSkill==='starRain'&&(plume?isDeepStrictEqual(a,prior):mirror===null&&!mirrorOrder&&aidKills===0&&isDeepStrictEqual(a,unchanged));if(!equal)throw Error(`Diverged: ${route}/${mode}/${frame}/${element}/${bowQ} tick ${n}`);checks++}
+      compare(0)
+      for(let n=1;n<=18000;n++){
+        if(a.phase==='won'||a.phase==='lost')break
+        if(a.phase==='reward'){const k=a.choices.find(k=>['twin','flint','thread'].includes(k))??a.choices[0];old.chooseRelic(a,k,route,order);now.chooseRelic(b,k,route,order);compare(n);continue}
+        const p=a.player,x=Math.sin(a.elapsed*.65)*6.6-p.x,z=Math.cos(a.elapsed*.65)*6.6-p.z,d=Math.hypot(x,z)||1
+        const input={...blankInput(),mx:x/d,mz:z/d,fire:n%78<64,released:n%78===64,pressed:n%78===0,nova:a.enemies.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<4.1),skill:n%49===0,dash:a.warnings.some(w=>w.time<.13&&old.inside(w,p,.2))}
+        old.step(a,input,1/60);now.step(b,input,1/60);compare(n);ticks++
+      }
+      if(!(['won','lost'] as State['phase'][]).includes(a.phase))throw Error('run did not finish');if(a.phase==='won')wins++;runs++;console.log(`${route}${order?'(order)':''}/${mode}/${frame}/${element}${kiln&&frame==='bow'?'/'+bowQ:''}: ${a.phase}, ${checks} snapshots`)
     }
-    if(!(['won','lost'] as State['phase'][]).includes(a.phase))throw Error('run did not finish');if(a.phase==='won')wins++;runs++;console.log(`${route}${order?'(order)':''}/${mode}/${frame}/${element}${kiln&&frame==='bow'?'/'+bowQ:''}: ${a.phase}, ${checks} snapshots`)
   }
   console.log(`PASS ${runs} runs; ${ticks} identical simulation steps; ${wins} victories; baseline ${base}`)
 }finally{rmSync(tmp,{recursive:true,force:true})}
