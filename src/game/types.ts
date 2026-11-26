@@ -1,3 +1,4 @@
+import type { AntlerCue } from './antler'
 import type { Cart, CartCue, CartResult } from './cart'
 import type { MirrorCue, MirrorField, MirrorSide } from './mirrors'
 import type { RouteId, ForkCue } from './routes'
@@ -30,9 +31,9 @@ export type Beacon = V & { radius: number; progress: number; lit: boolean }
 export type Mastery = { procs: number; beacons: number; breaks: number }
 export type FX = 'muzzle' | 'hit' | 'kill' | 'dash' | 'perfect' | 'nova' | 'hurt' | 'spawn' | 'heal' | 'blast' | 'clear' | 'invoke' | 'impact'
 export type Contact = { kiln?: true; plume?: true; target: number; angle: number; tone: 'light' | 'heavy' | 'guard' }
-export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; cartCue?: CartCue; kilnCue?:KilnCue; plumeCue?: PlumeCue; mirrorCue?: MirrorCue; lootModel?:SpoilId; forkCue?:ForkCue; reach?:number; inner?:number; bellCue?:BellCue; shuttleCue?:ShuttleCue; threadA?:V; threadB?:V; frontierCue?: FrontierCue; formCue?: FormCue; angle?: number; contact?: Contact; cue?: FieldCue; to?: V }
+export type Effect = V & { id: number; kind: FX; age: number; life: number; size: number; value?: number; antlerCue?: AntlerCue; cartCue?: CartCue; kilnCue?:KilnCue; plumeCue?: PlumeCue; mirrorCue?: MirrorCue; lootModel?:SpoilId; forkCue?:ForkCue; reach?:number; inner?:number; bellCue?:BellCue; shuttleCue?:ShuttleCue; threadA?:V; threadB?:V; frontierCue?: FrontierCue; formCue?: FormCue; angle?: number; contact?: Contact; cue?: FieldCue; to?: V }
 export type Entity = V & { reinforcement?: boolean; id: number; kind: Foe; hp: number; maxHp: number; angle: number; flash: number; cooldown: number; wind: number; turn: number; radius: number; stun: number; target: V; heat: number; chill: number; elite: boolean; guard: number; guardAngle: number }
-export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; ttl: number; damage: number; radius: number; pierce: number; touched: number[]; charged?: boolean; primary?: boolean; wheel?: 'out' | 'back'; travel?:number; shuttleStamp?:number; pinSpent?:boolean; flourish?: 'finisher' | 'release' }
+export type Shot = V & { id: number; hostile: boolean; vx: number; vz: number; ttl: number; damage: number; radius: number; pierce: number; touched: number[]; charged?: boolean; primary?: boolean; wheel?: 'out' | 'back'; travel?:number; antlerStamp?:number; antlerShot?:true; shuttleStamp?:number; pinSpent?:boolean; flourish?: 'finisher' | 'release' }
 export type Warning = V & { cartTarget?: 'hunter' | 'cart'; sealSide?: MirrorSide; cast?: number; id: number; owner: number; shape: Zone; inner?: number; dx: number; dz: number; radius: number; length: number; time: number; total: number; damage: number; dodged: boolean; pattern: 'slam' | 'charge' | 'volley' | 'pollen' | 'lattice' | 'swoop' | 'facet' | 'husks' | 'wingbeat' | 'geode' | 'press' }
 export type Drop = V & { id: number; kind: 'ember' | 'heart'; age: number }
 export type Player = V & { hp: number; maxHp: number; angle: number; invul: number; dash: number; dashCd: number; dashMax: number; dx: number; dz: number; cd: number; riposte: number; novaCd: number; novaMax: number; moving: boolean }

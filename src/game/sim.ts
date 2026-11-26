@@ -19,6 +19,7 @@ import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickS
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
 import { interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
 import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
+import { antlerCue, antlerPending, collectAntler, shedAntler } from './antler'
 import { newSpoils, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
@@ -92,13 +93,22 @@ function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,
   const dx=Math.sin(a),dz=Math.cos(a)
   const sh:Shot={id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:charged?.33:.14,ttl:hostile?4.6:1.35,pierce,touched:[],charged,primary};s.shots.push(sh);return sh
 }
-function attack(s:State,i:Input,flourish?:Shot['flourish']) {
+function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   const p=s.player,wheel=s.frame==='wheel';p.angle=aimAt(s,i.aim??bellAim(s))
   const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=kit.damage*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
-  const mult=charged?3:flourish==='release'?1.8:flourish==='finisher'?1.45:1
-  const main=shoot(s,p,p.angle,wheel?18:charged||flourish?31:23,damage*mult*(wheel?.86:1),false,pierce+(charged?2:flourish?1:0)+(wheel?2:0),charged,true)
+  const fullPower = antler || flourish === 'release'
+  const heavyShot = antler || !!flourish
+  const mult = charged ? 3 : fullPower ? 1.8 : flourish === 'finisher' ? 1.45 : 1
+  const main=shoot(s,p,p.angle,wheel?18:charged||heavyShot?31:23,damage*mult*(wheel?.86:1),false,pierce+(charged?2:heavyShot?1:0)+(wheel?2:0),charged,true)
+  if (antler) {
+    delete s.kit.antler
+    main.antlerShot = true
+    antlerCue(s, 'antlerFire', p)
+  }
+  if (flourish === 'release' && s.kit.active === 'antler') main.antlerStamp = s.kit.revision
   if(flourish==='release'&&s.shuttle.worn)main.shuttleStamp=s.shuttle.revision
-    if(wheel){main.wheel='out';main.travel=0;main.radius=.31}
+  if(wheel){main.wheel='out';main.travel=0;main.radius=.31}
+  if (antler) main.radius += .1
   if(flourish){main.flourish=flourish;main.radius+=.1;formSignal(s)(flourish,p,flourish==='release'?1.7:1.3,p.angle)}
   if(flourish==='release')spoilRelease(s,main)
   p.riposte=0
@@ -226,7 +236,7 @@ function advanceShots(s:State,dt:number) {
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
     else {
       const from={x:ox,z:oz};let seedAt=seedContact(s,sh,from)
-      const crossed=(Number.isFinite(seedAt)||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
+      const crossed=(Number.isFinite(seedAt)||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
       const ignite=()=>{burstBell(s,(e,n)=>hurtEnemy(s,e,n));seedAt=Infinity}
       let stopped=false
       for(let j=0;j<(crossed??s.enemies).length;j++){
@@ -238,9 +248,14 @@ function advanceShots(s:State,dt:number) {
       if(guarded(e,sh)){signal(s,'parry',e,1.1);hurtEnemy(s,e,Math.max(1,Math.round(sh.damage*FIELD.chip)),false,heading,'guard');if(sh.wheel==='out'){returnWheel(sh);sh.touched.push(e.id)}else sh.ttl=0;stopped=true;break}
       if(sh.shuttleStamp!==undefined&&crossed){const t=crossed[j].t;pinContact(s,sh,{x:ox+t*(sh.x-ox),z:oz+t*(sh.z-oz)})}
       if(has(s,'huskheart')&&sh.primary&&sh.flourish==='release'&&sh.wheel!=='back')s.honeyWard=true
+      shedAntler(s,sh,e)
+      if (sh.antlerShot && sh.primary) {
+        if (sh.touched.length === 1) s.kit.procs++
+        antlerCue(s, 'antlerHit', e)
+      }
       spoilHit(s,sh,e,(v,n)=>hurtEnemy(s,v,n,false,undefined,'heavy'))
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)
-      hurtEnemy(s,e,sh.damage,false,heading,sh.charged||sh.flourish||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
+      hurtEnemy(s,e,sh.damage,false,heading,sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;stopped=true;break}
       }
       if(!stopped&&Number.isFinite(seedAt))ignite()
@@ -283,19 +298,36 @@ export function step(s:State,i:Input,dt:number) {
   s.terrainTone=s.stage===1&&s.route==='vault'&&!p.moving&&p.dash<=0&&routeGround('vault',p.x,p.z)==='glass'?Math.min(.36,s.terrainTone+dt):0
   if(i.ultimate||s.art.cast){const cue=(kind:'invoke'|'impact',at:V,size:number)=>effect(s,kind,at,size,undefined,kind==='invoke'?.3:.38);if(i.ultimate)startArt(s,cue);tickArt(s,dt,(e,n,angle)=>hurtEnemy(s,e,n,false,angle,'heavy'),cue)}
   if(s.terrainTone>=.35&&i.fire&&!i.released)s.technique.held=Math.min(FORM_RULES.charge,s.technique.held+dt*.65)
+  const fallenFrom = s.kit.antler?.phase === 'fallen' ? { x: p.x, z: p.z } : null
+  const loaded = s.kit.antler?.phase === 'loaded' ? s.kit.antler : null
+  if (loaded && i.pressed) loaded.tap = true
   const recastKiln=!!(i.skill&&s.technique.kiln)
   const heavy=tickTechnique(s,i,dt,(e,n,interrupt)=>hurtEnemy(s,e,n,interrupt,undefined,'heavy'),formSignal(s))
   if(i.nova&&p.novaCd===0)nova(s)
   if(p.dash>0){const ox=p.x,oz=p.z;p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt);brushBloom(s,ox,oz)}else{
     p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)
     if(heavy){s.technique.buffer=s.technique.beat=s.technique.window=0;attack(s,i,'release')}
-    else if((i.fire||s.technique.buffer>0)&&p.cd===0)attack(s,i.aim||!s.technique.bufferAim?i:{...i,aim:s.technique.bufferAim},nextBeat(s)?'finisher':undefined);else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
+    else if ((i.fire || s.technique.buffer > 0) && p.cd === 0) {
+      const antler = !!loaded?.tap && p.riposte <= 0
+      if (loaded) loaded.tap = false
+      const finisher = nextBeat(s)
+      attack(s, i.aim || !s.technique.bufferAim ? i : {...i, aim:s.technique.bufferAim},
+        finisher && !antler ? 'finisher' : undefined, antler)
+    } else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
+  if (loaded && !i.fire && s.technique.buffer <= 0) loaded.tap = false
   if(s.technique.kiln)resolveKiln(s,dt,recastKiln,(e,n)=>hurtEnemy(s,e,n,false,undefined,'light','kiln'))
   if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy','plume'))
   if (s.cart) moveCart(s, dt)
   tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
+  if (s.enemies.length === 0 || s.phase !== 'fight') {
+    delete s.kit.antler
+    if (s.kit.active === 'antler' && s.between < 0) {
+      for (const shot of s.shots) delete shot.antlerStamp
+      s.fx = s.fx.filter(f => f.antlerCue !== 'antlerFall')
+    }
+  } else if (fallenFrom) collectAntler(s, fallenFrom, dt)
   if (s.cart) settleCart(s)
   updateBeacon(s,dt,emitter(s))
   const remain:Drop[]=[];for(const d of s.drops){d.age+=dt;let r=dist(d,p);if(r<4.15&&d.age>.16){const t=Math.min(1,dt*8);d.x+=(p.x-d.x)*t;d.z+=(p.z-d.z)*t;r=dist(d,p)}if(r<.6&&d.age>.14)pick(s,d);else remain.push(d)}s.drops=remain

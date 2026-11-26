@@ -1,9 +1,11 @@
+import type { AntlerState } from './antler'
 import { LIMIT, type Effect, type Entity, type Shot, type State, type V } from './types'
 
-export type SpoilId = 'plume' | 'shell' | 'lens' | 'facetguard'
+export type SpoilId = 'plume' | 'shell' | 'lens' | 'facetguard' | 'antler'
 export type SpoilRoute = 'nest' | 'vault'
 export const TROPHIES: Record<SpoilRoute, readonly SpoilId[]> = { nest: ['plume', 'shell'], vault: ['lens', 'facetguard'] }
 export const SPOILS: Record<SpoilId, { name: string; rule: string; source: string }> = {
+  antler: { name: '霜角扣', source: '霜冠鹿王 · 首胜', rule: '蓄满松手命中，在敌人身侧打落一枚霜角。3 秒内靠近拾起，再点一次主击就打出重击。' },
   plume: { name: '蜕羽披扣', source: '琥珀巢母 · 首胜', rule: '完美闪避后 4 秒内震荡，飞羽扫过震荡圈外 2.8 米，对外圈敌人造成 30 伤害。' },
   shell: { name: '蜜壳心甲', source: '琥珀巢母 · 第二胜', rule: '震荡命中敌人，结成一层持续 6 秒的蜜壳。下次受击减伤一半，最多抵挡 12 点基础伤害。' },
   lens: { name: '折曜目镜', source: '碎曜仪主 · 首胜', rule: '蓄满松手的主击首次命中时，向目标 4.5 米内最近的另一名敌人折射，造成 24 伤害。回程不触发。' },
@@ -17,6 +19,7 @@ export const SPOIL_RULES = {
 export type SpoilsSave = { owned: SpoilId[]; active: SpoilId | null; clears: Record<SpoilRoute, number> }
 export type SpoilsState = SpoilsSave & {
   serial: number; last: SpoilId | null; award: { route: SpoilRoute; newlyGranted: SpoilId | null } | null
+  antler?: AntlerState
   procs: number; ready: number; revision: number
 }
 type Battle = Pick<State, 'kit' | 'player' | 'enemies' | 'phase' | 'serial' | 'drops' | 'relics' | 'fx'>
@@ -37,7 +40,7 @@ export function copySpoils(v: unknown): SpoilsSave {
 export function newSpoils(snapshot?: SpoilsSave): SpoilsState {
   return { ...copySpoils(snapshot), serial: 0, last: null, award: null, procs: 0, ready: 0, revision: 0 }
 }
-export function clearSpoilTemps(s: Battle) { s.kit.ready = 0; s.kit.revision++ }
+export function clearSpoilTemps(s: Battle) { delete s.kit.antler; s.kit.ready = 0; s.kit.revision++ }
 export function wearSpoil(s: Battle, id: SpoilId | null): boolean {
   if ((s.phase !== 'fight' && s.phase !== 'reward') || (id !== null && !s.kit.owned.includes(id))) return false
   if (s.kit.active !== id) { clearSpoilTemps(s); s.kit.active = id }
@@ -64,7 +67,7 @@ export function awardSpoil(s: Battle, route: SpoilRoute): void {
 }
 
 const distance = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z)
-function cue(s: Battle, forkCue: SpoilId, p: V, size: number, extras: { inner?: number; to?: V; angle?: number; reach?: number } = {}) {
+function cue(s: Battle, forkCue: Exclude<SpoilId, 'antler'>, p: V, size: number, extras: { inner?: number; to?: V; angle?: number; reach?: number } = {}) {
   const f: Effect = { id: ++s.serial, kind: 'blast', forkCue, x: p.x, z: p.z, size, age: 0, life: .42, ...extras }
   s.fx.push(f)
 }
@@ -79,7 +82,7 @@ export function spoilPerfect(s: Battle) {
 export function spoilNova(s: Battle, hit: Hit) {
   if (s.phase !== 'fight') return
   const k = s.kit, p = s.player, id = k.active
-  if (id === null || id === 'lens') return
+  if (id === null || id === 'lens' || id === 'antler') return
   const base = s.relics.includes('sun') ? 6.4 : 4.6
   if (id === 'shell') {
     if (!k.ready && s.enemies.some(e => e.hp > 0 && distance(p, e) < base + e.radius)) {

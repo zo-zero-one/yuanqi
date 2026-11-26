@@ -234,3 +234,86 @@ for (const [route, boss, pair] of [['nest', 'matron', ['plume','shell']], ['vaul
     expect(vault.read().clears[route]).toBe(3)
   })
 }
+
+test('鹿王累计胜绩补领与重复同步不占槽、不记支线讨伐，支持存储恢复', () => {
+  const {storage, vault} = shelf()
+  vault.record('vault','lens')
+  let offline = true
+  const v = createSpoilsVault(() => ({
+    getItem: storage.getItem, setItem(k,value) { if(offline) throw Error('quota'); storage.setItem(k,value) }
+  }))
+  expect(v.recognizeWins(0).owned).toEqual(['lens'])
+  expect(v.recognizeWins(28).owned).toEqual(['lens','antler'])
+  expect(v.sessionOnly()).toBe(true)
+  offline = false
+  expect(v.recognizeWins(28)).toEqual({owned:['lens','antler'],active:'lens',clears:{nest:0,vault:1}})
+  v.wear(null)
+  expect(v.recognizeWins(29).active).toBeNull()
+})
+
+function antlerRun(frame:FrameId='bow') {
+  const s = encounter('antler',[foe(80,3),foe(81,7)],frame)
+  s.kit.owned.push('antler')
+  wearSpoil(s,'antler')
+  return s
+}
+
+test('两种主击自然满蓄才打落一片，击杀可落角，普通烬返、盾面及换装在途均无效', () => {
+  for (const frame of ['bow','wheel'] as const) {
+    for (const kind of ['normal','guard','riposte','swap','kill'] as const) {
+      const s = antlerRun(frame), target = s.enemies[0]
+      target.elite=kind==='guard'; target.guardAngle=-Math.PI/2
+      if(kind==='kill')target.hp=1
+      if(kind==='riposte')s.player.riposte=3
+      s.technique.held=FORM_RULES.charge
+      advance(s,1,{released:kind!=='riposte',pressed:kind==='riposte',fire:kind==='riposte',aim:target})
+      if(kind==='swap'){wearSpoil(s,null);wearSpoil(s,'antler')}
+      advance(s,23)
+      expect(s.fx.filter(f=>f.antlerCue==='antlerFall').length).toBeLessThanOrEqual(1)
+      if(kind==='normal'||kind==='kill'){
+        expect(s.kit.antler).toMatchObject({phase:'fallen',x:3})
+        if(s.kit.antler?.phase==='fallen')expect(s.kit.antler.z).toBeCloseTo(1.8)
+      }
+      else expect(s.kit.antler).toBeUndefined()
+    }
+  }
+})
+
+test('已扣的角能留过连射与烬返，主动第三拍用一枚角，一发奖励不能产角、补壳或布点', () => {
+  for(const frame of ['bow','wheel'] as const) {
+    const s=antlerRun(frame)
+    s.relics.push('huskheart')
+    s.shuttle.worn=true; s.kit.antler={phase:'loaded',tap:false}
+    advance(s,1,{fire:true})
+    expect(s.kit.antler?.phase).toBe('loaded')
+    s.player.cd=0;s.player.riposte=2
+    advance(s,1,{fire:true,pressed:true})
+    expect(s.shots.at(-1)?.charged).toBe(true)
+    expect(s.kit.antler?.phase).toBe('loaded')
+    s.shots=[];s.player.cd=0;s.technique.beat=2;s.technique.window=.5
+    advance(s,1,{fire:true,pressed:true,aim:s.enemies[0]})
+    const shot=s.shots[0]
+    expect(shot.antlerShot).toBe(true);expect(shot.flourish).toBeUndefined()
+    expect(shot.shuttleStamp).toBeUndefined();expect(s.technique.beat).toBe(0)
+    expect(s.kit.antler).toBeUndefined()
+    advance(s,12)
+    expect(s.kit.procs).toBe(1);expect(s.honeyWard).toBe(false);expect(s.kit.antler).toBeUndefined()
+    expect(s.art.focus).toBeGreaterThan(0)
+  }
+})
+
+test('角片落在墙内，暂停停表，越过可拾，最后一敌优先清除、不会折算余烬', () => {
+  const s=antlerRun()
+  s.player.x=8;s.player.z=LIMIT;s.enemies[0].x=10;s.enemies[0].z=LIMIT
+  s.technique.held=FORM_RULES.charge
+  advance(s,1,{released:true,aim:s.enemies[0]});advance(s,6)
+  const piece=s.kit.antler
+  expect(piece?.phase).toBe('fallen')
+  if(piece?.phase!=='fallen')throw Error('missing antler')
+  expect(piece.z).toBeCloseTo(LIMIT-1.8)
+  const life=piece.life;step(s,blankInput(),0);expect(piece.life).toBe(life)
+  s.player.x=piece.x-.80;s.player.z=piece.z
+  advance(s,1,{mx:1,dash:true})
+  expect(s.kit.antler?.phase).toBe('loaded')
+  s.enemies=[];advance(s,1);expect(s.kit.antler).toBeUndefined();expect(s.embers).toBe(0)
+})

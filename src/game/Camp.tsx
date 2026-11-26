@@ -8,6 +8,7 @@ import { FORM_RULES, skillFor, weaponName } from './forms'
 import { KILN } from './kiln'
 import { BELL } from './bell'
 import { Armory } from './Armory'
+import { spoilsVault } from './spoilsVault'
 import { HuntProfile, hunts } from './TrophyCabinet'
 import { FORKS, routeStage } from './routes'
 import type { SpoilRoute } from './spoils'
@@ -46,6 +47,7 @@ export default function Camp() {
   const [element,setElement]=useState(equipped),[frame,setFrame]=useState(equippedFrame),[bowSkill,setBowSkill]=useState(equippedBowSkill),[wheelSkill,setWheelSkill]=useState(equippedWheelSkill)
   const tech=skillFor(frame,bowSkill,wheelSkill),kiln=frame==='wheel'&&wheelSkill==='moonKiln'
   const dialog=useRef<HTMLDialogElement>(null),bookRef=useRef(book)
+  useEffect(()=>{ if (book.wins > 0) spoilsVault.recognizeWins(book.wins) },[book.wins])
   useEffect(()=>{muteSound(muted)},[muted])
   useEffect(()=>{const change=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change)},[])
   useEffect(()=>{const d=dialog.current;if(!d)return;if(panel!==null&&!d.open)d.showModal();if(panel===null&&d.open)d.close()},[panel])
@@ -60,7 +62,12 @@ export default function Camp() {
     sound('select');setPanel(null)
   }
   function start(){unlockSound();sound('select');setPanel(null);setPlay(true)}
-  function finish(s:State){const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)}
+  function finish(s:State){const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)
+    if (s.phase !== 'won') return false
+    const fresh = !spoilsVault.read().owned.includes('antler')
+    spoilsVault.recognizeWins(next.wins)
+    return fresh
+  }
   async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
   if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play mode={mode} element={element} frame={frame} bowSkill={bowSkill} wheelSkill={wheelSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={()=>setPlay(false)}/></Suspense>
   const region=typeof panel==='number'?locations[panel]:null
@@ -86,7 +93,7 @@ export default function Camp() {
       {panel==='mode'&&<><Eyebrow>EXPEDITION CONTRACT</Eyebrow><h2 id="ew-dialog-title">选择狩猎难度</h2><p className="ew-lead">同一条远征路线，两种应战节奏。</p><div className="ew-modes">{(['hunt','nightmare'] as const).map(m=><button key={m} onClick={()=>{setMode(m);savePref('mode',m);open(null)}} className={mode===m?'selected':''}>{m==='hunt'?<Shield/>:<Moon/>}<span><small>{m==='hunt'?'THE HUNT':'NIGHTMARE'}</small><strong>{modeTitle(m)}</strong><p>{m==='hunt'?'标准敌人强度与预警时间，适合首次出征。':'敌人更坚韧、伤害更高，留给闪避的时间更短。'}</p></span>{mode===m?<Check size={18}/>:<ChevronRight size={16}/>}</button>)}</div></>}
       {panel==='atlas'&&<><Eyebrow>FRONTIER ATLAS</Eyebrow><h2 id="ew-dialog-title">苍青边境图鉴</h2><p className="ew-lead">雾松之后可走经典祭坛，也可为想要的装备改道。所有路线最后都通往鹿王庭。</p><div className="ew-index">{STAGES.map((st,i)=><button key={st.en} onClick={()=>open(i)}><img src={`/art/chapter-${i+1}.webp`} alt=""/><span><small>CHAPTER 0{i+1}</small><strong>{st.name}</strong></span><ChevronRight size={18}/></button>)}{hunts.map(r=><button key={r} onClick={()=>open(r)}><img src={`/art/route-${r}.webp`} alt=""/><span><small>CHAPTER 02 · 分岔领地</small><strong>{FORKS[r].name}</strong></span><ChevronRight size={18}/></button>)}</div></>}
       {(panel==='nest'||panel==='vault')&&<><HuntProfile route={panel}/><button className="ew-link-btn" onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button></>}
-      {typeof panel==='number'&&region&&<><div className="ew-region-art" style={{backgroundImage:`url('/art/chapter-${panel+1}.webp')`}}/><div className="ew-region-body"><Eyebrow>CHAPTER 0{panel+1} / {STAGES[panel].en}</Eyebrow><h2 id="ew-dialog-title">{STAGES[panel].name}</h2><p className="ew-lead">{region.bio}</p><div className="ew-dossier"><span><Swords/>区域威胁</span><p>{region.threat}</p><span><Compass/>猎人笔记</span><p>{region.tactic}</p></div><div className="ew-region-nav"><button onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button><button onClick={()=>open((panel+1)%3)}>下一区域 <ArrowRight size={15}/></button></div></div></>}
+      {typeof panel==='number'&&region&&<><div className="ew-region-art" style={{backgroundImage:`url('/art/chapter-${panel+1}.webp')`}}/><div className="ew-region-body"><Eyebrow>CHAPTER 0{panel+1} / {STAGES[panel].en}</Eyebrow><h2 id="ew-dialog-title">{STAGES[panel].name}</h2><p className="ew-lead">{region.bio}</p><div className="ew-dossier"><span><Swords/>区域威胁</span><p>{region.threat}</p><span><Compass/>猎人笔记</span><p>{region.tactic}</p>{panel===2&&<><span>首胜战利品</span><p>霜角扣。蓄满命中打落霜角，绕侧拾起，下一次点射或掷环就是重击。</p></>}</div><div className="ew-region-nav"><button onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button><button onClick={()=>open((panel+1)%3)}>下一区域 <ArrowRight size={15}/></button></div></div></>}
     </div></dialog>
   </div>
 }

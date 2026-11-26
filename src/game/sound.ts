@@ -1,3 +1,4 @@
+import type { AntlerCue } from './antler'
 import type { CartCue } from './cart'
 import type { MirrorCue } from './mirrors'
 import type { ForkCue } from './routes'
@@ -5,11 +6,12 @@ import type { BellCue } from './bell'
 import type { ShuttleCue } from './shuttle'
 import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue, KilnCue, PlumeCue } from './types'
 
-export type Cue = CartCue | KilnCue | PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = AntlerCue | CartCue | KilnCue | PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
   if(f.kind==='hit'&&(f.contact?.plume||f.contact?.kiln))return null
   if(f.kind==='blast'&&f.kilnCue)return f.kilnCue
   if(f.kind==='blast'&&f.plumeCue)return f.plumeCue
+  if(f.antlerCue)return f.antlerCue
   if(f.cartCue)return f.cartCue
   if(f.mirrorCue)return f.mirrorCue
   if(f.lootModel)return 'equip'
@@ -52,6 +54,10 @@ export function sound(c:Cue) {
   if(muted||!ctx||ctx.state!=='running')return
   const t=ctx.currentTime;if(t-(last[c]??-10)<(c==='hit'?.085:c==='spawn'?.3:.045))return;last[c]=t
   switch(c){
+    case 'antlerFall': rush(.06,2400,.12);note(1170,770,.12,.10,'triangle');break
+    case 'antlerCatch': note(690,860,.08,.16,'triangle');note(1300,1780,.11,.10,'sine',.045);break
+    case 'antlerFire': rush(.065,2800,.19);note(490,182,.10,.14,'triangle');break
+    case 'antlerHit': rush(.10,1400,.21);note(260,95,.10,.18,'triangle');break
     case 'waxCrack':rush(.07,1620,.22);note(293,112,.12,.16,'triangle');break
     case 'waxBreak':rush(.16,1280,.24);note(224,73,.21,.18,'triangle');note(132,62,.16,.13,'triangle',.055);break
     case 'fireflyHatch':note(622,698,.19,.13);note(830,932,.32,.12,'sine',.09);note(1108,1244,.36,.085,'sine',.17);break
