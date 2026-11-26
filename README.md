@@ -14,7 +14,7 @@
 
 [11.5 秒无声实录：同一局打成双式猎谱](docs/moon-kiln.mp4) · [轮缘、合炉、回刃与暂停猎谱四格实帧](docs/moon-kiln.webp)。工坊使用原创炉具原画，局内是实时三维炉颚、槌银月刃和琥珀碎片。
 
-**猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [已合入的 PR #10](https://github.com/zo-zero-one/yuanqi/pull/10) · [回翎试玩提纲（暂缓）](docs/reverse-plume-plan.md#五人无提示对照) · [巢穴委托「护送萤车」](docs/firefly-cart-plan.md)。
+**猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [已合入的 PR #10](https://github.com/zo-zero-one/yuanqi/pull/10) · [回翎内测参考](docs/reverse-plume-plan.md#五人无提示对照) · [巢穴委托「护送萤车」](docs/firefly-cart-plan.md)。
 
 [13.3 秒实机对照：星雨、回扫、挥空与收翎](docs/reverse-plume.mp4) · [仪主双轨中的回扫](docs/reverse-plume-rails.webp) · [静音／减动态触屏实帧](docs/reverse-plume-touch.webp)。开场左右是同一把火弩、同一雾松首波和相同输入的两次实录；武技音轨用游戏合成器按事件重建，不是现场全程录音。
 
@@ -81,6 +81,8 @@
 
 ## 开发与验证
 
+开发期间按功能做规则测试与生产包实机回归，玩家内测安排在整版候选包完成后。[当前开发安排](docs/progress.md#当前开发安排)
+
 Bun + Hono + React + Vite，WebGL 2 与 Web Audio。独立检出后用 `bun install --frozen-lockfile` 安装。`bun run dev` 提供本地开发入口；在 Zo 上开发服务已由宿主管理，不要另起进程。生产构建写入 `dist/`，不会清理运行中开发服务的依赖缓存。营地只加载界面；战斗和 Three.js 在出征时按需加载。
 
 ```sh
@@ -115,7 +117,7 @@ python scripts/browser_fork.py
 - `browser_bell.py`：从空收藏实际击败首只棘铃蛾、跟随方位拾取、主动离场和刷新，检查摘戴不改战绩，验证键盘猎弩与减少动态效果的触屏月轮都能穿种引爆。`--shots`、`--frames` 可导出画面。
 
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
-- `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；碎镜真人复猎的结果见[归档记录](docs/shattered-mirror-plan.md#7-试玩结果决定下一项投资)，下一轮的试玩问题见[回翎武技开发交接](docs/reverse-plume-plan.md)。
+- `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；碎镜真人复猎的结果见[归档记录](docs/shattered-mirror-plan.md#7-试玩结果决定下一项投资)。回翎的观察提纲保留作[整版内测参考](docs/reverse-plume-plan.md)。
 - `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
 - `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。
 - `browser_kiln.py --expedition`：旧档、工坊确认／取消、失焦以外的手动暂停、三屏双指、两难度三元素、禁存储重试，以及铸轮经典路线通关。`browser_kiln_book.py --shots 目录 --frames 目录`：同一局实打两种猎谱、检查闪避刷新并导出正常动态画面；无实机钩子。
