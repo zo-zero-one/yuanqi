@@ -312,6 +312,7 @@ export class WorldView {
     if(f.mirrorCue){paintBreak(this.mirrorBrush,f,this.motion);return}
     if(f.lootModel){const w=f.lootModel,py=this.motion?.54+1.05*Math.sin(Math.min(1,u*1.5)*Math.PI*.5):1.29;this.trophies[w].put(frame(x,py,z,1.12,1.12,1.12,this.motion?u*.9:.32));this.glow(x,py,z,2.6,'#ffdb94',a*.69);return}
     if(f.ferryCue){
+      if (f.ferryCue==='hookStrike') this.ring(x,z,.9+u*.4,'#91e4db',a)
       if(f.ferryCue==='ravenLand')for(let j=0;j<6;j++){
         const a=j*TAU/6,d=.29+(this.motion?f.age*2:.12)
         this.forkBrush.stamp('plumage',f.x+Math.sin(a)*d,.14,f.z+Math.cos(a)*d,.22,.14,.36,a,.8,0,'#d8c7a4',1-f.age/f.life)
@@ -387,6 +388,10 @@ export class WorldView {
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
     if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
+    if (s.kit.opening) {
+      const marked=s.enemies.find(e=>e.id===s.kit.opening!.enemy)
+      if (marked) this.glow(marked.x,.14,marked.z,1.8,'#87dfda',.55)
+    }
     const decoy=s.kit.decoy
     if(decoy){
       const scale=Math.min(1,decoy.left*5)*.52, parts=this.actors.raven

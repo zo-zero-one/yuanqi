@@ -13,19 +13,20 @@ const isCharm = (id: HuntItem): id is CharmId => id === 'bell' || id === 'shuttl
 export const itemName = (id: HuntItem) => isCharm(id) ? charms[id].name : SPOILS[id].name
 export const itemArt = (id: HuntItem) => isCharm(id) ? charms[id].art : `/art/codex-${id}.webp`
 
-function territory(id: Exclude<SpoilId, 'antler'|'whistle'>) {
+function territory(id: Exclude<SpoilId, 'antler'|'whistle'|'tidehook'>) {
   return TROPHIES.nest.includes(id) ? 'nest' : 'vault'
 }
 
 export function targetRoutes(id: HuntItem): readonly RouteId[] {
   if (id === 'shuttle') return ['classic', 'vault']
-  if (id === 'bell' || id === 'antler' || id === 'whistle') return []
+  if (id === 'bell' || id === 'antler' || id === 'whistle' || id === 'tidehook') return []
   return [territory(id)]
 }
 
 export function targetSource(id: HuntItem) {
   if (id === 'bell') return charms.bell.source
   if (id === 'shuttle') return charms.shuttle.source
+  if (id === 'tidehook') return '灰烬渡口 · 渡火鸦再胜'
   if (id === 'whistle') return '灰烬渡口 · 渡火鸦首胜'
   if (id === 'antler') return `${STAGES[2].name} · 霜冠鹿王`
   const area = FORKS[territory(id)]
@@ -33,6 +34,7 @@ export function targetSource(id: HuntItem) {
 }
 
 export function huntingStep(id: HuntItem, owned: readonly SpoilId[]) {
+  if (id === 'tidehook') return !owned.includes('antler')?'先击败鹿王开启渡口，再两次讨伐渡火鸦。':owned.includes('whistle')?'任选第二地区，清场后选渡口，再胜获回潮钩。':'去渡口首胜获余羽哨，再胜获回潮钩。'
   if (id === 'whistle') return owned.includes('antler')?'任选第二地区，清场后选灰烬渡口，击败渡火鸦。':'先击败霜冠鹿王，下次出猎即可改走渡口。'
   if (id === 'antler') return '三条路都通往鹿王庭，击败霜冠鹿王即可入藏。'
   if (isCharm(id)) return `${targetSource(id)}。击败后靠近拾取，清场也会收取。`
@@ -44,6 +46,7 @@ export function huntingStep(id: HuntItem, owned: readonly SpoilId[]) {
 }
 
 const fieldUse: Record<HuntItem, string> = {
+  tidehook:'横走避过冲锋，两秒内回身主击命中原敌。',
   whistle:'完闪留下一只灰羽诱饵，使另一名追兵转身。',
   bell: '贴近追兵完美闪避，再回身射穿留下的萤种。',
   shuttle: '蓄满松手命中后横移，再蓄满命中另一处，引追兵穿线。',
