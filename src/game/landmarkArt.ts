@@ -1,6 +1,7 @@
 import { LANDMARKS, type Landmark } from './landmarks'
 import type { FormBrush } from './formMotion'
 import type { Brush, Pt } from './art'
+import { plateRadius, prismRails, rails, type PrismOrder } from './prismOrder'
 import type { Effect } from './types'
 
 const tau=Math.PI*2, jade='#a6ffe2', azure='#a0e4ff', gold='#ffe791'
@@ -37,6 +38,25 @@ export function paintLandmark(b:FormBrush,m:Landmark,t:number,motion:boolean){
     }
   }
 }
+export function paintPrismRails(b:FormBrush,m:Landmark,order:PrismOrder) {
+  if (order.phase!=='aim') return
+  const {reach,width}=LANDMARKS.prism
+  for (const rail of rails) {
+    const {offset,angle}=prismRails[rail]
+    const chosen=order.rail===rail, tint=chosen?'#e3ffed':'#91aeb9'
+    const x=m.x+offset, dx=Math.sin(angle), dz=Math.cos(angle)
+    b.ring(x,m.z,plateRadius,tint,chosen?.88:.53,.055)
+    b.shard(x,.10,m.z,.13,.06,.75,angle,0,0,tint)
+    // Paired ticks leave the centre clear for the red enemy tell.
+    for (let i=-4;i<=4;i++) {
+      if (i===0) continue
+      const t=reach*i/4
+      for (const edge of [-1,1])
+        b.shard(m.x+dx*t+dz*width*edge,.045,m.z+dz*t-dx*width*edge,.065,.024,chosen?.37:.18,angle,0,0,tint)
+    }
+  }
+}
+
 export function paintDischarge(b:FormBrush,f:Effect,motion:boolean){
   const {x,z,size:r}=f,u=Math.min(1,f.age/f.life),fade=1-u,a=f.angle??0
   if(f.frontierCue==='bloom'){

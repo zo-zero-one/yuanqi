@@ -7,7 +7,7 @@ import { fieldShape, KIT_INK, WHEEL_MESH, type FieldShape, type SilkMesh } from 
 import { chargeMarks, flightMarks, formMarks, paintForm, type FormBrush } from './formMotion'
 import { FIELD } from './field'
 import { paintFrontier } from './frontierArt'
-import { paintLandmark, paintDischarge } from './landmarkArt'
+import { paintPrismRails, paintLandmark, paintDischarge } from './landmarkArt'
 import { bellShape, paintBellFloor, paintBellSeed, paintWornBell, paintBellCue, type BellBrush, type BellShape } from './bellArt'
 import { paintArt } from './artMotion'
 import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
@@ -386,6 +386,7 @@ export class WorldView {
       this.glow(piece.x,.22,piece.z,1.52,'#abe1d6',piece.life<.7?.30:.46)
     }
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
+    if(s.prismOrder && s.stage===1 && s.wave===2 && s.landmark) paintPrismRails(this.brush,s.landmark,s.prismOrder)
     if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
     if (s.kit.opening) {

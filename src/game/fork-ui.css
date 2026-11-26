@@ -31,3 +31,5 @@
 .ew-mooring-order { display:flex; align-items:center; gap:.7rem; padding:.65rem .8rem; color:#e3dcc6; background:#263532; text-align:left; font:13px/1.55 system-ui; }
 .ew-mooring-order input { accent-color:#d8bc80; flex:none; }
 .ew-objective [data-moorings] { color:#f2d4a2; }
+
+.ew-play [data-contract=classic]{background:linear-gradient(90deg,#12232bed,#172c32bd 50%,#122b3288),url('/art/chapter-2.webp') center 54%/cover;border-color:#809e9d}
