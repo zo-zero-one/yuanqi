@@ -11,6 +11,8 @@ import { paintArt } from './artMotion'
 import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
 import { forkShape,paintForkTell,paintForkImpact,type ForkShape,type ForkBrush } from './forkArt'
 import { trophyShape, trophyMount, trophyIds } from './trophyShape'
+import { cartBody, cartEggs } from './cartArt'
+import { CART_LENGTH, CART_RADIUS, cartPosition } from './cart'
 import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, type MirrorBrush } from './mirrorArt'
 import { plumeBudget, plumeShape, plumeMaterial, paintPlumeAnchor, paintPlumeShoulder, paintPlumeCue, type PlumeShape, type PlumeBrush } from './plumeArt'
 import { kilnBudget, kilnShape, kilnMaterial, paintKiln, paintKilnCue, type KilnBrush, type KilnShape } from './kilnArt'
@@ -115,6 +117,7 @@ export class WorldView {
       this.batches.push(b);return [id,b]
     })) as Record<PlumeShape,Batch>
   }
+  private cartMeshes?: {body: Batch; eggs: Batch}
   private mirrors:Record<MirrorShape,Batch>
   private mirrorBrush:MirrorBrush={stamp:(k,x,y,z,w,h,d,a,p,r,c,f)=>this.mirrors[k].put(frame(x,y,z,w,h,d,a,p,r),c,k==='lookingGlass'||k==='brokenArch'?0:f),glow:(...v)=>this.glow(...v),ring:(...v)=>this.ring(...v)}
   private fork:Record<ForkShape,Batch>;private region:RouteId='classic'
@@ -284,6 +287,28 @@ export class WorldView {
       else if(w.shape==='cross'){for(const axis of [a,a+Math.PI/2])this.danger.put(frame(w.x,.079,w.z,2*w.radius,1,w.length,axis),w.dodged?jade:'#ef7998',2,progress,w.radius,w.length)}
       else if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
+    }
+    if (s.cart) {
+      if (!this.cartMeshes) {
+        const material = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide })
+        this.materials.push(material)
+        const body = new Batch(this.scene,cartBody(),material,1)
+        const eggs = new Batch(this.scene,cartEggs(),material,1)
+        this.batches.push(body,eggs)
+        this.cartMeshes = {body,eggs}
+      }
+      const c=s.cart, yaw=c.distance<CART_LENGTH/2?Math.PI/2:Math.PI
+      this.cartMeshes.body.put(frame(c.x,0,c.z,1,1,1,yaw))
+      this.cartMeshes.eggs.put(frame(c.x,c.moving&&this.motion?.045*Math.sin(c.distance*14):0,c.z,1,1,1,yaw))
+      this.shadow(c.x,c.z,1.94,2.16,yaw,.65)
+      if (s.cartOrder==='active') {
+        this.ring(c.x,c.z,CART_RADIUS,'#e5ce85',c.moving?.50:.70,.015)
+        for(let i=1;i<=8;i++) {
+          if(i<c.distance+.65)continue
+          const at=cartPosition(i)
+          this.shapes.spark.put(frame(at.x,.08,at.z,.12,.047,.16),'#dcb978')
+        }
+      }
     }
     if(s.mirror)for(const p of s.mirror.posts)paintPost(this.mirrorBrush,p,s.player,s.enemies.some(e=>e.id===p.guard&&e.hp>0)&&s.enemies.some(e=>e.id===s.mirror!.lord&&e.hp>0))
     if(s.bell.floor)paintBellFloor(this.bellBrush,s.bell.floor,this.motion)

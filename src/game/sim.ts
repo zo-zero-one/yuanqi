@@ -17,6 +17,7 @@ import { bellAim, burstBell, collectBell, dropBell, entryTime, newBell, plantBel
 import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread } from './shuttle'
 
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
+import { moveCart, settleCart, startCart } from './cart'
 import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
 import { newSpoils, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
@@ -60,9 +61,14 @@ function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6);return e
 }
 function wave(s:State) {
+  if (s.cart) delete s.cart
   s.landmark=landmarkFor(s.stage===1&&s.route==='nest'?0:s.stage)
   const waves=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage]
   const kinds=waves[s.wave++]; const bias=random(s)*Math.PI*2
+  if (s.cartOrder === 'accepted' && s.route === 'nest' && s.stage === 1 && s.wave === 2) {
+    s.cart = startCart()
+    s.cartOrder = 'active'
+  }
   if(s.mirrorOrder&&s.stage===1&&s.route==='vault'&&s.wave===3){
     const lord=spawn(s,'orrery',0,-6.6)
     const posts=([-1,1] as const).map(side=>{const p=postFor(side,0),g=spawn(s,'cantor',p.x,p.z-1.7);p.guard=g.id;g.cooldown=side<0?.85:2.05;g.reinforcement=side===1;return p})
@@ -124,7 +130,7 @@ function hurtPlayer(s:State,amount:number) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
   const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
-  if(p.hp===0){s.phase='lost';clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
+  if(p.hp===0){s.phase='lost';delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
@@ -254,9 +260,11 @@ function clear(s:State) {
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
-export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false) {
+export function chooseRelic(s:State,k:string,route:RouteId='classic',mirrorOrder=false, cartOrder=false) {
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
   if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
+  if (s.stage === 0 && route === 'nest' && cartOrder) s.cartOrder = 'accepted'
+  if (s.stage === 1 && s.cartOrder) delete s.cartOrder
   if(k==='huskheart')s.honeyWard=true
   s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
   p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
@@ -283,8 +291,10 @@ export function step(s:State,i:Input,dt:number) {
   }
   if(s.technique.kiln)resolveKiln(s,dt,recastKiln,(e,n)=>hurtEnemy(s,e,n,false,undefined,'light','kiln'))
   if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy','plume'))
+  if (s.cart) moveCart(s, dt)
   tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)
+  if (s.cart) settleCart(s)
   updateBeacon(s,dt,emitter(s))
   const remain:Drop[]=[];for(const d of s.drops){d.age+=dt;let r=dist(d,p);if(r<4.15&&d.age>.16){const t=Math.min(1,dt*8);d.x+=(p.x-d.x)*t;d.z+=(p.z-d.z)*t;r=dist(d,p)}if(r<.6&&d.age>.14)pick(s,d);else remain.push(d)}s.drops=remain
   if(s.phase==='fight'&&s.enemies.length===0){if(s.technique.kiln)delete s.technique.kiln;if(s.technique.plume)delete s.technique.plume;if(s.between<0)s.between=s.wave>=s.waves?.55:1.05;s.between-=dt;if(s.between<=0){if(s.wave<s.waves)wave(s);else clear(s)}}
