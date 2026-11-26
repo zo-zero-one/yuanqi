@@ -17,7 +17,7 @@ def archive(page):
     return json.loads(page.evaluate("localStorage.getItem('emberward.spoils.v1')") or '{}')
 
 
-def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=False):
+def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=False, on_reward=None):
     page.reload(); page.get_by_role('button',name='开始远征').wait_for(); page.evaluate('document.fonts.ready'); page.evaluate(RNG,1026550180)
     action=lambda node: node.tap(force=True) if mobile else node.click(force=True)
     before=archive(page); count=before.get('clears',{}).get(route,0); old_active=before.get('active'); got=None
@@ -47,6 +47,8 @@ def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=
                     expected=set(before.get('owned',[]))|({got} if got else set()); saved=archive(page); assert set(saved['owned'])==expected and saved['clears'][route]==count+1 and saved['active']==(old_active or got),(saved,route,count)
                     assert ('额外 3 余烬' if got is None else '已') in page.locator('.ew-fork-award').inner_text(); photo('spoils'); preferred=cards.filter(has_text='蜜囊' if route=='nest' else '镜步')
                 else: preferred=cards.filter(has_text='贯星弩芯')
+            if on_reward:
+                on_reward(page, claims)
             page.evaluate('window.pilot.reset()'); target=preferred.first if preferred.count() else cards.first
             if claims==0 and not mobile:
                 idx=target.evaluate('el => [...el.parentElement.children].indexOf(el)'); page.keyboard.press(str(idx+1))

@@ -105,6 +105,8 @@ python scripts/browser_frontier.py
 python scripts/browser_bell.py
 python scripts/browser_shuttle.py
 python scripts/browser_fork.py
+python scripts/browser_hunt_target.py
+python scripts/browser_hunt_target.py --mobile
 ```
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。
@@ -120,6 +122,7 @@ python scripts/browser_fork.py
 
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
 - `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；碎镜真人复猎的结果见[归档记录](docs/shattered-mirror-plan.md#7-试玩结果决定下一项投资)。回翎的观察提纲保留作[整版内测参考](docs/reverse-plume-plan.md)。
+- `browser_hunt_target.py` 从新藏柜追踪心甲，改走祭坛，再两度讨伐巢母。另查禁存储时中退保留、雾松拾铃即完成。`--mobile` 用 390×844 视口点按工坊和岔路，首胜换戴角扣后去密室取得星织梭。战斗沿用键盘驱动，`--shots 目录` 保存路线卡实帧。
 - `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
 - `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。
 - `browser_kiln.py --expedition`：旧档、工坊确认／取消、失焦以外的手动暂停、三屏双指、两难度三元素、禁存储重试，以及铸轮经典路线通关。`browser_kiln_book.py --shots 目录 --frames 目录`：同一局实打两种猎谱、检查闪避刷新并导出正常动态画面；无实机钩子。
