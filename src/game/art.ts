@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Foe } from './types'
 import { skate,matron,cantor,orrery } from './forkSculpt'
+import { raven } from './ferryArt'
 import { moth, weaver } from './broodArt'
 
 export type Pt = [number, number, number]
@@ -153,7 +154,7 @@ function stag([b,l,r,mane]:Brush[]) {
   b.stick([0,1.31,-.86],[0,1.66,-1.14],.186,.018,'#d2d7c7',5);crown(b,[0,2.28,.86],1.08,true);b.solid('gem',[0,2.27,1.19],[.098,.145,.048],'#ffcc74',[0,0,0],1.7);mane.solid('gem',[0,1.56,.89],[.117,.169,.085],'#ffba61')
 }
 export function sculpt(kind:Model) {
-  const brushes=Array.from({length:kind==='ranger'?5:4},()=>new Brush());({ranger,hound,hex,brute,stag,moth,weaver,skate,matron,cantor,orrery})[kind](brushes);return brushes.map(b=>b.bake())
+  const brushes=Array.from({length:kind==='ranger'||kind==='raven'?5:4},()=>new Brush());({ranger,hound,hex,brute,stag,raven,moth,weaver,skate,matron,cantor,orrery})[kind](brushes);return brushes.map(b=>b.bake())
 }
 export function itemArt(kind:'arrow'|'curse'|'ember'|'heart'|'spark') {
   const b=new Brush()

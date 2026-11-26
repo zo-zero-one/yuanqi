@@ -1,10 +1,12 @@
 # 逐烬 · EMBERWARD
 
-单人 3D 动作 Roguelite。你是一名披红斗篷的猎人，沿雾松古道穿过三处战场，带上猎弩或镜月环刃，用点射、蓄力、武技和闪避反击猎杀霜冠鹿王。战斗是实时 Three.js 场景，不是背景图；营地和图鉴使用另行绘制的幻想插画。无需账号或外部游戏服务。
+单人 3D 动作 Roguelite。你是一名披红斗篷的猎人，沿雾松古道穿过三处战场，带上猎弩或镜月环刃，用点射、蓄力、武技和闪避反击猎杀霜冠鹿王。首胜后还可改道挑战渡火鸦。战斗由 Three.js 实时渲染，营地和图鉴使用幻想插画与游戏模型取景。无需账号或外部游戏服务。
 
 ![雾松哨境实机画面](docs/mistpine.webp)
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
+
+**灰烬渡口。** 鹿王首胜后，下一趟打完第二区，在择物页点「灰烬渡口」，再领取遗物出发。渡火鸦伏翼后锁定飞路，侧移等它落地收翅再反击。半血后单爪点地还会再掠一次。首胜可试戴余羽哨，完闪在起点留下灰羽诱饵，引开一名追兵。[渡口原画](public/art/ash-ferry.webp) · [渡火鸦四格战斗实帧](docs/ash-ferry-combat.webp) · [终战与余羽哨](docs/ash-ferry-design.md)
 
 **星角回步。** 同时佩戴星织梭与霜角扣，横移蓄满两次架线，拾起掉落的角。把追兵引过星线，趁它头上还有星结用角扣重击命中，闪避立刻就绪。可以先用闪避抢角，再靠这次命中脱身。每条线可完成一次。[越线敌人与追击窗口实帧](docs/frost-weave.webp) · [搭配与命中规则](docs/modules/spoils.md#星角回步)
 
@@ -20,13 +22,13 @@
 
 [11.5 秒无声实录：同一局打成双式猎谱](docs/moon-kiln.mp4) · [轮缘、合炉、回刃与暂停猎谱四格实帧](docs/moon-kiln.webp)。工坊使用原创炉具原画，局内是实时三维炉颚、槌银月刃和琥珀碎片。
 
-**猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [已合入的 PR #10](https://github.com/zo-zero-one/yuanqi/pull/10) · [回翎内测参考](docs/reverse-plume-plan.md#五人无提示对照) · [巢穴委托「护送萤车」](docs/firefly-cart-plan.md)。
+**猎弩新武技 · 回翎扇阵：** 第一局就能在「猎装工坊」选回翎并确认装备。按一次 Q 把铜翎留在脚下；等追兵靠近，2.5 秒内向侧面移开 3 米，羽扇会从你的新位置扫回旧落点。站桩不会自动打；想打远处不动的敌人，换回默认「星雨钉阵」。[出招手记](docs/modules/forms.md) · [已合入的 PR #10](https://github.com/zo-zero-one/yuanqi/pull/10) · [巢穴委托「护送萤车」](docs/firefly-cart-plan.md)。
 
 [13.3 秒实机对照：星雨、回扫、挥空与收翎](docs/reverse-plume.mp4) · [仪主双轨中的回扫](docs/reverse-plume-rails.webp) · [静音／减动态触屏实帧](docs/reverse-plume-touch.webp)。开场左右是同一把火弩、同一雾松首波和相同输入的两次实录；武技音轨用游戏合成器按事件重建，不是现场全程录音。
 
 ![同弩同波：星雨锁敌、铜翎留地、换位打中和挥空](docs/reverse-plume.webp)
 
-**密室新委托 · 碎镜围猎：** 雾松清场，预览「沉星密室」时可勾选委托，领第一件遗物才出发。前两波不变；末波两名执镜侍分守暗银镜台。靠近按 **E／震荡**，镜面向内塌掉，这一侧不再封路；或让仪主的双轨擦过镜台，锁定后走中缝，趁星环错轴蓄满反击。不接委托也能拿到完全相同的目镜、肩铠与重复补偿。[领地规则](docs/modules/territories.md#碎镜围猎密室的可选末波) · [交付计划及试玩提纲](docs/shattered-mirror-plan.md)。
+**密室新委托 · 碎镜围猎：** 雾松清场，预览「沉星密室」时可勾选委托，领第一件遗物才出发。前两波不变；末波两名执镜侍分守暗银镜台。靠近按 **E／震荡**，镜面向内塌掉，这一侧不再封路；或让仪主的双轨擦过镜台，锁定后走中缝，趁星环错轴蓄满反击。不接委托也能拿到完全相同的目镜、肩铠与重复补偿。[领地规则](docs/modules/territories.md#碎镜围猎密室的可选末波) · [交付记录](docs/shattered-mirror-plan.md)。
 
 [13.8 秒生产包慢放：震荡内塌、重压翻片与满弦反击](docs/shattered-mirror.mp4) · [普通双轨基线](docs/mirror-baseline.webp)。短片左侧是整帧，右侧是同帧局部放大；两次命中配同一份游戏合成器的原音色，不是全程录音。
 
@@ -34,7 +36,7 @@
 
 ## Project Notes · 怎么玩
 
-在营地点 **开始远征**。第一次移动或攻击之前，敌人和计时器都会等待。雾松清场后，先选去向，再领一件遗物：保留默认的沉星祭坛，或改走棘羽巢穴、沉星密室。第二地区结束再选一次遗物，三条路最终都挑战同一位双阶段霜冠鹿王。每局的刷怪方位和遗物选项会变化。营地可切换标准／梦魇，并查阅图鉴、操作手册与本机战绩。
+在营地点 **开始远征**。第一次移动或攻击之前，敌人和计时器都会等待。雾松清场后，先选去向，再领一件遗物：保留默认的沉星祭坛，或改走棘羽巢穴、沉星密室。第二地区结束再选一次遗物，首次出征在第三关挑战双阶段霜冠鹿王。取得霜角扣后，三条路都可在第二次择物时改去灰烬渡口。每局的刷怪方位和遗物选项会变化。营地可切换标准／梦魇，并查阅图鉴、操作手册与本机战绩。
 
 | 操作 | 键鼠 | 触屏 |
 | --- | --- | --- |
@@ -63,7 +65,7 @@
 
 ![两线战斗与四件永久藏品](docs/forked-frontier.webp)
 
-**同弩双流派实机：** [15.8 秒带游戏音效的对照短片](docs/starweave-shuttle.mp4)。同一把烬纹连弩、同一雾松首波，两次出征分别展示完闪回射和横移架线。银梭、双股织带与端头星座在敌人越线时实时绘制；工坊使用 GPT 生成的藏品原画。[规则与真人试玩提纲](docs/modules/combat.md#同一把火弩怎么试)。
+**同弩双流派实机：** [15.8 秒带游戏音效的对照短片](docs/starweave-shuttle.mp4)。同一把烬纹连弩、同一雾松首波，两次出征分别展示完闪回射和横移架线。银梭、双股织带与端头星座在敌人越线时实时绘制；工坊使用 GPT 生成的藏品原画。[两种护符的触发规则](docs/modules/combat.md)。
 
 ![同波实机：棘羽铃穿种、星织梭落点、架线、越线](docs/starweave-shuttle.webp)
 
@@ -87,7 +89,7 @@
 
 ## 开发与验证
 
-开发期间按功能做规则测试与生产包实机回归，玩家内测安排在整版候选包完成后。[当前开发安排](docs/progress.md#当前开发安排)
+开发期间按功能验证规则，整版交付前用生产包核对战斗、选路和存档。[当前开发安排](docs/progress.md#当前开发安排)
 
 Bun + Hono + React + Vite，WebGL 2 与 Web Audio。独立检出后用 `bun install --frozen-lockfile` 安装。`bun run dev` 提供本地开发入口；在 Zo 上开发服务已由宿主管理，不要另起进程。生产构建写入 `dist/`，不会清理运行中开发服务的依赖缓存。营地只加载界面；战斗和 Three.js 在出征时按需加载。
 
@@ -102,6 +104,8 @@ bun run build
 ```sh
 python scripts/browser_smoke.py
 python scripts/browser_win.py
+python scripts/browser_ferry.py
+python scripts/browser_ferry.py --mobile
 python scripts/browser_forge.py
 python scripts/browser_skills.py
 python scripts/browser_forms.py
@@ -114,6 +118,7 @@ python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
+- `browser_ferry.py` 从新档解锁渡口，追踪并击败渡火鸦，再试戴余羽哨回雾松引敌。默认使用键盘，`--mobile` 在 390×844 视口用触控操作渡口远征与试戴后的战斗。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。
 
 - `browser_forge.py`：用实际装备入口、移动与触屏操作检查点灯奖励、雷弩充放电、重试和本机战绩。
@@ -126,7 +131,7 @@ python scripts/browser_gear_recap.py
 - `browser_bell.py`：从空收藏实际击败首只棘铃蛾、跟随方位拾取、主动离场和刷新，检查摘戴不改战绩，验证键盘猎弩与减少动态效果的触屏月轮都能穿种引爆。`--shots`、`--frames` 可导出画面。
 
 - `browser_shuttle.py`：从空收藏通过第一关，实取织星司的掉落；检查原铃保留、当局试戴、刷新与摘戴。用挣到的收藏在同一随机种子下对照两种打法，分别检查键盘和双指触屏、星线暂停与恢复。`--shots` / `--frames` 可录制证据。
-- `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。脚本验证掉落与存档，不衡量偏好。上一轮的[选路试玩提纲](docs/modules/territories.md#真人试玩掉落是否足以改变选路)保留供回顾；碎镜真人复猎的结果见[归档记录](docs/shattered-mirror-plan.md#7-试玩结果决定下一项投资)。回翎的观察提纲保留作[整版内测参考](docs/reverse-plume-plan.md)。
+- `browser_fork.py`：同一空档依次验证两线首胜、再胜、集齐后的补偿与经典路，核对营地换装、战斗内试戴及刷新后的新局。`--mobile` 以 390×844 触屏点路线／装备（战斗用键盘），`--shots` 取实机图，`--frames` 取领主招式连续帧。
 - `browser_hunt_target.py` 从新藏柜追踪心甲，改走祭坛，再两度讨伐巢母。另查禁存储时中退保留、雾松拾铃即完成。`--mobile` 用 390×844 视口点按工坊和岔路，首胜换戴角扣后去密室取得星织梭。战斗沿用键盘驱动，`--shots 目录` 保存路线卡实帧。
 - `python3 scripts/browser_frost_weave.py` 从经典路线首胜获得配装。用正常方向、蓄力、点射和两次闪避实打星角回步，核对冷却和结算次数。加 `--mobile` 检查模拟触屏，加 `--shots 目录` 导出星结与重击实帧。
 - `browser_gear_recap.py` 从空存档通关经典路线，走结算藏柜戴星织梭和霜角扣。下一趟实打越线与奖励重击，换下星织梭后核对失利复盘、换装与再出猎。可加 `--mobile` 以 390×844 模拟触屏完成第二趟，或加 `--shots 目录` 导出结算实帧。

@@ -6,8 +6,9 @@ import type { BellCue } from './bell'
 import type { ShuttleCue } from './shuttle'
 import type { Effect, ElementId, FX, FieldCue, FormCue, FrontierCue, KilnCue, PlumeCue } from './types'
 
-export type Cue = AntlerCue | CartCue | KilnCue | PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
+export type Cue = import('./ferry').FerryCue | AntlerCue | CartCue | KilnCue | PlumeCue | MirrorCue | ForkCue | FX | BellCue | ShuttleCue | FrontierCue | FieldCue | FormCue | 'click' | 'select' | 'win' | 'lose' | 'thump' | `${'invoke'|'impact'}-${ElementId}`
 export function combatCue(f:Effect,element:ElementId):Cue|null {
+  if(f.ferryCue)return f.ferryCue
   if(f.kind==='hit'&&(f.contact?.plume||f.contact?.kiln))return null
   if(f.kind==='blast'&&f.kilnCue)return f.kilnCue
   if(f.kind==='blast'&&f.plumeCue)return f.plumeCue
@@ -54,6 +55,11 @@ export function sound(c:Cue) {
   if(muted||!ctx||ctx.state!=='running')return
   const t=ctx.currentTime;if(t-(last[c]??-10)<(c==='hit'?.085:c==='spawn'?.3:.045))return;last[c]=t
   switch(c){
+    case 'ravenWind': note(154,88,.19,.13,'triangle');break
+    case 'ravenRush': rush(.25,850,.24);break
+    case 'ravenLand': note(188,67,.10,.15,'triangle');note(137,62,.11,.12,'triangle',.075);break
+    case 'ravenFan': rush(.14,1700,.18);break
+    case 'decoyCall': note(920,1180,.13,.13,'sine');note(860,680,.14,.09,'sine',.09);break
     case 'antlerFall': rush(.06,2400,.12);note(1170,770,.12,.10,'triangle');break
     case 'antlerCatch': note(690,860,.08,.16,'triangle');note(1300,1780,.11,.10,'sine',.045);break
     case 'antlerFire': rush(.065,2800,.19);note(490,182,.10,.14,'triangle');break
