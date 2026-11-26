@@ -35,11 +35,11 @@ export function CharmStrip({ bell, shuttle, burst }: Readings & { burst: boolean
     {(line || anchor) && <i aria-hidden="true" style={{width: `${100 * g.left / (line ? 6 : 7)}%`}}/>}
   </div></>
 }
-export function CharmPickup({ id, worn, sessionOnly, screen }: { id: CharmId; worn: boolean; sessionOnly: boolean; screen: string }) {
+export function CharmPickup({ id, worn, sessionOnly, screen, tracked }: { id: CharmId; tracked?: boolean; worn: boolean; sessionOnly: boolean; screen: string }) {
   const item = charms[id], action = `试戴${item.name}`
   const hint = worn ? (id === 'bell' ? '完美闪避留种，主攻击穿种引爆。' : '两次分别蓄满松手，横移换点命中架线。') : screen === 'fight' ? `右上角暂停 →「${action}」。` : screen === 'pause' || screen === 'reward' ? `点本页「${action}」即可换装。` : `可在猎装工坊佩戴${item.name}。`
   return <aside className="ew-bell-pickup" role="status"><img src={item.art} width="640" height="640" alt=""/>
-    <div><small>寻获护符 · {sessionOnly ? '本次会话保留' : '已收入收藏'}</small><strong>{item.name}{worn ? '已佩戴' : '已收存'}</strong><p>{hint}</p></div>
+    <div><small>{tracked ? '寻猎完成' : '寻获护符'} · {sessionOnly ? '本次会话保留' : '已收入收藏'}</small><strong>{item.name}{worn ? '已佩戴' : '已收存'}</strong><p>{hint}</p></div>
   </aside>
 }
 export function CharmNote({ bell, shuttle }: Readings) {

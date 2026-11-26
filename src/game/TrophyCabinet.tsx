@@ -3,21 +3,24 @@ import { ChevronRight, Gem } from 'lucide-react'
 import { FORKS } from './routes'
 import { SPOILS, TROPHIES, type SpoilId, type SpoilRoute } from './spoils'
 import { spoilsVault } from './spoilsVault'
+import { HuntMark, type HuntMarkProps } from './HuntMark'
 import './trophy-cabinet.css'
 
 export const hunts = ['nest','vault'] as const
 const styles: Record<SpoilId,string> = {plume:'完闪追震',shell:'近身护壳',lens:'横移折射',facetguard:'受创反击',antler:'蓄满落角'}
-export function TrophyCabinet() {
-  const [s,set]=useState(spoilsVault.read)
+export function TrophyCabinet({ cabinet: s, onWear, ...tracking }: HuntMarkProps & {
+  cabinet: ReturnType<typeof spoilsVault.read>; onWear: (id: SpoilId | null) => void
+}) {
+  const [initiallyOpen] = useState(() => tracking.target !== null && Object.hasOwn(SPOILS, tracking.target))
   function card(id: SpoilId, i: number) {
     const item = SPOILS[id], owned = s.owned.includes(id), active = id === s.active
     return <article key={id} data-trophy={id} data-equipped={active}>
       <img src={`/art/codex-${id}.webp`} loading="lazy" width="512" height="512" alt=""/>
       <div><small>{i===0?'首胜':'再胜'} · {styles[id]}</small><h3>{item.name}</h3><p>{item.rule}</p>
-        {owned?<button type="button" onClick={()=>set(spoilsVault.wear(active?null:id))} aria-label={(active?'卸下':'佩戴')+item.name}>{active?'已佩戴 · 卸下':'佩戴此物'}</button>:<span>尚未寻获</span>}</div>
+        {owned?<button type="button" onClick={()=>onWear(active?null:id)} aria-label={(active?'卸下':'佩戴')+item.name}>{active?'已佩戴 · 卸下':'佩戴此物'}</button>:<HuntMark id={id} {...tracking}/>}</div>
     </article>
   }
-  return <details className="ew-trophy-cab"><summary><Gem size={18}/><span>领主战利品 <small>独立装备槽 · 已收藏 {s.owned.length} / {Object.keys(SPOILS).length}</small></span><ChevronRight size={15}/></summary><p>巢母和仪主前两胜各有一件装备。鹿王首胜获得霜角扣，可在结算时试装。</p>
+  return <details className="ew-trophy-cab" open={initiallyOpen}><summary><Gem size={18}/><span>领主战利品 <small>独立装备槽 · 已收藏 {s.owned.length} / {Object.keys(SPOILS).length}</small></span><ChevronRight size={15}/></summary><p>巢母和仪主前两胜各有一件装备。鹿王首胜获得霜角扣，可在结算时试装。</p>
     {hunts.map(r=><section key={r} data-cab-route={r}><header><b>{FORKS[r].name}</b><small>{FORKS[r].boss} · 已讨伐 {s.clears[r]} 次</small></header><div className="ew-trophy-grid">{TROPHIES[r].map(card)}</div></section>)}
     <section data-cab-route="stag"><header><b>鹿王庭</b><small>霜冠鹿王 · 首胜</small></header><div className="ew-trophy-grid">{card('antler',0)}</div></section>
     {spoilsVault.sessionOnly()&&<small>存储不可用，仅在本次会话保留。</small>}</details>

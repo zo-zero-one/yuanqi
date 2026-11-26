@@ -11,3 +11,11 @@
 .ew-play [data-contract=nest]{background:linear-gradient(90deg,#17221bf2,#20301fd9 43%,#201d1426 72%,#272115d4),url('/art/firefly-cart.webp') 82% 46%/auto 155% no-repeat,#282a20;border-color:#a68c58}
 .ew-play [data-contract=nest][aria-pressed=true]{border-color:#e9c777;box-shadow:inset 3px 0 #e9c777}
 .ew-play [data-cart] .ew-device-line{color:#f7dc96}
+
+.ew-marked-route{position:absolute;top:5px;left:5px;padding:2px 5px;border-left:2px solid #b3dbbf;background:#102e27ed;color:#d1edd9;font:600 10px/1.4 system-ui}
+.ew-fork-target{display:flex;align-items:center;gap:10px;margin:8px 0;padding:7px 9px;border-left:2px solid #8ebda4;background:linear-gradient(100deg,#253e35,#182c29);text-align:left}
+.ew-fork-target img{flex:none;border:1px solid #81947b88;object-fit:cover}
+.ew-fork-target strong{margin-right:8px;font:600 16px/1.4 serif;color:#e3efda}
+.ew-fork-target span,.ew-fork-target p,.ew-hunt-result{font:12px/1.55 system-ui;color:#d6e0cf}
+.ew-fork-target p{margin:3px 0 0;color:#bdd3c5}
+.ew-hunt-result{margin:8px 0;padding:6px 9px;border-left:2px solid #9ac3ab;background:#263e34}

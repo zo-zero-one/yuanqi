@@ -60,3 +60,16 @@
   .ew-forge-moves{padding:8px;gap:5px 8px}
 }
 .ew-kiln-plate{border-color:#b99b6d69;background:#282824}.ew-kiln-plate img{aspect-ratio:3/2;object-fit:contain;background:#191f1f}.ew-kiln-plate p{color:#e3d7c1}
+
+.ew-armory .ew-cabinet-link{min-height:44px;margin:-5px 0 6px;padding-inline:2px;color:#b2dace;background:none;border:0}
+.ew-forge-cabinets:focus-visible{outline:2px solid #a2cabe;outline-offset:3px}
+.ew-camp-target{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:#b6dacd;font-size:12px}
+.ew-camp-target span{color:#d4ddd2}
+.ew-armory .ew-hunt-mark{min-height:44px;padding-inline:10px;border:1px solid #698d82;background:#203936;color:#d2e8da}
+.ew-armory .ew-hunt-mark[aria-pressed=true]{background:#2d4a42;border-color:#a1c5ae;color:#e0f2d9}
+.ew-bell-cabinet .ew-hunt-mark{grid-column:3}
+.ew-bell-cabinet:has(.ew-hunt-mark) .ew-bell-provenance{grid-column:2}
+.ew-hunt-note{grid-column:1/-1;margin-top:5px;padding:6px 8px;border-inline-start:2px solid #94bbab;background:#132a27;font:12px/1.6 system-ui;color:#d0dcd2;text-align:left}
+.ew-hunt-note strong{font-weight:600;color:#c5e4d3}
+.ew-armory .ew-hunt-note p{margin:3px 0 0;font:inherit;color:inherit}
+@media(max-width:480px){.ew-bell-cabinet .ew-hunt-mark,.ew-bell-cabinet:has(.ew-hunt-mark) .ew-bell-provenance{grid-column:1/-1}}

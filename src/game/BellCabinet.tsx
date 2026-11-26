@@ -1,11 +1,12 @@
-import { useState } from 'react'
 import { Archive, MapPin } from 'lucide-react'
-import { charmVault, loadoutOf } from './charmVault'
+import { charmVault, loadoutOf, type CharmId } from './charmVault'
 import { charmIds, charms } from './CharmDetails'
+import { HuntMark, type HuntMarkProps } from './HuntMark'
 import './bell.css'
 
-export function BellCabinet() {
-  const [cabinet, setCabinet] = useState(charmVault.read)
+export function BellCabinet({ cabinet, onWear, ...tracking }: HuntMarkProps & {
+  cabinet: ReturnType<typeof charmVault.read>; onWear: (id: CharmId | null) => void
+}) {
   return <div className="ew-charm-cabinet">
     <p className="ew-charm-slot">随身护符 · 一次只能佩戴一件</p>
     {charmIds.map((id, index) => {
@@ -18,7 +19,7 @@ export function BellCabinet() {
           <p>{item.rule}</p>
         </div>
         <div className="ew-bell-provenance"><MapPin size={14} aria-hidden="true"/><span>{item.source}{unseen && '。靠近拾取，清场自动收取。'}</span></div>
-        {!unseen && <button type="button" className="ew-bell-toggle" data-bell-toggle={id === 'bell' ? '' : undefined} data-shuttle-toggle={id === 'shuttle' ? '' : undefined} onClick={() => setCabinet(charmVault.wear(worn ? null : id))}><Icon size={15}/>{worn ? '摘下收存' : `佩戴${item.name}`}</button>}
+        {unseen ? <HuntMark id={id} {...tracking}/> : <button type="button" className="ew-bell-toggle" data-bell-toggle={id === 'bell' ? '' : undefined} data-shuttle-toggle={id === 'shuttle' ? '' : undefined} onClick={() => onWear(worn ? null : id)}><Icon size={15}/>{worn ? '摘下收存' : `佩戴${item.name}`}</button>}
       </section>
     })}
     {charmVault.sessionOnly() && <small className="ew-bell-local">本机存储不可用，选择仅在本次会话保留。</small>}
