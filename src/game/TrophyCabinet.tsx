@@ -20,7 +20,7 @@ export function TrophyCabinet({ cabinet: s, onWear, expanded = false, ...trackin
         {owned?<button type="button" onClick={()=>onWear(active?null:id)} aria-label={(active?'卸下':'佩戴')+item.name}>{active?'已佩戴 · 卸下':'佩戴此物'}</button>:<HuntMark id={id} {...tracking}/>}</div>
     </article>
   }
-  return <details className="ew-trophy-cab" open={initiallyOpen}><summary><Gem size={18}/><span>领主战利品 <small>独立装备槽 · 已收藏 {s.owned.length} / {Object.keys(SPOILS).length}</small></span><ChevronRight size={15}/></summary><p>巢母和仪主前两胜各有一件装备。鹿王首胜获得霜角扣，可在结算时试装。</p>
+  return <details className="ew-trophy-cab" open={initiallyOpen}><summary><Gem size={18}/><span>领主战利品 <small>独立装备槽 · 已收藏 {s.owned.length} / {Object.keys(SPOILS).length}</small></span><ChevronRight size={15}/></summary><p>巢母和仪主前两胜各有一件装备。鹿王首胜得霜角扣，渡火鸦首胜得余羽哨。两件都可在胜利时直接试装。</p>
     {hunts.map(r=><section key={r} data-cab-route={r}><header><b>{FORKS[r].name}</b><small>{FORKS[r].boss} · 已讨伐 {s.clears[r]} 次</small></header><div className="ew-trophy-grid">{TROPHIES[r].map(card)}</div></section>)}
     <section data-cab-route="stag"><header><b>鹿王庭</b><small>霜冠鹿王 · 首胜</small></header><div className="ew-trophy-grid">{card('antler',0)}</div></section>
     <section data-cab-route="ferry"><header><b>灰烬渡口</b><small>渡火鸦 · 首胜</small></header><div className="ew-trophy-grid">{card('whistle',0)}</div></section>

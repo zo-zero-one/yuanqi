@@ -78,6 +78,8 @@ class PlayLoop {
   private finalePrize = false
   private antlerHitUntil = 0
   private frostWeaveUntil = 0
+  private whistleUses = 0
+  private whistleTurnUntil = 0
   private gone = false
   private keys = new Set<string>()
   private mouse: number | null = null
@@ -126,6 +128,10 @@ class PlayLoop {
     const t = this.run.elapsed
     const h=snapshot(this.run, this.screen, t < this.introUntil, t < this.lootUntil ? this.lootText : '', t < this.perfectUntil, t < this.hurtUntil, this.waiting)
     this.shownKilnPhase=h.kiln.phase
+    const uses = this.run.kit.uses.whistle ?? 0
+    if (uses > this.whistleUses) this.whistleTurnUntil = t + 1
+    this.whistleUses = uses
+    if (h.active === 'whistle' && !h.antlerHint && t < this.whistleTurnUntil) h.antlerHint = '追兵已转向'
     if(t<this.kilnUntil && (h.kiln.phase!=='idle'||this.lastKiln==='kilnDraw'||this.lastKiln==='kilnClose'))h.kilnEvent=this.lastKiln
     if (h.active === 'antler' && !h.antlerHint && t < this.antlerHitUntil) h.antlerHint = '角扣重击 · 命中'
     if (h.active === 'antler' && !h.antlerPhase && t < this.frostWeaveUntil)
@@ -189,6 +195,7 @@ class PlayLoop {
   }
   tryTrophy(id:SpoilId|null) {
     if(this.gone || (this.screen!=='pause'&&this.screen!=='reward') || !wearSpoil(this.run,id))return
+    this.whistleTurnUntil = 0
     spoilsVault.wear(id); sound('select'); if(this.draw(0))this.sync()
   }
   selectRoute(route:RouteId) {
@@ -207,6 +214,7 @@ class PlayLoop {
   choose(id: string) {
     if (this.gone || this.screen !== 'reward' || !this.run.choices.includes(id)) return
     chooseRelic(this.run, id, this.destination, this.destination==='vault' && this.contract, this.destination==='nest' && this.contract,this.ferry); sound('select'); this.introUntil = this.run.elapsed + 2.6
+    this.whistleTurnUntil = 0
     this.perfectUntil = this.hurtUntil = this.lootUntil = this.reactionUntil = this.formUntil = this.kilnUntil = this.pickupUntil = this.bellBurstUntil = 0; this.clear()
     if (!this.draw(0)) return
     this.sync(); this.focus(); this.wake()
@@ -407,7 +415,7 @@ function PlayRun({ target, onFound, mode, element, frame='bow', bowSkill, wheelS
   useLayoutEffect(() => {
     if (!blocked || !modal.current) return
     const box = modal.current, buttons = () => Array.from(box.querySelectorAll<HTMLElement>('button:not(:disabled), summary')).filter(el=>el.getClientRects().length>0)
-    const focus = () => { if (!box.contains(document.activeElement)) (box.querySelector<HTMLButtonElement>(box.querySelector('[data-stag-prize]')?'#ew-field-dialog-title':screen==='reward'&&box.querySelector('[data-fork]')?'[data-fork][aria-pressed=true]':'.ew-field-primary, .ew-field-card') ?? buttons()[0])?.focus({ preventScroll: true }) }
+    const focus = () => { if (!box.contains(document.activeElement)) (box.querySelector<HTMLButtonElement>(box.querySelector('[data-prize]')?'#ew-field-dialog-title':screen==='reward'&&box.querySelector('[data-fork]')?'[data-fork][aria-pressed=true]':'.ew-field-primary, .ew-field-card') ?? buttons()[0])?.focus({ preventScroll: true }) }
     if (document.hasFocus()) focus()
     window.addEventListener('focus', focus)
     const trap = (e: KeyboardEvent) => {
@@ -453,7 +461,7 @@ function PlayRun({ target, onFound, mode, element, frame='bow', bowSkill, wheelS
           <button type="button" data-finale="court" aria-pressed={!h.pendingFerry} onClick={()=>engine.current?.selectFinale(false)}><strong>鹿王庭</strong><small>霜冠鹿王 · 侧避角锋</small></button>
           <button type="button" data-finale="ferry" aria-pressed={h.pendingFerry} onClick={()=>engine.current?.selectFinale(true)}><strong>灰烬渡口</strong><small>渡火鸦 · {h.owned.includes('whistle')?'余羽哨已入藏':target==='whistle'?'寻猎目标 · 余羽哨':'躲过掠袭，收翅反击'}</small></button>
         </section>}{h.stage===0&&<ForkDossier target={target} charm={h.bell.worn?'bell':h.shuttle.worn?'shuttle':null} trophy={h.active} contract={h.pendingContract} onToggle={()=>engine.current?.toggleContract()} selected={h.pending} owned={h.owned} onPick={r=>engine.current?.selectRoute(r)}/>} {h.stage===1&&h.field.cart&&h.field.cart.status in cartResults&&<p className="ew-fork-award">护送萤车 · {cartResults[h.field.cart.status as CartResult]}</p>}{h.stage===1&&h.award&&<p className="ew-fork-award" role="status">{h.award.newlyGranted?`${SPOILS[h.award.newlyGranted].name} · ${h.active===h.award.newlyGranted?'已佩戴':'已收藏'}`:'本线战利品已集齐 · 额外 3 余烬'}{spoilsVault.sessionOnly()?'（仅本次会话）':''}</p>}{charmMenu}
-        <div className="ew-field-cards">{h.choices.map((id, index) => <button type="button" key={id} onClick={() => engine.current?.choose(id)} className="ew-field-card"><span className="ew-field-card-top"><RelicIcon id={id}/><kbd>0{index + 1}</kbd></span><strong>{RELICS[id].name}</strong><small>{RELICS[id].en}</small><p>{RELICS[id].desc}</p><span className="ew-field-card-claim">携行此物 <ArrowRight/></span></button>)}</div></> : screen === 'pause' ? <><div className="ew-overline"><Pause/> HUNT SUSPENDED</div><h2 id="ew-field-dialog-title">狩猎暂停</h2><p className="ew-lede">{stage.name} · 第 {h.wave} / {h.waves} 波　｜　已历 {h.time}</p>{h.kiln.book&&<KilnBookPanel book={h.kiln.book}/>}{charmMenu}<p className="ew-field-tip"><b>{weaponName(frame,element)} · {tech.skill}</b>　{tech.skillHint}<br/><b>元素</b>　{ARMAMENTS[h.field.element].action}<br/><b>终式 · {ARTS[element].name}</b>　{ARTS[element].hint}<br/>{encounterTip}{h.active==='antler' && h.shuttle.worn && <><br/><b>星角回步</b>　{FROST_WEAVE_HINT}</>}{h.field.cart&&<><br/><b>护送萤车</b>　第二波结束前，靠近蜜蜡车送卵入巢。离车可引走掠翅，再回车续行。</>}{h.contract&&<><br/><b>碎镜围猎</b>　近台震荡可拆镜。或诱双轨一侧压上镜面，沿中缝走开，仪主失衡时蓄力反击。掉落不变。</>}{h.stage===1&&h.route!=='classic'&&<><br/><b>{FORKS[h.route].boss}</b>　{FORKS[h.route].line}</>}{h.stage!==2&&<><br/><b>借敌招</b>　{h.stage===0||h.route==='nest'?'让粉环扫过爆萤花，或自己闪避穿花，花只炸敌人。':'让十字裁线扫过折星棱镜，或用震荡敲响，星轨只打敌人。'}</>}</p><CharmNote bell={h.bell} shuttle={h.shuttle}/><Instructions skill={tech.skill} kiln={!!h.kiln.book}/><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={pause}><PlayIcon/>继续狩猎</button><button type="button" onClick={leave}>返回营地</button></div></> : result ? <><div className="ew-overline"><Flame/>{screen === 'won' ? 'HUNT COMPLETE · 全境肃清' : 'HUNT ENDED · 远征失利'}</div><h2 id="ew-field-dialog-title" tabIndex={-1}>{screen === 'won' ? '余火再燃' : '余火未熄'}</h2><p className="ew-lede">{screen === 'won' ? (h.ferry?'渡火鸦已落，芦絮重新立起。':'霜冠已落，松林重归寂静。') : `你的足迹留在了${stage.name}。`} {modeLabel(mode)} · 区域 {stageNo} / 03</p>{h.finalePrize&&<FinalePrize id={h.ferry?'whistle':'antler'} active={h.active} equip={()=>{spoilsVault.wear(h.ferry?'whistle':'antler');again()}} again={again} leave={leave}/>}
+        <div className="ew-field-cards">{h.choices.map((id, index) => <button type="button" key={id} onClick={() => engine.current?.choose(id)} className="ew-field-card"><span className="ew-field-card-top"><RelicIcon id={id}/><kbd>0{index + 1}</kbd></span><strong>{RELICS[id].name}</strong><small>{RELICS[id].en}</small><p>{RELICS[id].desc}</p><span className="ew-field-card-claim">携行此物 <ArrowRight/></span></button>)}</div></> : screen === 'pause' ? <><div className="ew-overline"><Pause/> HUNT SUSPENDED</div><h2 id="ew-field-dialog-title">狩猎暂停</h2><p className="ew-lede">{stage.name} · 第 {h.wave} / {h.waves} 波　｜　已历 {h.time}</p>{h.kiln.book&&<KilnBookPanel book={h.kiln.book}/>}{charmMenu}<p className="ew-field-tip"><b>{weaponName(frame,element)} · {tech.skill}</b>　{tech.skillHint}<br/><b>元素</b>　{ARMAMENTS[h.field.element].action}<br/><b>终式 · {ARTS[element].name}</b>　{ARTS[element].hint}<br/>{h.ferry?'渡火鸦伏翼时横移，双爪抓木时反击；单爪点地会再掠一次。':encounterTip}{h.active==='antler' && h.shuttle.worn && <><br/><b>星角回步</b>　{FROST_WEAVE_HINT}</>}{h.field.cart&&<><br/><b>护送萤车</b>　第二波结束前，靠近蜜蜡车送卵入巢。离车可引走掠翅，再回车续行。</>}{h.contract&&<><br/><b>碎镜围猎</b>　近台震荡可拆镜。或诱双轨一侧压上镜面，沿中缝走开，仪主失衡时蓄力反击。掉落不变。</>}{h.stage===1&&h.route!=='classic'&&<><br/><b>{FORKS[h.route].boss}</b>　{FORKS[h.route].line}</>}{h.stage!==2&&<><br/><b>借敌招</b>　{h.stage===0||h.route==='nest'?'让粉环扫过爆萤花，或自己闪避穿花，花只炸敌人。':'让十字裁线扫过折星棱镜，或用震荡敲响，星轨只打敌人。'}</>}</p><CharmNote bell={h.bell} shuttle={h.shuttle}/><Instructions skill={tech.skill} kiln={!!h.kiln.book}/><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={pause}><PlayIcon/>继续狩猎</button><button type="button" onClick={leave}>返回营地</button></div></> : result ? <><div className="ew-overline"><Flame/>{screen === 'won' ? 'HUNT COMPLETE · 全境肃清' : 'HUNT ENDED · 远征失利'}</div><h2 id="ew-field-dialog-title" tabIndex={-1}>{screen === 'won' ? '余火再燃' : '余火未熄'}</h2><p className="ew-lede">{screen === 'won' ? (h.ferry?'渡火鸦已落，芦絮重新立起。':'霜冠已落，松林重归寂静。') : `你的足迹留在了${stage.name}。`} {modeLabel(mode)} · 区域 {stageNo} / 03</p>{h.finalePrize&&<FinalePrize id={h.ferry?'whistle':'antler'} active={h.active} equip={()=>{spoilsVault.wear(h.ferry?'whistle':'antler');again()}} again={again} leave={leave}/>}
         {h.recap && <GearRecap weaves={h.frostWeaves} rows={h.recap} openCabinet={()=>{sound('click');onExit('cabinet')}}/>}
         <dl className="ew-field-stats">{[['狩猎用时', h.time], ['击败敌人', h.kills], ['拾取余烬', h.embers], ['最高连斩', `×${h.best}`], ['完美闪避', h.perfects], ['携行遗物', h.relics.length]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <p className="ew-runstats">{h.stage>0&&<>{FORKS[h.route].name}　·　</>}{h.award?.newlyGranted&&<>新获{SPOILS[h.award.newlyGranted].name}　·　</>}{weaponName(frame,element)}　·　反应 {h.field.procs}　·　点灯 {h.field.beacons}　·　破盾 {h.field.breaks}　·　终式 {h.seal.uses}</p>{!!h.relics.length && <div className="ew-keepsakes">{h.relics.map(id => <span key={id}><RelicIcon id={id}/>{RELICS[id].name}</span>)}</div>}{!h.finalePrize&&<div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={again}><RotateCcw/>再次出猎</button><button type="button" onClick={leave}>返回营地</button></div>}</> : <><div className="ew-overline"><Flame/> SIGNAL LOST</div><h2 id="ew-field-dialog-title">战场未能显现</h2><p className="ew-lede">无法绘制 3D 森林。请确认浏览器已开启硬件加速，再重试进入。</p><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={again}><RotateCcw/>重试进入</button><button type="button" onClick={leave}>返回营地</button></div></>}

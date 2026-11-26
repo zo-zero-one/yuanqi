@@ -85,3 +85,53 @@ test('victory receipts survive journal truncation and distinguish ferry from leg
   const reload=decodeBook(JSON.stringify(book))
   expect(reload.ferryWon).toBe(true);expect(reload.entries.every(r=>!r.won)).toBe(true)
 })
+
+test('crossing after throwing a wheel pulls its return through the landing; holding position misses',()=>{
+  function throwWheel(sideways:boolean) {
+    const s=terminal(), bird=s.enemies[0]
+    s.frame='wheel'; s.player.x=3; s.player.z=1.6
+    Object.assign(bird,{x:0,z:-1.6,stun:0,hp:960})
+    s.raven={phase:'fly',left:.28,from:{x:0,z:-6},to:{x:0,z:4},second:false,double:false,touched:false}
+    const aim={x:3.14,z:10}
+    step(s,{...blankInput(),fire:true,pressed:true,aim},1/60)
+    let returnCut=false
+    for(let i=0;i<65;i++){
+      const hp=bird.hp
+      step(s,{...blankInput(),mx:sideways?-1:0},1/60)
+      if(bird.hp<hp) {
+        expect(s.raven?.phase).toBe('perch')
+        expect(s.shots.some(shot=>shot.wheel==='back' && shot.touched.includes(bird.id))).toBe(true)
+        returnCut=true
+      }
+    }
+    return returnCut
+  }
+  expect(throwWheel(true)).toBe(true);expect(throwWheel(false)).toBe(false)
+})
+test('a hunter can finish a full bow draw and land the released bolt during one perch',()=>{
+  const s=terminal(),e=s.enemies[0]
+  e.stun=0; e.x=0; e.z=4;s.player.x=3;s.player.z=2
+  s.raven={phase:'perch',left:1.5,from:{x:0,z:-6},to:{x:0,z:4},second:false,double:false,touched:false}
+  for(let i=0;i<54;i++)step(s,{...blankInput(),fire:true,aim:e},1/60)
+  step(s,{...blankInput(),released:true,aim:e},1/60)
+  const bolt=s.shots.find(shot=>shot.flourish==='release')!
+  expect(bolt).toBeDefined()
+  ticks(s,9);expect(bolt.touched).toContain(e.id);expect(s.raven?.phase).toBe('perch')
+})
+
+test('both final bosses remain reachable from every midgame route in standard and nightmare',()=>{
+  for(const mode of ['hunt','nightmare'] as const)for(const route of ['classic','nest','vault'] as const)for(const ferry of [true,false]){
+    const s=createRun(mode,102);s.kit.owned.push('antler')
+    s.phase='reward';s.choices=['root'];chooseRelic(s,'root',route)
+    expect(s.route).toBe(route)
+    s.phase='reward';s.choices=['fox'];chooseRelic(s,'fox',route,false,false,ferry)
+    expect(s.relics).toEqual(['root','fox'])
+    const boss=s.enemies[0]
+    expect(boss.kind).toBe(ferry?'raven':'stag')
+    if(ferry){
+      expect(boss.maxHp).toBe(Math.round(960*(mode==='nightmare'?1.32:1)))
+      moveRaven(s,boss,s.player,1/60,()=>{},()=>{})
+      expect(s.raven!.left).toBeCloseTo(.90*(mode==='nightmare'?.85:1))
+    }
+  }
+})

@@ -1,12 +1,12 @@
 # 逐烬 · EMBERWARD
 
-单人 3D 动作 Roguelite。你是一名披红斗篷的猎人，沿雾松古道穿过三处战场，带上猎弩或镜月环刃，用点射、蓄力、武技和闪避反击猎杀霜冠鹿王。战斗是实时 Three.js 场景，不是背景图；营地和图鉴使用另行绘制的幻想插画。无需账号或外部游戏服务。
+单人 3D 动作 Roguelite。你是一名披红斗篷的猎人，沿雾松古道穿过三处战场，带上猎弩或镜月环刃，用点射、蓄力、武技和闪避反击猎杀霜冠鹿王。首胜后还可改道挑战渡火鸦。战斗由 Three.js 实时渲染，营地和图鉴使用幻想插画与游戏模型取景。无需账号或外部游戏服务。
 
 ![雾松哨境实机画面](docs/mistpine.webp)
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**灰烬渡口。** 鹿王首胜后，下一趟打完第二区，在择物页点「灰烬渡口」，再领取遗物出发。渡火鸦伏翼后锁定飞路，侧移等它落地收翅再反击。半血后单爪点地还会再掠一次。首胜可试戴余羽哨，完闪在起点留下灰羽诱饵，引开一名追兵。[终战与余羽哨](docs/ash-ferry-design.md)
+**灰烬渡口。** 鹿王首胜后，下一趟打完第二区，在择物页点「灰烬渡口」，再领取遗物出发。渡火鸦伏翼后锁定飞路，侧移等它落地收翅再反击。半血后单爪点地还会再掠一次。首胜可试戴余羽哨，完闪在起点留下灰羽诱饵，引开一名追兵。[渡火鸦四格战斗实帧](docs/ash-ferry-combat.webp) · [终战与余羽哨](docs/ash-ferry-design.md)
 
 **星角回步。** 同时佩戴星织梭与霜角扣，横移蓄满两次架线，拾起掉落的角。把追兵引过星线，趁它头上还有星结用角扣重击命中，闪避立刻就绪。可以先用闪避抢角，再靠这次命中脱身。每条线可完成一次。[越线敌人与追击窗口实帧](docs/frost-weave.webp) · [搭配与命中规则](docs/modules/spoils.md#星角回步)
 
@@ -104,6 +104,8 @@ bun run build
 ```sh
 python scripts/browser_smoke.py
 python scripts/browser_win.py
+python scripts/browser_ferry.py
+python scripts/browser_ferry.py --mobile
 python scripts/browser_forge.py
 python scripts/browser_skills.py
 python scripts/browser_forms.py
@@ -116,6 +118,7 @@ python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
+- `browser_ferry.py` 从新档解锁渡口，追踪并击败渡火鸦，再试戴余羽哨回雾松引敌。默认使用键盘，`--mobile` 在 390×844 视口用触控操作渡口远征与试戴后的战斗。
 - `browser_win.py`：用测试帧钟和键盘事件实际打通三关、两度选遗物、击败鹿王并验证胜利记录；不读写游戏内部状态。规则测试另用三个固定种子回归标准难度通关。
 
 - `browser_forge.py`：用实际装备入口、移动与触屏操作检查点灯奖励、雷弩充放电、重试和本机战绩。
