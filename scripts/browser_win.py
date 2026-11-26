@@ -19,10 +19,12 @@ DRIVER = '''() => {
 }'''
 
 
-def run(shots):
+def run(shots, session_only=False):
     errors = []
     with sync_playwright() as p:
         b=p.chromium.launch(args=['--enable-unsafe-swiftshader']); context=b.new_context(viewport={'width':960,'height':620},locale='zh-CN')
+        if session_only:
+            context.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError')}})")
         page=load(context,errors); page.get_by_role('button',name='开始远征').click(); arena=page.locator('.ew-play'); page.locator('[data-screen="fight"]').wait_for()
         page.evaluate(DRIVER); awards=0; seen=set()
         for turn in range(300):
@@ -38,10 +40,23 @@ def run(shots):
                 take(page,shots,['mistpine','starfall','frostcrown'][awards]); seen.add(area)
         assert arena.get_attribute('data-screen')=='won',arena.inner_text()
         assert awards==2 and not errors,(awards,errors)
-        take(page,shots,'victory'); print(page.locator('.ew-field-dialog').inner_text()); page.get_by_role('button',name='返回营地').click(force=True)
+        take(page,shots,'victory'); print(page.locator('.ew-field-dialog').inner_text())
+        if session_only:
+            card=page.locator('[data-stag-prize]')
+            assert '仅本次会话' in card.inner_text()
+            card.get_by_role('button',name='装备霜角扣并再出猎').click(force=True)
+            page.locator('[data-worn-trophy=antler]').wait_for()
+            page.get_by_role('button',name='暂停游戏').click(force=True)
+            page.get_by_role('button',name='返回营地').click(force=True)
+            page.get_by_role('button',name='远征记录').click()
+            assert '狩猎成功' in page.locator('.ew-log').inner_text() and not errors
+            print('PASS: storage blocked, real victory and equipped clasp survive retry within the session.')
+            context.close(); b.close()
+            return
+        page.get_by_role('button',name='返回营地').click(force=True)
         page.reload(); page.get_by_role('button',name='远征记录').click(); assert '狩猎成功' in page.locator('.ew-log').inner_text()
         context.close(); b.close()
     print('PASS: keyboard inputs cleared all three regions, picked two relics, defeated the boss and persisted a victory. No internal state edits.')
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--shots',type=Path);run(parser.parse_args().shots)
+    parser=argparse.ArgumentParser();parser.add_argument('--shots',type=Path);parser.add_argument('--session-only',action='store_true');args=parser.parse_args();run(args.shots,args.session_only)

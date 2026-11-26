@@ -1,6 +1,8 @@
 import { Check, Compass } from 'lucide-react'
 import { FORKS, type RouteId } from './routes'
 import { SPOILS, TROPHIES, type SpoilId } from './spoils'
+import { huntingStep, itemArt, itemName, pairingHint, targetRoutes, type HuntTarget } from './huntTarget'
+import type { CharmId } from './charmVault'
 import './fork-ui.css'
 
 export const trails = ['classic', 'nest', 'vault'] as const
@@ -10,8 +12,31 @@ export function nextPrize(route:RouteId, owned:readonly SpoilId[]) {
   const id=TROPHIES[route].find(x=>!owned.includes(x))
   return id ? `下件 · ${SPOILS[id].name}` : '已集齐 · 额外 3 余烬'
 }
-export function ForkDossier({selected,owned,onPick,contract,onToggle}:{selected:RouteId;owned:readonly SpoilId[];onPick:(r:RouteId)=>void;contract:boolean;onToggle:()=>void}) {
-  const spec=FORKS[selected]
-  const commission=selected==='nest'?'护送萤车':'碎镜围猎'
-  return <section className="ew-fork-dossier" aria-label="第二地区路线"><header><Compass size={16}/><b>选择去向</b><small>领取下方遗物后出发</small></header><div className="ew-fork-options" role="group" aria-label="选择第二地区">{trails.map(id=><button type="button" key={id} data-fork={id} aria-pressed={id===selected} onClick={()=>onPick(id)}><img alt="" src={pictures[id]}/><span><small>{id==='classic'?'经典路线':FORKS[id].tag}</small><strong>{FORKS[id].name}</strong><em>{nextPrize(id,owned)}</em></span>{id===selected&&<Check aria-hidden="true"/>}</button>)}</div><p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?'绕侧击破盾誓，沿旧路进入鹿王庭。':spec.line}</p>{selected!=='classic'&&<button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}><span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b></button>}</section>
+type Props = {
+  selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
+  contract: boolean; onToggle: () => void
+  target: HuntTarget; charm: CharmId | null; trophy: SpoilId | null
+}
+export function ForkDossier({selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
+  const spec = FORKS[selected], markedRoutes = target ? targetRoutes(target) : []
+  const commission = selected === 'nest' ? '护送萤车' : '碎镜围猎'
+  return <section className="ew-fork-dossier" aria-label="第二地区路线">
+    <header><Compass size={16}/><b>选择去向</b><small>领取下方遗物后出发</small></header>
+    <div className="ew-fork-options" role="group" aria-label="选择第二地区">
+      {trails.map(id => <button type="button" key={id} data-fork={id} aria-pressed={id===selected} onClick={()=>onPick(id)}>
+        <img alt="" src={pictures[id]}/>
+        {markedRoutes.includes(id) && <b className="ew-marked-route">寻猎目标</b>}
+        <span><small>{id==='classic'?'经典路线':FORKS[id].tag}</small><strong>{FORKS[id].name}</strong><em>{nextPrize(id,owned)}</em></span>
+        {id===selected && <Check aria-hidden="true"/>}
+      </button>)}
+    </div>
+    {target && <aside className="ew-fork-target" aria-label="寻猎目标">
+      <img src={itemArt(target)} width="48" height="48" alt=""/>
+      <div><strong>{itemName(target)}</strong><span>{huntingStep(target, owned)}</span><p>{pairingHint(target, charm, trophy)}</p></div>
+    </aside>}
+    <p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?'绕侧击破盾誓，沿旧路进入鹿王庭。':spec.line}</p>
+    {selected!=='classic' && <button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}>
+      <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>
+    </button>}
+  </section>
 }

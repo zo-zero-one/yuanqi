@@ -1,6 +1,8 @@
 import {expect,test} from 'bun:test'
 import {createRun,step,chooseRelic} from './sim'
-import {SHUTTLE, wearCharm, threadEntry, pinContact, collectShuttle, dropShuttle} from './shuttle'
+import {frostAim, strikeFrostLine} from './antler'
+import {wearSpoil} from './spoils'
+import {SHUTTLE, tickShuttle, wearCharm, threadEntry, pinContact, collectShuttle, dropShuttle} from './shuttle'
 import {collectBell} from './bell'
 import {blankInput,type State,type FrameId,type Input,type Shot,type V} from './types'
 const dt=1/60
@@ -34,4 +36,50 @@ test('timeout and paused simulation never hit; region/terminal cleanup; new line
 
 test('standing hold or uncharged shots cannot build a trap after equipping, even in nightmare and with elemental side effects',()=>{
  for(const element of ['cinder','rime','arc'] as const){const s=createRun('nightmare',17,element,'bow','stored','worn'),e=s.enemies[0];s.enemies=[e];Object.assign(e,{x:0,z:5,stun:80,hp:20000,maxHp:20000});s.relics=['thread','twin'];ticks(s,178,{fire:true});expect(s.shuttle.anchor).toBeNull();expect(s.shuttle.crossings).toBe(0);ticks(s,1,{skill:true,nova:true});ticks(s,30);expect(s.shuttle.line).toBeNull();expect(s.shuttle.anchor).toBeNull();expect(s.player.hp).toBe(100);expect(s.art.focus).toBeGreaterThan(0)}
+})
+
+test('星角回步在两种武器的真实越线后只刷新一次，独立于普通角扣命中', () => {
+  for (const frame of ['bow','wheel'] as const) {
+    const s = room(frame)
+    s.kit.owned.push('antler'); wearSpoil(s,'antler')
+    const [crossed, other] = s.enemies
+    Object.assign(crossed,{x:2,z:-2}); Object.assign(other,{x:-1,z:0})
+    const thread = line(s)
+    crossed.z=2; ticks(s,1)
+    expect(s.shuttle.crossings).toBe(1)
+    expect(frostAim(s)?.id).toBe(crossed.id)
+    const fire=(aim?:V)=>{
+      s.player.cd=0; s.player.dashCd=1.6; s.kit.antler={phase:'loaded',tap:false}
+      ticks(s,1,{pressed:true,fire:true,aim}); ticks(s,13)
+    }
+    fire(other)
+    expect(s.player.dashCd).toBeGreaterThan(1)
+    expect(thread.frost?.spent).toBe(false)
+    fire()
+    expect(s.player.dashCd).toBe(0)
+    expect(s.kit.frostWeaves).toBe(1)
+    expect(s.fx.filter(f=>f.antlerCue==='frostWeave')).toHaveLength(1)
+    fire(crossed)
+    expect(s.kit.frostWeaves).toBe(1); expect(s.player.dashCd).toBeGreaterThan(1)
+    expect(s.kit.uses.antler).toBe(3)
+  }
+})
+
+test('到期、换装与在途角扣均不能借用另一条星线，普通蓄满不领奖', () => {
+  for (const kind of ['expiry','swap','new-line','wrong-shot','no-pair'] as const) {
+    const s=room(), e=s.enemies[0]
+    s.kit.owned.push('antler')
+    if(kind!=='no-pair')wearSpoil(s,'antler')
+    const first=line(s)
+    first.tripped.add(e.id)
+    const shot=bolt(s,{antlerShot:true,frostLine:first.frost?.id,flourish:undefined})
+    s.player.dashCd=1
+    if(kind==='expiry')tickShuttle(s,6.1)
+    if(kind==='swap'){wearSpoil(s,null);wearSpoil(s,'antler')}
+    if(kind==='new-line'){tickShuttle(s,6.1);line(s).tripped.add(e.id)}
+    if(kind==='wrong-shot'){delete shot.antlerShot;shot.flourish='release'}
+    if(kind==='no-pair')wearSpoil(s,'antler')
+    expect(strikeFrostLine(s,shot,e)).toBe(false)
+    expect(s.player.dashCd).toBe(1);expect(s.kit.frostWeaves).toBeUndefined()
+  }
 })

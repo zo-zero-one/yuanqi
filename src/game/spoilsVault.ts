@@ -3,7 +3,7 @@ import { copySpoils, emptySpoils, TROPHIES, type SpoilId, type SpoilRoute, type 
 export type { SpoilsSave } from './spoils'
 export const SPOILS_KEY = 'emberward.spoils.v1'
 type Shelf = Pick<Storage, 'getItem' | 'setItem'>
-type Change = { type: 'wear'; id: SpoilId | null } | { type: 'clear'; route: SpoilRoute; grant: SpoilId | null }
+type Change = { type: 'stag' } | { type: 'wear'; id: SpoilId | null } | { type: 'clear'; route: SpoilRoute; grant: SpoilId | null }
 
 function readSave(raw: string | null): SpoilsSave {
   if (raw !== null) {
@@ -15,6 +15,9 @@ function readSave(raw: string | null): SpoilsSave {
   return emptySpoils()
 }
 function apply(save: SpoilsSave, change: Change): SpoilsSave {
+  if (change.type === 'stag') {
+    return save.owned.includes('antler') ? save : { ...save, owned: [...save.owned, 'antler'] }
+  }
   if (change.type === 'wear') {
     const id = change.id
     return save.active === id || (id !== null && !save.owned.includes(id)) ? save : { ...save, active: id }
@@ -47,6 +50,7 @@ export function createSpoilsVault(shelf: () => Shelf = () => window.localStorage
   }
   return {
     read: () => update(),
+    recognizeWins: (wins: number) => update(wins > 0 ? { type: 'stag' } : undefined),
     record: (route: SpoilRoute, newlyGranted: SpoilId | null) => update({ type: 'clear', route, grant: newlyGranted }),
     wear: (id: SpoilId | null) => update({ type: 'wear', id }),
     sessionOnly: () => sessionOnly,

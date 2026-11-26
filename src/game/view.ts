@@ -10,7 +10,8 @@ import { bellShape, paintBellFloor, paintBellSeed, paintWornBell, paintBellCue, 
 import { paintArt } from './artMotion'
 import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
 import { forkShape,paintForkTell,paintForkImpact,type ForkShape,type ForkBrush } from './forkArt'
-import { trophyShape, trophyMount, trophyIds } from './trophyShape'
+import { ANTLER, openFrostLine } from './antler'
+import { antlerShardShape, trophyShape, trophyMount, trophyIds } from './trophyShape'
 import { cartBudget, cartShape, paintCart, paintCartCue, type CartPart, type CartBrush } from './cartArt'
 import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, type MirrorBrush } from './mirrorArt'
 import { plumeBudget, plumeShape, plumeMaterial, paintPlumeAnchor, paintPlumeShoulder, paintPlumeCue, type PlumeShape, type PlumeBrush } from './plumeArt'
@@ -90,6 +91,7 @@ export class WorldView {
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
+  private antlerShard: Batch
   private trophies:Record<SpoilId,Batch>
   private kiln?:Record<KilnShape,Batch>
   private kilnBrush:KilnBrush=(id,x,y,z,w,h,d,yaw,pitch,roll,color,alpha)=>{
@@ -162,6 +164,7 @@ export class WorldView {
     this.materials.push(skin,lit,flat,sh,glow,sig,silk)
     const batch=(g:T.BufferGeometry,m:T.Material,n:number,order=0)=>{const b=new Batch(this.scene,g,m,n,order);this.batches.push(b);return b}
     const build=(who:Model)=>sculpt(who).map(g=>batch(g,skin,who==='ranger'?1:24));this.actors={ranger:build('ranger'),hound:build('hound'),hex:build('hex'),brute:build('brute'),stag:build('stag'),moth:build('moth'),weaver:build('weaver'),skate:build('skate'),cantor:build('cantor'),matron:build('matron'),orrery:build('orrery')}
+    this.antlerShard = batch(antlerShardShape(),skin,32)
     this.trophies=Object.fromEntries(trophyIds.map(k=>[k,batch(trophyShape(k),skin,3)])) as Record<SpoilId,Batch>
     this.mirrors=Object.fromEntries((Object.keys(mirrorBudget) as MirrorShape[]).map(k=>[k,batch(mirrorShape(k),k==='lookingGlass'||k==='brokenArch'?skin:silk,mirrorBudget[k],k==='silverShard'||k==='glassGrit'?3:0)])) as Record<MirrorShape,Batch>
     this.fork=Object.fromEntries((['spire','rubble','cocoon','petalDust','plumage'] as const).map(k=>[k,batch(forkShape(k),silk,128,3)])) as Record<ForkShape,Batch>
@@ -212,6 +215,9 @@ export class WorldView {
     if(s.technique.held>0){wick.set(wheel?.54:.09,wheel?1.15:1.09,wheel?.69:.94).applyMatrix4(mat4);paintForm(this.brush,chargeMarks(wick.x,wick.y,wick.z,p.angle,s.technique.held,s.element,this.motion))}
     this.part(body[4],flash,0,1.15,-.17,.08*Math.sin(t*4.6)+walk*.14+(dash?.46:0)+raise*.35,step*.09+raise*.11)
     if(s.kit.active){const k=s.kit.active,[x,y,z,n]=trophyMount[k];this.trophies[k].put(frame(x,y,z,n,n,n,k==='plume'?-.40:0).premultiply(pose.matrix))}
+    if (s.kit.antler?.phase === 'loaded') {
+      this.antlerShard.put(frame(.38,1.09,.53,.94,.94,.94,.24,-.5,-.23).premultiply(pose.matrix))
+    }
     if(s.technique.plume){wick.set(.48,1.21,-.18).applyMatrix4(pose.matrix);paintPlumeShoulder(this.plumeBrush,s.technique.plume,wick.x,wick.y,wick.z)}
     if(s.bell.worn){wick.set(-.40,.98,.03).applyMatrix4(pose.matrix);paintWornBell(this.bellBrush,wick.x,wick.y,wick.z,p.angle)}
     if(s.shuttle.worn){wick.set(-.43,.80,.02).applyMatrix4(pose.matrix);paintWornShuttle(this.shuttleBrush,wick.x,wick.y,wick.z,p.angle)}
@@ -220,6 +226,7 @@ export class WorldView {
     for(const tr of this.trails){const age=t-tr.t;if(age<0||age>.29)continue;const f=1-age/.29,dx=Math.cos(tr.a)*.23,dz=-Math.sin(tr.a)*.23;for(const d of [-1,1])this.shapes.spark.put(frame(tr.x+d*dx,.33+.18*f,tr.z+d*dz,.037*f,.04*f,.36*f,tr.a),d<0?ivory:'#fa9767');this.glow(tr.x,.58,tr.z,1.05*f,'#eaa76c',f*.42)}
   }
   private enemy(s:State,dt:number){const t=this.time;this.tick++
+    const frostLine = openFrostLine(s)
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const contact=this.contacts.get(e.id),customHit=contact?.contact?.plume||contact?.contact?.kiln
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=customHit?0:clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
@@ -239,6 +246,11 @@ export class WorldView {
       this.shadow(e.x+.04,e.z+.055,e.radius*2.48,e.radius*(k==='hound'||k==='stag'?3.05:2.45),e.angle,k==='hex'?.42:.65)
       if(k==='hex')this.glow(e.x,1.54+hover,e.z,.88,'#ef9dfb',.32+(wind?.24:0));if(wind&&k!=='hex')this.glow(e.x,.77,e.z,1.65,rose,.17+.12*Math.sin(t*16)**2)
       const w=isLord(k)?1.84:k==='brute'?1.26:.96,h=.085,ratio=clamp(e.hp/Math.max(1,e.maxHp)),y=tall[k]*(k==='stag'?1.14:1.02)+hover+.13
+      if (frostLine?.tripped.has(e.id)) {
+        const x = e.x - w*.5 - .46
+        this.shuttleBrush.stamp('knot',x,y+.11,e.z,1.06,.82,1.06,0,.84,0,'#8572db',1)
+        this.shuttleBrush.stamp('aster',x,y+.14,e.z,.31,.3,.31,0,.84,0,'#fff1b1',1)
+      }
       this.bars.put(this.billboard(e.x,y,e.z,w+.07,h+.075),'#26343b');if(ratio>.003)this.bars.put(this.billboard(e.x-(1-ratio)*w*.5,y+.009,e.z+.009,w*ratio,h),hit>.45?'#fff6c8':k==='stag'?'#f2b882':k==='hex'?'#ef98bc':'#f58c7d')
     }
     for(const [id,m] of this.walkers)if(m.tick!==this.tick)this.walkers.delete(id)
@@ -249,6 +261,26 @@ export class WorldView {
     const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if (f.antlerCue) {
+      if (f.antlerCue === 'frostWeave') {
+        const spread = this.motion ? .22 + u*.76 : .61
+        for (const side of [-1,1]) {
+          this.antlerShard.put(frame(x+side*spread,1.14,z,.82*a,.88*a,.82*a,side*.88,-.6,side*.4))
+        }
+        this.shuttleBrush.stamp('aster',x,1.22,z,.62,.62,.62,0,-.9,0,'#fff0bb',a)
+      } else if (f.antlerCue === 'antlerCatch') {
+        const dest = s.player, v = this.motion ? u : 1
+        this.antlerShard.put(frame(x+(dest.x-x)*v,.4+v*.83,z+(dest.z-z)*v,.85*a,.85*a,.85*a,.32,-v,0))
+      } else if (f.antlerCue === 'antlerHit' || f.antlerCue === 'antlerFall') {
+        const v = this.motion ? u : .4
+        for (let j=0;j<6;j++) {
+          const yaw = f.id*.7+j*2.4, d=(.16+v*.72)*(j%2?.68:1)
+          this.forkBrush.stamp('rubble',x+Math.sin(yaw)*d,.60+Math.sin(v*Math.PI)*.51,z+Math.cos(yaw)*d,
+            .29,.35,.19,yaw,v*2,j*.3,j%2?'#bce7e6':'#f4d7ac',a)
+        }
+      }
+      return
+    }
     if(k==='blast'&&f.kilnCue){paintKilnCue(this.kilnBrush,f,this.motion,s.technique.kiln?.beats);return}
     if(k==='blast'&&f.plumeCue){paintPlumeCue(this.plumeBrush,f,this.motion);return}
     if(f.cartCue){if(this.cartMeshes)paintCartCue(this.cartBrush,f,this.motion);return}
@@ -311,10 +343,23 @@ export class WorldView {
     if(s.bell.seed)paintBellSeed(this.bellBrush,s.bell.seed,this.motion)
     if(s.technique.kiln)paintKiln(this.kilnBrush,s.technique.kiln,this.motion)
     if(s.technique.plume)paintPlumeAnchor(this.plumeBrush,s.technique.plume,this.motion)
+    const piece = s.kit.antler
+    if (piece?.phase === 'fallen') {
+      const t = this.motion ? Math.min(1,(ANTLER.life-piece.life)/.22) : 1
+      const x = piece.origin.x+(piece.x-piece.origin.x)*t, z=piece.origin.z+(piece.z-piece.origin.z)*t
+      const height = .22+.45*(1-t)+.56*Math.sin(t*Math.PI)
+      this.antlerShard.put(frame(x,height,z,1.55,1.55,1.55,.12+(1-t)*.55,-.84,(1-t)*1.8-.18))
+      this.shadow(piece.x,piece.z,.90,.63,.28,.45)
+      this.glow(piece.x,.22,piece.z,1.52,'#abe1d6',piece.life<.7?.30:.46)
+    }
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
     if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
     for(const sh of s.shots){const hostile=sh.hostile,a=Math.atan2(sh.vx,sh.vz),y=hostile?.76:.86,sz=hostile?Math.max(1,sh.radius/.23):sh.charged?1.8:1
+      if (sh.antlerShot && sh.primary) {
+        this.antlerShard.put(frame(sh.x,y,sh.z,.59,.78,.59,a,1.3,0))
+        this.glow(sh.x,y,sh.z,1.22,'#d0efdf',.55)
+      }
       if(!hostile&&(sh.wheel||sh.flourish)){
         paintForm(this.brush,flightMarks(sh,s.element,s.elapsed,this.motion))
         if(sh.wheel)continue

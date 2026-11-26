@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from 'react'
+import { useId, useRef, useState, type CSSProperties } from 'react'
 import { Anvil, ArrowRight, Check, Crosshair, Eclipse, Feather, Flame, Snowflake, Sparkles, Zap } from 'lucide-react'
 import { ARMAMENTS, ELEMENTS } from './arsenal'
 import { ARTS } from './skills'
@@ -6,6 +6,10 @@ import { BOW_SKILLS, WHEEL_SKILLS, FORMS, FORM_RULES, skillFor, weaponName } fro
 import type { BowSkill, ElementId, FrameId, WheelSkill } from './types'
 import { BellCabinet } from './BellCabinet'
 import { TrophyCabinet } from './TrophyCabinet'
+import { FROST_WEAVE_HINT } from './antler'
+import { charmVault } from './charmVault'
+import { spoilsVault } from './spoilsVault'
+import type { HuntTarget } from './huntTarget'
 import './armory.css'
 
 export const KIT_MARK = { cinder:Flame, rime:Snowflake, arc:Zap }
@@ -57,14 +61,20 @@ function MoonPlate({id}:{id:ElementId}) {
   </svg>
 }
 
-export function Armory({current,currentFrame,currentBowSkill,currentWheelSkill,equip,cancel}:{current:ElementId;currentFrame:FrameId;currentBowSkill:BowSkill;currentWheelSkill:WheelSkill;equip:(id:ElementId,frame:FrameId,bow:BowSkill,wheel:WheelSkill)=>void;cancel:()=>void}) {
+export function Armory({current,currentFrame,currentBowSkill,currentWheelSkill,equip,cancel,target,onMark}:{target:HuntTarget;onMark:(id:HuntTarget)=>void;current:ElementId;currentFrame:FrameId;currentBowSkill:BowSkill;currentWheelSkill:WheelSkill;equip:(id:ElementId,frame:FrameId,bow:BowSkill,wheel:WheelSkill)=>void;cancel:()=>void}) {
   const [id,setId]=useState(current), [frame,setFrame]=useState(currentFrame), [bowSkill,setBowSkill]=useState(currentBowSkill), [wheelSkill,setWheelSkill]=useState(currentWheelSkill)
+  const cabinets = useRef<HTMLDivElement>(null)
+  function showCabinets() {
+    cabinets.current?.focus({ preventScroll: true })
+    cabinets.current?.scrollIntoView({ block: 'start' })
+  }
   const kit=ARMAMENTS[id], spec=frame==='bow'?kit:wheels[id], form=skillFor(frame,bowSkill,wheelSkill), name=weaponName(frame,id), Mark=KIT_MARK[id]
   const sameWeapon=current===id&&currentFrame===frame, sameSkill=frame==='wheel'?currentWheelSkill===wheelSkill:currentBowSkill===bowSkill
   const kiln=frame==='wheel'&&wheelSkill==='moonKiln'
   return <div className="ew-armory" style={{'--kit':kit.color} as CSSProperties}>
     <div className="ew-eyebrow"><i/> HUNTER’S WORKSHOP</div><h2 id="ew-dialog-title">猎装工坊</h2>
-    <p className="ew-lead">先试选武器、元素与武技，确认装备后才更换。下方护符与战利品摘戴即时生效。</p>
+    <p className="ew-lead">先试选武器、元素与武技，确认装备后才更换。护符与战利品可在藏柜摘戴或追踪。</p>
+    <button type="button" className="ew-cabinet-link" onClick={showCabinets}>查看藏柜与寻猎目标 ↓</button>
     <div className="ew-forge-frames" role="group" aria-label="选择武器形态">{(['bow','wheel'] as const).map(k=>{const Icon=k==='bow'?Crosshair:Eclipse;return <button type="button" key={k} data-frame-choice={k} aria-pressed={frame===k} onClick={()=>setFrame(k)}><Icon size={17} aria-hidden="true"/>{FORMS[k].name}</button>})}</div>
     <div className="ew-forge-list" role="group" aria-label="选择猎装">{ELEMENTS.map(k=>{const M=KIT_MARK[k];return <button type="button" key={k} aria-pressed={id===k} onClick={()=>setId(k)} data-kit={k}><M size={17}/><span>{weaponName(frame,k)}</span>{currentFrame===frame&&current===k&&<Check size={12} aria-label="已装备"/>}</button>})}</div>
     <div className="ew-forge-blueprint"><small>FIELD ARMOURY <i>/</i> {codes[id]}</small>{frame==='bow'?<Plate id={id}/>:<MoonPlate id={id}/>}<span>{spec.en}</span></div>
@@ -90,6 +100,20 @@ export function Armory({current,currentFrame,currentBowSkill,currentWheelSkill,e
       <dt>满印</dt><dd><b>R · {ARTS[id].name}</b>　{ARTS[id].hint}</dd>
     </dl>
     <div className="ew-forge-actions"><button type="button" onClick={cancel}>取消预览</button><button type="button" className="ew-forge-equip" onClick={()=>equip(id,frame,bowSkill,wheelSkill)}><Anvil size={17}/>{sameWeapon?(sameSkill?'保持装备，返回营地':'装备'+form.skill):'装备'+name}<ArrowRight size={16}/></button></div>
-    <div className="ew-forge-cabinets"><BellCabinet/><TrophyCabinet/></div>
+    <div className="ew-forge-cabinets" ref={cabinets} tabIndex={-1} aria-label="猎装藏柜">
+      <GearCabinets target={target} onMark={onMark}/>
+    </div>
   </div>
+}
+
+export function GearCabinets({ target, onMark, expanded = false }: {
+  target: HuntTarget; onMark: (id: HuntTarget) => void; expanded?: boolean
+}) {
+  const [charms, setCharms] = useState(charmVault.read), [spoils, setSpoils] = useState(spoilsVault.read)
+  const tracking = { target, onMark, owned: spoils.owned, charm: charms.active, trophy: spoils.active }
+  return <>
+    {charms.active==='shuttle' && spoils.active==='antler' && <p className="ew-hunt-note"><strong>星角回步</strong>　{FROST_WEAVE_HINT}</p>}
+    <BellCabinet {...tracking} cabinet={charms} onWear={id=>setCharms(charmVault.wear(id))}/>
+    <TrophyCabinet expanded={expanded} {...tracking} cabinet={spoils} onWear={id=>setSpoils(spoilsVault.wear(id))}/>
+  </>
 }

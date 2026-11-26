@@ -1,11 +1,37 @@
 import { Brush, type Pt } from './art'
 import type { SpoilId } from './spoils'
 
-export const trophyIds: SpoilId[] = ['plume','shell','lens','facetguard']
-export const trophyMount:Record<SpoilId,[number,number,number,number]>={plume:[-.31,1.07,-.15,.46],shell:[0,.88,.23,.62],lens:[.13,1.49,.28,.36],facetguard:[.34,1.05,.01,.59]}
+export const trophyIds: SpoilId[] = ['plume','shell','lens','facetguard','antler']
+export const trophyMount:Record<SpoilId,[number,number,number,number]>={plume:[-.31,1.07,-.15,.46],shell:[0,.88,.23,.62],lens:[.13,1.49,.28,.36],facetguard:[.34,1.05,.01,.59],antler:[.39,.96,.44,.52]}
 const brass='#b2834d',rim='#f5cd79',jade='#579a85',dark='#31474a',silver='#b6cbd9',indigo='#49445e',amethyst='#9f8ed3',ice='#c6eff5'
+function antlerBranch(b: Brush) {
+  const root: Pt = [-.1,-.10,.10], joint: Pt = [.02,.22,.06], bend: Pt = [.28,.45,.02]
+  b.stick(root,joint,.14,.11,'#dfc29b',8)
+  b.stick(joint,bend,.11,.09,'#ead8b9',7)
+  b.stick(bend,[.41,.78,-.03],.09,.015,'#e0f6ed',7)
+  b.stick(joint,[-.26,.37,.08],.085,.061,'#c9dfce',6)
+  b.stick([-.26,.37,.08],[-.38,.62,.07],.061,.008,'#f5ebcc',6)
+  b.stick(bend,[.17,.66,.15],.055,.008,'#b3e7ea',6)
+  b.solid('gem',[-.03,.12,.17],[.07,.14,.035],'#8ad8d9',[0,0,.30])
+}
+export function antlerShardShape() {
+  const b = new Brush()
+  antlerBranch(b)
+  b.solid('rock',[-.10,-.09,.10],[.14,.06,.13],'#aa7956')
+  return b.bake()
+}
 export function trophyShape(id:SpoilId){const b=new Brush(),gem=(p:Pt,s:Pt,c:string,rot:Pt=[0,0,0])=>b.solid('gem',p,s,c,rot)
-  if(id==='plume'){
+  if (id === 'antler') {
+    const loop = (n: number): Pt => {
+      const a = n * Math.PI / 8
+      return [.30 * Math.cos(a), -.35 + .26 * Math.sin(a), .04]
+    }
+    for (let n = 0; n < 16; n++) b.stick(loop(n),loop(n+1),.066,.066,n%4===0?rim:brass,6)
+    b.solid('rock',[0,-.16,.07],[.27,.15,.13],'#683e2f')
+    b.stick([-.20,-.19,.21],[.16,-.16,.20],.045,.05,rim)
+    for (const x of [-.14,.14]) gem([x,-.12,.20],[.04,.05,.03],rim)
+    antlerBranch(b)
+  } else if(id==='plume'){
     for(let j=-1;j<=1;j++){const o=j*.29,tip:Pt=[j*.53,.81-Math.abs(j)*.18,.02],root:Pt=[o*.14,-.45,.08],rib:Pt=[o,.12,.21];b.tri(root,[o-.16,.14,.08],tip,jade);b.tri(root,tip,[o+.16,.20,.09],j===0?'#ca9860':brass);b.tri(root,rib,tip,rim);b.stick(root,tip,.021,.006,dark,5);for(let k=0;k<3;k++)gem([o*.75,.15+k*.1,.18],[.057,.10,.019],k===1?rim:jade,[0,0,-j*.22])}
     gem([0,-.27,.18],[.28,.24,.14],brass);gem([0,-.26,.28],[.16,.14,.07],jade);b.stick([-.24,-.27,.06],[.25,-.26,.07],.055,.055,rim)
   }else if(id==='shell'){

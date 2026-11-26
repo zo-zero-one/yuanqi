@@ -4,19 +4,23 @@ import { createRun, step, chooseRelic, RELICS } from './sim'
 import { WorldView } from './view'
 import { combatCue, quietScore, scoreFrame, sound, type Cue } from './sound'
 import { blankInput, STAGES, type BowSkill, type WheelSkill, type FieldCue, type FormCue, type PlumeCue, type FrameId, type ElementId, type Mode, type Phase, type State } from './types'
-import { FieldNotes, LoadoutStrip, fieldSnapshot, encounterTip } from './FieldHud'
+import { FieldNotes, LoadoutStrip, fieldSnapshot, encounterTip, heading } from './FieldHud'
 import { ARMAMENTS } from './arsenal'
 import { CharmNote, CharmPickup, CharmStrip, bellSnapshot, shuttleSnapshot } from './BellHud'
 import { CharmMenu } from './CharmDetails'
 import { charmVault, loadoutOf, type CharmId } from './charmVault'
 import { wearCharm } from './shuttle'
-import { TrophyMenu, TrophyStrip } from './TrophyCabinet'
+import { StagPrize, TrophyMenu, TrophyStrip } from './TrophyCabinet'
 import { wearSpoil, type SpoilId } from './spoils'
 import { FORKS, forkPatterns, isLord, routeStage, type RouteId } from './routes'
 import { SPOILS } from './spoils'
 import { spoilsVault } from './spoilsVault'
 import { cartResults, type CartResult } from './cart'
+import { frostAim, FROST_WEAVE_HINT } from './antler'
+import { GearRecap } from './GearRecap'
+import { gearResults } from './gearResults'
 import { ForkDossier } from './ForkDossier'
+import { itemName, huntingStep, targetRoutes, type HuntItem, type HuntTarget } from './huntTarget'
 const forkTells:Record<string,string>={husks:'种荚 · 离开落点',wingbeat:'羽潮 · 贴身进内圈',swoop:'俯冲 · 横向闪避',facet:'落晶 · 离开脚下',geode:'晶印 · 横移避让',press:'双轨 · 穿过中缝'}
 import { ArtSeal, sealSnapshot } from './ArtSeal'
 import { ARTS, FOCUS_MAX } from './skills'
@@ -27,7 +31,7 @@ const formNames:Record<FormFlash,string>={finisher:'第三拍 · 破律',release
 const reactionNames: Record<FieldCue,string> = {ignition:'三纹爆燃',shatter:'寒印击碎',chain:'雷弧放电',beacon:'青焰已燃',parry:'正面格挡 · 绕侧或震荡',break:'盾面击破'}
 import './play.css'
 
-type Props = { mode: Mode; element: ElementId; frame?:FrameId; bowSkill:BowSkill; wheelSkill:WheelSkill; onExit: () => void; onFinish: (s: State) => void; muted: boolean; onMute: () => void }
+type Props = { target: HuntTarget; onFound: (id: HuntItem) => boolean; mode: Mode; element: ElementId; frame?:FrameId; bowSkill:BowSkill; wheelSkill:WheelSkill; onExit: (destination?: 'cabinet') => void; onFinish: (s: State) => boolean; muted: boolean; onMute: () => void }
 type Skill = 'attack' | 'dash' | 'nova' | 'ultimate' | 'skill'
 type Screen = Phase | 'pause' | 'error'
 const fixed = 1 / 60
@@ -41,7 +45,12 @@ const relicIcons = { split: GitFork, pierce: ArrowUpRight, rapid: ChevronsRight,
 function snapshot(s: State, screen: Screen, intro: boolean, loot: string, perfect: boolean, hurt: boolean, waiting: boolean) {
   const p = s.player, boss = s.enemies.find(e => isLord(e.kind) && e.hp>0)
   const lock=s.warnings.filter(w=>forkPatterns.has(w.pattern)).sort((a,b)=>a.time-b.time)[0],tell=lock?.pattern
-  return { bowSkill:s.bowSkill, wheelSkill:s.wheelSkill, kiln:kilnSnapshot(s), kilnEvent:undefined as KilnFlash|undefined, route:s.route, contract:s.mirrorOrder, pendingContract:false, pending:'classic' as RouteId, owned:[...s.kit.owned], active:s.kit.active, ready:s.kit.ready, procs:s.kit.procs, award:s.kit.award, tell, cartTarget:lock?.cartTarget, sealSide:lock?.sealSide, bell:bellSnapshot(s), shuttle:shuttleSnapshot(s), pickup:null as CharmId|null, bellBurst:false, beat:s.technique.beat, hold:s.technique.held, skillCd:s.technique.skillCd, formEvent:'' as FormFlash|'', seal: sealSnapshot(s), field: fieldSnapshot(s), reaction:'', screen, stage: s.stage, wave: s.wave, waves: s.waves, total: s.stageTotal, slain: s.stageKills, between: s.between >= 0,
+  const piece = s.kit.antler
+  const antlerHint = piece?.phase === 'fallen'
+    ? `${heading(piece.x-p.x,piece.z-p.z)} · 拾角 ${piece.life.toFixed(1)}s`
+    : piece?.phase === 'loaded' ? (frostAim(s) ? '星结已现 · 点按追击' : '角已扣好 · 点按重击') : ''
+  const recap = screen === 'won' || screen === 'lost' ? gearResults(s) : null
+  return { recap, frostWeaves:s.kit.frostWeaves ?? 0, completed:null as HuntTarget, stagPrize:false, antlerHint, antlerPhase:piece?.phase, bowSkill:s.bowSkill, wheelSkill:s.wheelSkill, kiln:kilnSnapshot(s), kilnEvent:undefined as KilnFlash|undefined, route:s.route, contract:s.mirrorOrder, pendingContract:false, pending:'classic' as RouteId, owned:[...s.kit.owned], active:s.kit.active, ready:s.kit.ready, award:s.kit.award, tell, cartTarget:lock?.cartTarget, sealSide:lock?.sealSide, bell:bellSnapshot(s), shuttle:shuttleSnapshot(s), pickup:null as CharmId|null, bellBurst:false, beat:s.technique.beat, hold:s.technique.held, skillCd:s.technique.skillCd, formEvent:'' as FormFlash|'', seal: sealSnapshot(s), field: fieldSnapshot(s), reaction:'', screen, stage: s.stage, wave: s.wave, waves: s.waves, total: s.stageTotal, slain: s.stageKills, between: s.between >= 0,
     hp: Math.ceil(p.hp), maxHp: p.maxHp, dash: p.dashCd, dashMax: p.dashMax, nova: p.novaCd, novaMax: p.novaMax,
     time: clock(s.elapsed), kills: s.kills, embers: s.embers, best: s.bestCombo, combo: s.combo, perfects: s.perfects,
     choices: [...s.choices], relics: [...s.relics], boss: boss && { name:boss.kind==='stag'?'霜冠鹿王':FORKS[s.route].boss, en:boss.kind==='matron'?'AMBER MATRON':boss.kind==='orrery'?'SHATTERED ORRERY':'FROSTCROWN', hp: Math.ceil(boss.hp), max: boss.maxHp }, intro, perfect, hurt, loot, waiting, riposte: p.riposte }
@@ -63,6 +72,10 @@ class PlayLoop {
   private paused = false
   private failed = false
   private ended = false
+  private completed: HuntTarget = null
+  private stagPrize = false
+  private antlerHitUntil = 0
+  private frostWeaveUntil = 0
   private gone = false
   private keys = new Set<string>()
   private mouse: number | null = null
@@ -98,7 +111,7 @@ class PlayLoop {
   private contract = false
   private destination:RouteId = 'classic'
 
-  constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, element: ElementId, frame:FrameId, bowSkill:BowSkill, wheelSkill:WheelSkill, private publish: (h: Hud) => void, private finish: (s: State) => void) {
+  constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, element: ElementId, frame:FrameId, bowSkill:BowSkill, wheelSkill:WheelSkill, private publish: (h: Hud) => void, private finish: (s: State) => boolean, private onFound: Props['onFound']) {
     const cabinet = charmVault.read()
     this.run = createRun(mode, undefined, element, frame, loadoutOf(cabinet, 'bell'), loadoutOf(cabinet, 'shuttle'), spoilsVault.read(), bowSkill, wheelSkill)
     this.canvas.setAttribute('aria-label', '逐烬，三维森林战场')
@@ -111,6 +124,11 @@ class PlayLoop {
     const h=snapshot(this.run, this.screen, t < this.introUntil, t < this.lootUntil ? this.lootText : '', t < this.perfectUntil, t < this.hurtUntil, this.waiting)
     this.shownKilnPhase=h.kiln.phase
     if(t<this.kilnUntil && (h.kiln.phase!=='idle'||this.lastKiln==='kilnDraw'||this.lastKiln==='kilnClose'))h.kilnEvent=this.lastKiln
+    if (h.active === 'antler' && !h.antlerHint && t < this.antlerHitUntil) h.antlerHint = '角扣重击 · 命中'
+    if (h.active === 'antler' && !h.antlerPhase && t < this.frostWeaveUntil)
+      h.antlerHint = h.dash > 0 ? '星角回步 · 命中' : '星角回步 · 命中，闪避就绪'
+    h.completed = this.completed
+    h.stagPrize = this.stagPrize
     h.pending=this.destination;h.pendingContract=this.contract
     h.pickup = t < this.pickupUntil ? this.pickup : null; h.bellBurst = t < this.bellBurstUntil
     h.reaction=t<this.reactionUntil?this.reaction:'';h.formEvent=t<this.formUntil?this.lastForm:'';this.publish(h)
@@ -274,6 +292,9 @@ class PlayLoop {
       if(f.formCue && form!=='reversal')form=f.formCue
       if(f.plumeCue && plume!=='strike')plume=f.plumeCue
       if(f.kilnCue && f.kilnCue!=='kilnStrike'){if(f.kilnCue==='kilnPlant')this.introUntil=Math.min(this.introUntil,s.elapsed);this.lastKiln=f.kilnCue;this.kilnUntil=s.elapsed+.9;this.lastHud=-Infinity}
+      if (f.antlerCue === 'frostWeave') this.frostWeaveUntil = s.elapsed + 1.3
+      if (f.antlerCue === 'antlerHit') this.antlerHitUntil = s.elapsed + .85
+      if (f.antlerCue) { this.introUntil = Math.min(this.introUntil,s.elapsed); this.lastHud = -Infinity }
       if (f.bellCue === 'burst') this.bellBurstUntil = s.elapsed + 1.3
       const cue=combatCue(f,s.element)
       if (cue && !(cue === 'clear' && s.phase === 'won') && s.elapsed - (this.played[cue] ?? -1) > .07) { this.played[cue] = s.elapsed; sound(cue) }
@@ -289,8 +310,11 @@ class PlayLoop {
       this.lootUntil = s.elapsed + 1.35
     }
   }
+  private found(id: HuntItem) {
+    if (this.onFound(id)) this.completed = id
+  }
   private collect(id: CharmId) {
-    charmVault.acquire(id); this.pickup = id; this.pickupUntil = this.run.elapsed + 4
+    charmVault.acquire(id); this.found(id); this.pickup = id; this.pickupUntil = this.run.elapsed + 4
   }
   private tick = (now: number) => {
     this.frame = 0
@@ -304,7 +328,10 @@ class PlayLoop {
         const serial=this.run.kit.serial
         step(this.run, this.input, fixed)
         const award=this.run.kit.award
-        if(award&&this.run.kit.serial!==serial)spoilsVault.record(award.route,award.newlyGranted)
+        if (award && this.run.kit.serial !== serial) {
+          spoilsVault.record(award.route, award.newlyGranted)
+          if (award.newlyGranted) this.found(award.newlyGranted)
+        }
         if (!hadBell && this.run.bell.owned) this.collect('bell')
         if (!hadShuttle && this.run.shuttle.owned) this.collect('shuttle')
         this.feedback(oldEmbers, oldHp)
@@ -325,10 +352,12 @@ class PlayLoop {
       if (!drawn && !transition) return
     }
     if (transition) {
-      this.stop(); this.clear(); this.sync()
+      this.stop(); this.clear()
       if (!this.ended && (this.run.phase === 'won' || this.run.phase === 'lost')) {
-        this.ended = true; sound(this.run.phase === 'won' ? 'win' : 'lose'); this.finish(this.run)
+        this.ended = true; sound(this.run.phase === 'won' ? 'win' : 'lose'); this.stagPrize = this.finish(this.run)
+        if (this.stagPrize) this.found('antler')
       }
+      this.sync()
       return
     }
     if (now - this.lastHud >= 1000 / 12 || this.shownKilnPhase!==kilnPhase(this.run.technique.kiln)) { this.lastHud = now; this.sync() }
@@ -356,22 +385,22 @@ function Action({ skill, code, label, cd, max, tap, hint, fill, state, title, ma
 function Instructions({skill,kiln}:{skill:string;kiln:boolean}) {
   return <div className="ew-instructions"><div><kbd>WASD / ↑↓←→</kbd><span>移动</span></div><div><kbd>J / 按住射击</kbd><span>点射三拍；按住连射，蓄满松手打重击</span></div><div><kbd>鼠标左键</kbd><span>朝指针连射</span></div><div><kbd>Space / 闪避</kbd><span>穿过攻击预警</span></div><div><kbd>Q / 武技</kbd><span>{skill}；{kiln?'显示「回收」时再按引月，不按则合炉。有炉时不消耗烬返。':'烬返时无视冷却，追加震断'}</span></div><div><kbd>E / 震荡</kbd><span>打断蓄力，清除敌弹</span></div><div><kbd>R / 猎印</kbd><span>主箭命中、完美闪避充能；满印释放终式</span></div><div><kbd>Esc / Ⅱ</kbd><span>暂停或继续</span></div></div>
 }
-function PlayRun({ mode, element, frame='bow', bowSkill, wheelSkill, onExit, onFinish, muted, onMute, retry }: Props & { retry: () => void }) {
+function PlayRun({ target, onFound, mode, element, frame='bow', bowSkill, wheelSkill, onExit, onFinish, muted, onMute, retry }: Props & { retry: () => void }) {
   const root = useRef<HTMLElement>(null), host = useRef<HTMLDivElement>(null), modal = useRef<HTMLDivElement>(null)
   const engine = useRef<PlayLoop | null>(null), latestFinish = useRef(onFinish)
   const [h, setHud] = useState<Hud | null>(null)
   useLayoutEffect(() => { latestFinish.current = onFinish }, [onFinish])
   useLayoutEffect(() => {
-    const loop = new PlayLoop(root.current!, host.current!, mode, element, frame, bowSkill, wheelSkill, setHud, s => latestFinish.current(s))
+    const loop = new PlayLoop(root.current!, host.current!, mode, element, frame, bowSkill, wheelSkill, setHud, s => latestFinish.current(s), onFound)
     engine.current = loop; loop.start()
     return () => { loop.dispose(); engine.current = null }
-  }, [mode,element,frame,bowSkill,wheelSkill])
+  }, [mode,element,frame,bowSkill,wheelSkill,onFound])
   const screen = h?.screen, blocked = !!screen && screen !== 'fight'
   const runBowSkill=h?.bowSkill??bowSkill, runWheelSkill=h?h.wheelSkill??'recall':wheelSkill, tech=skillFor(frame,runBowSkill,runWheelSkill)
   useLayoutEffect(() => {
     if (!blocked || !modal.current) return
     const box = modal.current, buttons = () => Array.from(box.querySelectorAll<HTMLElement>('button:not(:disabled), summary')).filter(el=>el.getClientRects().length>0)
-    const focus = () => { if (!box.contains(document.activeElement)) (box.querySelector<HTMLButtonElement>(screen==='reward'&&box.querySelector('[data-fork]')?'[data-fork][aria-pressed=true]':'.ew-field-primary, .ew-field-card') ?? buttons()[0])?.focus({ preventScroll: true }) }
+    const focus = () => { if (!box.contains(document.activeElement)) (box.querySelector<HTMLButtonElement>(box.querySelector('[data-stag-prize]')?'#ew-field-dialog-title':screen==='reward'&&box.querySelector('[data-fork]')?'[data-fork][aria-pressed=true]':'.ew-field-primary, .ew-field-card') ?? buttons()[0])?.focus({ preventScroll: true }) }
     if (document.hasFocus()) focus()
     window.addEventListener('focus', focus)
     const trap = (e: KeyboardEvent) => {
@@ -389,7 +418,7 @@ function PlayRun({ mode, element, frame='bow', bowSkill, wheelSkill, onExit, onF
   const stage = routeStage(h?.stage ?? 0,h?.route), stageNo = pad((h?.stage ?? 0) + 1)
   const result = screen === 'won' || screen === 'lost'
   const leave = () => { sound('click'); onExit() }, again = () => { sound('select'); retry() }, pause = () => { sound('click'); engine.current?.togglePause() }
-  const pickup = h?.pickup && <CharmPickup id={h.pickup} worn={h[h.pickup].worn} sessionOnly={charmVault.sessionOnly()} screen={h.screen}/>
+  const pickup = h?.pickup && <CharmPickup id={h.pickup} tracked={h.completed===h.pickup} worn={h[h.pickup].worn} sessionOnly={charmVault.sessionOnly()} screen={h.screen}/>
   const charmMenu = h && (screen === 'pause' || screen === 'reward') && <><CharmMenu bell={h.bell} shuttle={h.shuttle} tryOn={id => engine.current?.tryCharm(id)}/><TrophyMenu owned={h.owned} active={h.active} wear={id=>engine.current?.tryTrophy(id)}/></>
   return <section ref={root} className="ew-play" tabIndex={-1} data-screen={screen ?? 'loading'} data-element={element} data-frame={frame} data-bow-skill={runBowSkill} data-wheel-skill={frame==='wheel'?runWheelSkill:undefined} aria-label="逐烬 · 狩猎战场">
     <div className="ew-world" ref={host}/><div className="ew-vignette" aria-hidden="true"/>
@@ -398,20 +427,26 @@ function PlayRun({ mode, element, frame='bow', bowSkill, wheelSkill, onExit, onF
       <div className="ew-objective"><div><i className="ew-diamond"/><strong data-tell={h.tell??h.field.tell} data-cart-target={h.cartTarget}>{h.cartTarget?(h.cartTarget==='cart'?'掠翅扑车 · 截击':'掠翅扑你 · 引离车辙'):h.sealSide?`${h.sealSide<0?'左':'右'}翼晶印 · 离开狭口`:h.tell?forkTells[h.tell]:h.field.tell==='pollen'?'粉环 · 贴身或退圈':h.field.tell==='lattice'?'裁线 · 斜走出十字':h.stage===2?'击败霜冠鹿王':h.between&&h.wave<h.waves?'准备下一波':h.stage===0||h.route==='nest'?'驱散棘羽群':'击退星织会'}</strong><span>波次 <b>{h.wave}</b> / {h.waves}</span></div><div className="ew-progress"><i style={{ width: `${percent(h.slain, h.total)}%` }}/></div><FieldNotes f={h.field}/></div>
       <nav className="ew-field-tools" aria-label="战局设置"><span className="ew-clock"><Clock3 aria-hidden="true"/>{h.time}</span><button type="button" aria-label={muted ? '开启声音' : '静音'} aria-pressed={muted} onClick={e => { onMute(); if (e.detail > 0) root.current?.focus({ preventScroll: true }) }}>{muted ? <VolumeX/> : <AudioLines/>}</button><button type="button" aria-label="暂停游戏" aria-keyshortcuts="Escape" onClick={pause}><Pause/></button></nav>
       {h.boss && <aside className="ew-boss"><span>境域领主 <i/> {h.boss.en}</span><div><strong>{h.boss.name}</strong><b>{Math.ceil(percent(h.boss.hp, h.boss.max))}%</b></div><Meter name={h.boss.name+'生命'} value={h.boss.hp} max={h.boss.max}/></aside>}
-      <aside className={`ew-vitals${h.hp / h.maxHp <= .3 ? ' ew-low' : ''}`}><div className="ew-life-title"><Heart aria-hidden="true"/><strong>猎人生命</strong><b>{h.hp}<small> / {h.maxHp}</small></b></div><Meter name="猎人生命" value={h.hp} max={h.maxHp}/><div className="ew-tally"><span><Flame/>余烬 <b>{h.embers}</b></span><i/><span><Swords/>击败 <b>{h.kills}</b></span></div><LoadoutStrip f={h.field}/><CharmStrip bell={h.bell} shuttle={h.shuttle} burst={h.bellBurst}/><TrophyStrip id={h.active} ready={h.ready}/>
+      <aside className={`ew-vitals${h.hp / h.maxHp <= .3 ? ' ew-low' : ''}`}><div className="ew-life-title"><Heart aria-hidden="true"/><strong>猎人生命</strong><b>{h.hp}<small> / {h.maxHp}</small></b></div><Meter name="猎人生命" value={h.hp} max={h.maxHp}/><div className="ew-tally"><span><Flame/>余烬 <b>{h.embers}</b></span><i/><span><Swords/>击败 <b>{h.kills}</b></span></div><LoadoutStrip f={h.field}/><CharmStrip bell={h.bell} shuttle={h.shuttle} burst={h.bellBurst}/><TrophyStrip id={h.active} ready={h.ready} hint={h.antlerHint} phase={h.antlerPhase}/>
         <div className="ew-feedback">{h.formEvent&&<strong className="ew-form-label" data-form-event={h.formEvent}>{formNames[h.formEvent]}</strong>}{h.reaction&&<strong className="ew-reaction-label">{h.reaction}</strong>}{(h.perfect || h.riposte > 0) && <div className="ew-perfect"><Zap/>{h.riposte > 0 ? '烬返已装填' : '完美闪避'} <small>{h.riposte > 0 ? `${h.kiln.phase==='idle'?'平A贯穿 / Q震断':'平A贯穿 · 收轮保留烬返'} · ${h.riposte.toFixed(1)}s` : '震荡已就绪'}</small></div>}{h.combo >= 2 && <div className="ew-combo"><b>×{h.combo}</b> 连斩</div>}{h.loot && <div className="ew-loot">{h.loot}</div>}{screen === 'fight' && pickup}</div>
       </aside>
       <div className="ew-stick" data-control="stick" aria-label="移动摇杆"><span>▲</span><i/><small>移动</small></div>
-      <div className="ew-abilities"><ArtSeal element={element} seal={h.seal} tap={() => engine.current?.tap('ultimate')}/><Action skill="skill" code="Q" {...skillAction(h.kiln,h.skillCd,h.riposte,tech)} max={tech.cd} mark={h.kiln.book?<KilnMark book={h.kiln.book} event={h.kilnEvent} seals={h.kiln.seals}/>:undefined} tap={()=>engine.current?.tap('skill')}/><Action skill="attack" label={frame==='bow'?'射击':'掷环'} code="J" cd={0} max={1} fill={percent(h.hold,FORM_RULES.charge)} state={h.hold>=FORM_RULES.charge?'full':h.hold>.15?'drawing':`beat-${h.beat}`} hint={h.hold>=FORM_RULES.charge?'松手重击':h.hold>.15?'蓄力中':h.beat?`${h.beat} / 3 拍`:'点按 / 长按'} tap={() => engine.current?.tap('attack')}/><Action skill="dash" label="闪避" code="Space" cd={h.dash} max={h.dashMax} tap={() => engine.current?.tap('dash')}/><Action skill="nova" label="震荡" code="E" cd={h.nova} max={h.novaMax} tap={() => engine.current?.tap('nova')}/></div>
+      <div className="ew-abilities"><ArtSeal element={element} seal={h.seal} tap={() => engine.current?.tap('ultimate')}/><Action skill="skill" code="Q" {...skillAction(h.kiln,h.skillCd,h.riposte,tech)} max={tech.cd} mark={h.kiln.book?<KilnMark book={h.kiln.book} event={h.kilnEvent} seals={h.kiln.seals}/>:undefined} tap={()=>engine.current?.tap('skill')}/><Action skill="attack" label={frame==='bow'?'射击':'掷环'} code="J" cd={0} max={1} fill={percent(h.hold,FORM_RULES.charge)} state={h.hold>=FORM_RULES.charge?'full':h.hold>.15?'drawing':`beat-${h.beat}`} hint={h.antlerPhase==='loaded'&&h.hold<.15?'角扣重击':h.hold>=FORM_RULES.charge?'松手重击':h.hold>.15?'蓄力中':h.beat?`${h.beat} / 3 拍`:'点按 / 长按'} tap={() => engine.current?.tap('attack')}/><Action skill="dash" label="闪避" code="Space" cd={h.dash} max={h.dashMax} tap={() => engine.current?.tap('dash')}/><Action skill="nova" label="震荡" code="E" cd={h.nova} max={h.novaMax} tap={() => engine.current?.tap('nova')}/></div>
       <div className="ew-keyline"><kbd>WASD / ↑↓←→</kbd> 移动 <i/><MousePointer2/> 按住左键定向射击</div>
       {h.intro && screen === 'fight' && <div className="ew-intro" key={h.stage}><span>进入区域 <i/> SECTOR {stageNo}</span><strong>{stage.name}</strong>{h.stage === 0 ? <><p className="ew-intro-keys">{h.waiting?'按 WASD 移动或按住 J 射击，开始狩猎。':'空格闪避红色预警，E 打断敌人蓄力。'}</p><p className="ew-intro-touch">{h.waiting?'推动摇杆或按住射击，开始狩猎。':'按住射击自动瞄准，闪避穿过红色预警。'}</p></> : <p>{stage.line}</p>}</div>}
     </div>{screen === 'fight' && (h.hurt || h.perfect) && <div className={h.perfect ? 'ew-flash is-perfect' : 'ew-flash'} aria-hidden="true"/>}
     {blocked && <div className="ew-scrim"><div className={`ew-field-dialog${screen === 'reward' ? ' ew-reward' : ''}`} ref={modal} role="dialog" aria-modal="true" aria-labelledby="ew-field-dialog-title" key={screen}>
       <div className="ew-field-dialog-rule"><span>逐烬 <i/> EMBERWARD</span><b>{stageNo} / 03</b></div>
       {screen !== 'error' && pickup}
-      {screen === 'reward' ? <><div className="ew-overline"><Check/> 区域肃清 · SECTOR CLEAR</div><h2 id="ew-field-dialog-title">择取遗物</h2><p className="ew-lede">{stage.name}已肃清。选取一件遗物，带入{h.stage===0?FORKS[h.pending].name:STAGES[2].name}。</p>{h.stage===0&&<ForkDossier contract={h.pendingContract} onToggle={()=>engine.current?.toggleContract()} selected={h.pending} owned={h.owned} onPick={r=>engine.current?.selectRoute(r)}/>} {h.stage===1&&h.field.cart&&h.field.cart.status in cartResults&&<p className="ew-fork-award">护送萤车 · {cartResults[h.field.cart.status as CartResult]}</p>}{h.stage===1&&h.award&&<p className="ew-fork-award" role="status">{h.award.newlyGranted?`${SPOILS[h.award.newlyGranted].name} · ${h.active===h.award.newlyGranted?'已佩戴':'已收藏'}`:'本线战利品已集齐 · 额外 3 余烬'}{spoilsVault.sessionOnly()?'（仅本次会话）':''}</p>}{charmMenu}
-        <div className="ew-field-cards">{h.choices.map((id, index) => <button type="button" key={id} onClick={() => engine.current?.choose(id)} className="ew-field-card"><span className="ew-field-card-top"><RelicIcon id={id}/><kbd>0{index + 1}</kbd></span><strong>{RELICS[id].name}</strong><small>{RELICS[id].en}</small><p>{RELICS[id].desc}</p><span className="ew-field-card-claim">携行此物 <ArrowRight/></span></button>)}</div></> : screen === 'pause' ? <><div className="ew-overline"><Pause/> HUNT SUSPENDED</div><h2 id="ew-field-dialog-title">狩猎暂停</h2><p className="ew-lede">{stage.name} · 第 {h.wave} / {h.waves} 波　｜　已历 {h.time}</p>{h.kiln.book&&<KilnBookPanel book={h.kiln.book}/>}{charmMenu}<p className="ew-field-tip"><b>{weaponName(frame,element)} · {tech.skill}</b>　{tech.skillHint}<br/><b>元素</b>　{ARMAMENTS[h.field.element].action}<br/><b>终式 · {ARTS[element].name}</b>　{ARTS[element].hint}<br/>{encounterTip}{h.field.cart&&<><br/><b>护送萤车</b>　第二波结束前，靠近蜜蜡车送卵入巢。离车可引走掠翅，再回车续行。</>}{h.contract&&<><br/><b>碎镜围猎</b>　近台震荡可拆镜。或诱双轨一侧压上镜面，沿中缝走开，仪主失衡时蓄力反击。掉落不变。</>}{h.stage===1&&h.route!=='classic'&&<><br/><b>{FORKS[h.route].boss}</b>　{FORKS[h.route].line}</>}{h.stage!==2&&<><br/><b>借敌招</b>　{h.stage===0||h.route==='nest'?'让粉环扫过爆萤花，或自己闪避穿花，花只炸敌人。':'让十字裁线扫过折星棱镜，或用震荡敲响，星轨只打敌人。'}</>}</p><CharmNote bell={h.bell} shuttle={h.shuttle}/><Instructions skill={tech.skill} kiln={!!h.kiln.book}/><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={pause}><PlayIcon/>继续狩猎</button><button type="button" onClick={leave}>返回营地</button></div></> : result ? <><div className="ew-overline"><Flame/>{screen === 'won' ? 'HUNT COMPLETE · 全境肃清' : 'HUNT ENDED · 远征失利'}</div><h2 id="ew-field-dialog-title">{screen === 'won' ? '余火再燃' : '余火未熄'}</h2><p className="ew-lede">{screen === 'won' ? '霜冠已落，松林重归寂静。' : `你的足迹留在了${stage.name}。`} {modeLabel(mode)} · 区域 {stageNo} / 03</p><dl className="ew-field-stats">{[['狩猎用时', h.time], ['击败敌人', h.kills], ['拾取余烬', h.embers], ['最高连斩', `×${h.best}`], ['完美闪避', h.perfects], ['携行遗物', h.relics.length]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        <p className="ew-runstats">{h.stage>0&&<>{FORKS[h.route].name}　·　</>}{h.award?.newlyGranted&&<>新获{SPOILS[h.award.newlyGranted].name}　·　</>}{(h.active||h.procs>0)&&<>战利品共触发 {h.procs} 次　·　</>}{weaponName(frame,element)}　·　反应 {h.field.procs}　·　点灯 {h.field.beacons}　·　破盾 {h.field.breaks}　·　终式 {h.seal.uses}{(h.bell.state === 'worn' || h.bell.state === 'stored') && <>　·　棘羽铃{h.bell.state === 'stored' ? '已收存' : `引爆 ${h.bell.bursts} 次`}</>}{h.shuttle.owned && <>　·　星线越线 {h.shuttle.crossings} 次</>}</p>{!!h.relics.length && <div className="ew-keepsakes">{h.relics.map(id => <span key={id}><RelicIcon id={id}/>{RELICS[id].name}</span>)}</div>}<div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={again}><RotateCcw/>再次出猎</button><button type="button" onClick={leave}>返回营地</button></div></> : <><div className="ew-overline"><Flame/> SIGNAL LOST</div><h2 id="ew-field-dialog-title">战场未能显现</h2><p className="ew-lede">无法绘制 3D 森林。请确认浏览器已开启硬件加速，再重试进入。</p><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={again}><RotateCcw/>重试进入</button><button type="button" onClick={leave}>返回营地</button></div></>}
+      {h.completed && screen !== 'error' && <p className="ew-hunt-result" role="status">寻猎完成 · {itemName(h.completed)}已入藏</p>}
+      {target && (screen === 'pause' || (screen === 'reward' && h.stage === 1)) && <p className="ew-hunt-result">
+        寻猎 · {itemName(target)}　{h.stage > 0 && target !== 'antler' && (screen === 'reward' || h.stage === 2 || !targetRoutes(target).includes(h.route)) ? '下次出猎 · ' : ''}{huntingStep(target, h.owned)}
+      </p>}
+      {screen === 'reward' ? <><div className="ew-overline"><Check/> 区域肃清 · SECTOR CLEAR</div><h2 id="ew-field-dialog-title">择取遗物</h2><p className="ew-lede">{stage.name}已肃清。选取一件遗物，带入{h.stage===0?FORKS[h.pending].name:STAGES[2].name}。</p>{h.stage===0&&<ForkDossier target={target} charm={h.bell.worn?'bell':h.shuttle.worn?'shuttle':null} trophy={h.active} contract={h.pendingContract} onToggle={()=>engine.current?.toggleContract()} selected={h.pending} owned={h.owned} onPick={r=>engine.current?.selectRoute(r)}/>} {h.stage===1&&h.field.cart&&h.field.cart.status in cartResults&&<p className="ew-fork-award">护送萤车 · {cartResults[h.field.cart.status as CartResult]}</p>}{h.stage===1&&h.award&&<p className="ew-fork-award" role="status">{h.award.newlyGranted?`${SPOILS[h.award.newlyGranted].name} · ${h.active===h.award.newlyGranted?'已佩戴':'已收藏'}`:'本线战利品已集齐 · 额外 3 余烬'}{spoilsVault.sessionOnly()?'（仅本次会话）':''}</p>}{charmMenu}
+        <div className="ew-field-cards">{h.choices.map((id, index) => <button type="button" key={id} onClick={() => engine.current?.choose(id)} className="ew-field-card"><span className="ew-field-card-top"><RelicIcon id={id}/><kbd>0{index + 1}</kbd></span><strong>{RELICS[id].name}</strong><small>{RELICS[id].en}</small><p>{RELICS[id].desc}</p><span className="ew-field-card-claim">携行此物 <ArrowRight/></span></button>)}</div></> : screen === 'pause' ? <><div className="ew-overline"><Pause/> HUNT SUSPENDED</div><h2 id="ew-field-dialog-title">狩猎暂停</h2><p className="ew-lede">{stage.name} · 第 {h.wave} / {h.waves} 波　｜　已历 {h.time}</p>{h.kiln.book&&<KilnBookPanel book={h.kiln.book}/>}{charmMenu}<p className="ew-field-tip"><b>{weaponName(frame,element)} · {tech.skill}</b>　{tech.skillHint}<br/><b>元素</b>　{ARMAMENTS[h.field.element].action}<br/><b>终式 · {ARTS[element].name}</b>　{ARTS[element].hint}<br/>{encounterTip}{h.active==='antler' && h.shuttle.worn && <><br/><b>星角回步</b>　{FROST_WEAVE_HINT}</>}{h.field.cart&&<><br/><b>护送萤车</b>　第二波结束前，靠近蜜蜡车送卵入巢。离车可引走掠翅，再回车续行。</>}{h.contract&&<><br/><b>碎镜围猎</b>　近台震荡可拆镜。或诱双轨一侧压上镜面，沿中缝走开，仪主失衡时蓄力反击。掉落不变。</>}{h.stage===1&&h.route!=='classic'&&<><br/><b>{FORKS[h.route].boss}</b>　{FORKS[h.route].line}</>}{h.stage!==2&&<><br/><b>借敌招</b>　{h.stage===0||h.route==='nest'?'让粉环扫过爆萤花，或自己闪避穿花，花只炸敌人。':'让十字裁线扫过折星棱镜，或用震荡敲响，星轨只打敌人。'}</>}</p><CharmNote bell={h.bell} shuttle={h.shuttle}/><Instructions skill={tech.skill} kiln={!!h.kiln.book}/><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={pause}><PlayIcon/>继续狩猎</button><button type="button" onClick={leave}>返回营地</button></div></> : result ? <><div className="ew-overline"><Flame/>{screen === 'won' ? 'HUNT COMPLETE · 全境肃清' : 'HUNT ENDED · 远征失利'}</div><h2 id="ew-field-dialog-title" tabIndex={-1}>{screen === 'won' ? '余火再燃' : '余火未熄'}</h2><p className="ew-lede">{screen === 'won' ? '霜冠已落，松林重归寂静。' : `你的足迹留在了${stage.name}。`} {modeLabel(mode)} · 区域 {stageNo} / 03</p>{h.stagPrize&&<StagPrize active={h.active} equip={()=>{spoilsVault.wear('antler');again()}} again={again} leave={leave}/>}
+        {h.recap && <GearRecap weaves={h.frostWeaves} rows={h.recap} openCabinet={()=>{sound('click');onExit('cabinet')}}/>}
+        <dl className="ew-field-stats">{[['狩猎用时', h.time], ['击败敌人', h.kills], ['拾取余烬', h.embers], ['最高连斩', `×${h.best}`], ['完美闪避', h.perfects], ['携行遗物', h.relics.length]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <p className="ew-runstats">{h.stage>0&&<>{FORKS[h.route].name}　·　</>}{h.award?.newlyGranted&&<>新获{SPOILS[h.award.newlyGranted].name}　·　</>}{weaponName(frame,element)}　·　反应 {h.field.procs}　·　点灯 {h.field.beacons}　·　破盾 {h.field.breaks}　·　终式 {h.seal.uses}</p>{!!h.relics.length && <div className="ew-keepsakes">{h.relics.map(id => <span key={id}><RelicIcon id={id}/>{RELICS[id].name}</span>)}</div>}{!h.stagPrize&&<div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={again}><RotateCcw/>再次出猎</button><button type="button" onClick={leave}>返回营地</button></div>}</> : <><div className="ew-overline"><Flame/> SIGNAL LOST</div><h2 id="ew-field-dialog-title">战场未能显现</h2><p className="ew-lede">无法绘制 3D 森林。请确认浏览器已开启硬件加速，再重试进入。</p><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={again}><RotateCcw/>重试进入</button><button type="button" onClick={leave}>返回营地</button></div></>}
     </div></div>}</>}
   </section>
 }

@@ -17,7 +17,7 @@ def archive(page):
     return json.loads(page.evaluate("localStorage.getItem('emberward.spoils.v1')") or '{}')
 
 
-def trip(page, errors, route, shots, mobile=False, frames=None):
+def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=False, on_reward=None):
     page.reload(); page.get_by_role('button',name='开始远征').wait_for(); page.evaluate('document.fonts.ready'); page.evaluate(RNG,1026550180)
     action=lambda node: node.tap(force=True) if mobile else node.click(force=True)
     before=archive(page); count=before.get('clears',{}).get(route,0); old_active=before.get('active'); got=None
@@ -47,6 +47,8 @@ def trip(page, errors, route, shots, mobile=False, frames=None):
                     expected=set(before.get('owned',[]))|({got} if got else set()); saved=archive(page); assert set(saved['owned'])==expected and saved['clears'][route]==count+1 and saved['active']==(old_active or got),(saved,route,count)
                     assert ('额外 3 余烬' if got is None else '已') in page.locator('.ew-fork-award').inner_text(); photo('spoils'); preferred=cards.filter(has_text='蜜囊' if route=='nest' else '镜步')
                 else: preferred=cards.filter(has_text='贯星弩芯')
+            if on_reward:
+                on_reward(page, claims)
             page.evaluate('window.pilot.reset()'); target=preferred.first if preferred.count() else cards.first
             if claims==0 and not mobile:
                 idx=target.evaluate('el => [...el.parentElement.children].indexOf(el)'); page.keyboard.press(str(idx+1))
@@ -77,8 +79,15 @@ def trip(page, errors, route, shots, mobile=False, frames=None):
         page.evaluate('window.pilot.advance(5)');page.wait_for_timeout(10)
     assert arena.get_attribute('data-screen')=='won' and claims==2,(route,claims,seen,arena.inner_text()[-850:]); assert {'雾松哨境',AREAS[route],'鹿王庭'}<=seen,seen
     if route!='classic':assert BOSSES[route] in seen,seen
-    if route=='classic':assert archive(page)==before
-    photo('victory'); action(page.get_by_role('button',name='返回营地'));page.reload();action(page.get_by_role('button',name='远征记录')); assert '狩猎成功' in page.locator('.ew-log').inner_text()
+    if route=='classic':
+        saved=archive(page)
+        assert set(saved['owned'])==set(before.get('owned',[]))|{'antler'}
+        assert saved['clears']==before.get('clears',{'nest':0,'vault':0}) and saved['active']==old_active
+    photo('victory')
+    if stay_on_victory:
+        assert not errors,errors
+        return
+    action(page.get_by_role('button',name='返回营地'));page.reload();action(page.get_by_role('button',name='远征记录')); assert '狩猎成功' in page.locator('.ew-log').inner_text()
     latest=page.locator('.ew-log > div').first.inner_text(); assert AREAS[route] in latest,latest
     if route!='classic':
         assert archive(page)['clears'][route]==count+1 and '领主已讨伐' in latest

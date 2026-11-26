@@ -40,7 +40,7 @@ class Controls:
             for k in self.keys-want:self.p.keyboard.up(k)
             for k in want-self.keys:self.p.keyboard.down(k)
             self.keys=want
-            for key in skills:self.p.keyboard.press({'nova':'e','skill':'q','ultimate':'r'}[key])
+            for key in skills:self.p.keyboard.press({'dash':'Space','nova':'e','skill':'q','ultimate':'r'}[key])
     def reset(self):self.play(0,0,False);self.box.clear()
 
 def trip(p,ctx,case,shots=None,frames=None,nightmare=False):

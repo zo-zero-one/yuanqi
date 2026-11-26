@@ -11,7 +11,7 @@ import './field-hud.css'
 const kitMark={cinder:Flame,rime:Snowflake,arc:Zap}
 const short={cinder:'三箭引爆',rime:'寒印＋震荡',arc:'闪避充电'}
 const directions=['北','东北','东','东南','南','西南','西','西北']
-const heading=(dx:number,dz:number)=>directions[(Math.round(Math.atan2(dx,-dz)/(Math.PI/4))+8)%8]
+export const heading=(dx:number,dz:number)=>directions[(Math.round(Math.atan2(dx,-dz)/(Math.PI/4))+8)%8]
 export function fieldSnapshot(s:State){
   const b=s.beacon, guard=s.enemies.find(e=>e.elite&&e.hp>0),dx=b?b.x-s.player.x:0,dz=b?b.z-s.player.z:0, distance=Math.hypot(dx,dz)
   const m=s.landmark, tell=s.warnings.filter(w=>w.pattern==='pollen'||w.pattern==='lattice').sort((a,b)=>a.time-b.time)[0]?.pattern

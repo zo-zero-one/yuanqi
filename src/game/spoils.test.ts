@@ -3,6 +3,8 @@ import { awardSpoil, clearSpoilTemps, emptySpoils, newSpoils, spoilHit, spoilHur
 import { createSpoilsVault, SPOILS_KEY } from './spoilsVault'
 import { LIMIT, blankInput, type Entity, type FrameId, type Input, type Shot } from './types'
 import { createRun, step } from './sim'
+import { gearResults } from './gearResults'
+import { wearCharm } from './shuttle'
 import { FORM_RULES } from './forms'
 
 type Battle = Parameters<typeof spoilNova>[0]
@@ -187,7 +189,7 @@ test('live shell and facetguard use genuine nova and hostile damage, not invulne
   expect(wearSpoil(s, 'facetguard')).toBe(true); incoming(s, 20); expect(s.kit.ready).toBe(0)
   advance(s, 39); incoming(s, 20); expect(s.player.hp).toBe(56); expect(s.kit.ready).toBe(8)
   reserve.x = 2; s.player.novaCd = 0; advance(s, 1, { nova: true }); expect(reserve.hp).toBe(10)
-  expect(s.kit.procs).toBe(2); expect(s.bell.worn).toBe(true); expect(s.shuttle.worn).toBe(false); expect(s.art.focus).toBe(0)
+  expect(s.kit.uses).toEqual({ shell: 1, facetguard: 1 }); expect(s.kit.procs).toBe(2); expect(s.bell.worn).toBe(true); expect(s.shuttle.worn).toBe(false); expect(s.art.focus).toBe(0)
 })
 
 test('a real perfect dodge primes the feather ring, without replacing bell seed or granting focus for the secondary', () => {
@@ -234,3 +236,150 @@ for (const [route, boss, pair] of [['nest', 'matron', ['plume','shell']], ['vaul
     expect(vault.read().clears[route]).toBe(3)
   })
 }
+
+test('鹿王累计胜绩补领与重复同步不占槽、不记支线讨伐，支持存储恢复', () => {
+  const {storage, vault} = shelf()
+  vault.record('vault','lens')
+  let offline = true
+  const v = createSpoilsVault(() => ({
+    getItem: storage.getItem, setItem(k,value) { if(offline) throw Error('quota'); storage.setItem(k,value) }
+  }))
+  expect(v.recognizeWins(0).owned).toEqual(['lens'])
+  expect(v.recognizeWins(28).owned).toEqual(['lens','antler'])
+  expect(v.sessionOnly()).toBe(true)
+  offline = false
+  expect(v.recognizeWins(28)).toEqual({owned:['lens','antler'],active:'lens',clears:{nest:0,vault:1}})
+  v.wear(null)
+  expect(v.recognizeWins(29).active).toBeNull()
+})
+
+function antlerRun(frame:FrameId='bow') {
+  const s = encounter('antler',[foe(80,3),foe(81,7)],frame)
+  s.kit.owned.push('antler')
+  wearSpoil(s,'antler')
+  return s
+}
+
+test('两种主击自然满蓄才打落一片，击杀可落角，普通烬返、盾面及换装在途均无效', () => {
+  for (const frame of ['bow','wheel'] as const) {
+    for (const kind of ['normal','guard','riposte','swap','kill'] as const) {
+      const s = antlerRun(frame), target = s.enemies[0]
+      target.elite=kind==='guard'; target.guardAngle=-Math.PI/2
+      if(kind==='kill')target.hp=1
+      if(kind==='riposte')s.player.riposte=3
+      s.technique.held=FORM_RULES.charge
+      advance(s,1,{released:kind!=='riposte',pressed:kind==='riposte',fire:kind==='riposte',aim:target})
+      if(kind==='swap'){wearSpoil(s,null);wearSpoil(s,'antler')}
+      advance(s,23)
+      expect(s.fx.filter(f=>f.antlerCue==='antlerFall').length).toBeLessThanOrEqual(1)
+      if(kind==='normal'||kind==='kill'){
+        expect(s.kit.antler).toMatchObject({phase:'fallen',x:3})
+        if(s.kit.antler?.phase==='fallen')expect(s.kit.antler.z).toBeCloseTo(1.8)
+      }
+      else expect(s.kit.antler).toBeUndefined()
+    }
+  }
+})
+
+test('已扣的角能留过连射与烬返，主动第三拍用一枚角，一发奖励不能产角、补壳或布点', () => {
+  for(const frame of ['bow','wheel'] as const) {
+    const s=antlerRun(frame)
+    s.relics.push('huskheart')
+    s.shuttle.worn=true; s.kit.antler={phase:'loaded',tap:false}
+    advance(s,1,{fire:true})
+    expect(s.kit.antler?.phase).toBe('loaded')
+    s.player.cd=0;s.player.riposte=2
+    advance(s,1,{fire:true,pressed:true})
+    expect(s.shots.at(-1)?.charged).toBe(true)
+    expect(s.kit.antler?.phase).toBe('loaded')
+    s.shots=[];s.player.cd=0;s.technique.beat=2;s.technique.window=.5
+    advance(s,1,{fire:true,pressed:true,aim:s.enemies[0]})
+    const shot=s.shots[0]
+    expect(shot.antlerShot).toBe(true);expect(shot.flourish).toBeUndefined()
+    expect(shot.shuttleStamp).toBeUndefined();expect(s.technique.beat).toBe(0)
+    expect(s.kit.antler).toBeUndefined()
+    advance(s,12)
+    expect(s.kit.uses.antler).toBe(1);expect(s.kit.procs).toBe(1);expect(s.honeyWard).toBe(false);expect(s.kit.antler).toBeUndefined()
+    expect(s.art.focus).toBeGreaterThan(0)
+  }
+})
+
+test('角片落在墙内，暂停停表，越过可拾，最后一敌优先清除、不会折算余烬', () => {
+  const s=antlerRun()
+  s.player.x=8;s.player.z=LIMIT;s.enemies[0].x=10;s.enemies[0].z=LIMIT
+  s.technique.held=FORM_RULES.charge
+  advance(s,1,{released:true,aim:s.enemies[0]});advance(s,6)
+  const piece=s.kit.antler
+  expect(piece?.phase).toBe('fallen')
+  if(piece?.phase!=='fallen')throw Error('missing antler')
+  expect(piece.z).toBeCloseTo(LIMIT-1.8)
+  const life=piece.life;step(s,blankInput(),0);expect(piece.life).toBe(life)
+  s.player.x=piece.x-.80;s.player.z=piece.z
+  advance(s,1,{mx:1,dash:true})
+  expect(s.kit.antler?.phase).toBe('loaded')
+  s.enemies=[];advance(s,1);expect(s.kit.antler).toBeUndefined();expect(s.embers).toBe(0)
+})
+
+test('拾角前已按下的缓存留住角，拾角后再按并按住可跨越射击冷却，挥空也耗角', () => {
+  const s=antlerRun()
+  s.kit.antler={phase:'fallen',x:0,z:0,origin:{x:0,z:0},life:1}
+  s.player.cd=.08
+  advance(s,1,{fire:true,pressed:true})
+  advance(s,7,{fire:true})
+  expect(s.kit.antler).toMatchObject({phase:'loaded'})
+  expect(s.shots.some(sh=>sh.antlerShot)).toBe(false)
+  advance(s,1,{released:true})
+  s.player.cd=.27
+  advance(s,1,{fire:true,pressed:true,aim:{x:-10,z:0}})
+  advance(s,17,{fire:true,aim:{x:-10,z:0}})
+  expect(s.shots.some(sh=>sh.antlerShot)).toBe(true)
+  advance(s,80);expect(s.kit.procs).toBe(0);expect(s.kit.antler).toBeUndefined()
+})
+
+test('拾角按触达时刻和剩余寿命判定，空放震荡不会代替拾角', () => {
+  const s=antlerRun()
+  s.kit.antler={phase:'fallen',x:.84,z:0,origin:{x:0,z:0},life:.001}
+  advance(s,1,{dash:true,mx:1})
+  expect(s.kit.antler).toBeUndefined()
+  s.kit.antler={phase:'fallen',x:-8,z:-8,origin:{x:-7,z:-7},life:.5}
+  advance(s,1,{nova:true})
+  expect(s.kit.antler.phase).toBe('fallen')
+  wearSpoil(s,null)
+  expect(s.kit.antler).toBeUndefined()
+})
+
+test('复盘只列本局佩戴过的装备，保留零次和换下记录，重试重新计数', () => {
+  const s = createRun('hunt', 431, 'cinder', 'bow', 'worn', 'stored', {
+    active: 'antler', owned: ['antler','shell','lens'], clears:{nest:0,vault:0}
+  })
+  expect(gearResults(s)).toEqual([{id:'bell',worn:true,count:0},{id:'antler',worn:true,count:0}])
+  wearCharm(s, 'shuttle'); wearSpoil(s, 'shell')
+  const near = foe(600, s.player.x+.5, s.player.z)
+  s.enemies = [near]
+  spoilNova(s, noHit); spoilHurt(s, 20)
+  clearSpoilTemps(s)
+  expect(gearResults(s)).toEqual([
+    {id:'shuttle',worn:true,count:0},{id:'shell',worn:true,count:1},
+    {id:'bell',worn:false,count:0},{id:'antler',worn:false,count:0},
+  ])
+  expect(s.kit.procs).toBe(1)
+  wearSpoil(s, 'antler'); wearCharm(s, 'bell'); wearSpoil(s, null)
+  expect(gearResults(s).find(row=>row.id==='shell')).toEqual({id:'shell',worn:false,count:1})
+  const retry = createRun('hunt', 431, 'cinder', 'bow', 'stored', 'worn', s.kit)
+  expect(gearResults(retry)).toEqual([{id:'shuttle',worn:true,count:0}])
+})
+
+test('已发霜角射弹在换装后贯穿两敌，只给原角扣记录一次命中', () => {
+  for (const frame of ['bow','wheel'] as const) {
+    const s = antlerRun(frame)
+    const targets = s.enemies.map(e=>e.hp)
+    s.kit.antler = {phase:'loaded',tap:false}
+    advance(s,1,{fire:true,pressed:true,aim:s.enemies[0]})
+    expect(s.shots[0].antlerShot).toBe(true)
+    expect(wearSpoil(s,'lens')).toBe(true)
+    advance(s,32)
+    expect(s.enemies.every((e,i)=>e.hp < targets[i])).toBe(true)
+    expect(s.kit.uses).toEqual({antler:1,lens:0})
+    expect(s.kit.procs).toBe(1)
+  }
+})
