@@ -6,6 +6,7 @@ import { BOW_SKILLS, WHEEL_SKILLS, FORMS, FORM_RULES, skillFor, weaponName } fro
 import type { BowSkill, ElementId, FrameId, WheelSkill } from './types'
 import { BellCabinet } from './BellCabinet'
 import { TrophyCabinet } from './TrophyCabinet'
+import { FROST_WEAVE_HINT } from './antler'
 import { charmVault } from './charmVault'
 import { spoilsVault } from './spoilsVault'
 import type { HuntTarget } from './huntTarget'
@@ -111,6 +112,7 @@ export function GearCabinets({ target, onMark, expanded = false }: {
   const [charms, setCharms] = useState(charmVault.read), [spoils, setSpoils] = useState(spoilsVault.read)
   const tracking = { target, onMark, owned: spoils.owned, charm: charms.active, trophy: spoils.active }
   return <>
+    {charms.active==='shuttle' && spoils.active==='antler' && <p className="ew-hunt-note"><strong>星角回步</strong>　{FROST_WEAVE_HINT}</p>}
     <BellCabinet {...tracking} cabinet={charms} onWear={id=>setCharms(charmVault.wear(id))}/>
     <TrophyCabinet expanded={expanded} {...tracking} cabinet={spoils} onWear={id=>setSpoils(spoilsVault.wear(id))}/>
   </>

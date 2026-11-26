@@ -1,3 +1,4 @@
+import { FROST_WEAVE_HINT } from './antler'
 import { charms } from './CharmDetails'
 import { charmVault, type CharmId } from './charmVault'
 import { FORKS, type RouteId } from './routes'
@@ -54,7 +55,7 @@ export function pairingHint(id: HuntItem, charm: CharmId | null, trophy: SpoilId
   const other = isCharm(id) ? trophy : charm
   let tactic = fieldUse[id]
   if ((id === 'shuttle' && other === 'antler') || (id === 'antler' && other === 'shuttle'))
-    tactic = '星织梭配霜角扣，自然蓄满命中可同时钉星点、打落霜角。拾角后的点射只打重击。'
+    tactic = '星织梭配霜角扣，自然蓄满命中可同时钉星点、打落霜角。' + FROST_WEAVE_HINT
   if ((id === 'shuttle' && other === 'lens') || (id === 'lens' && other === 'shuttle'))
     tactic = '星织梭配折曜目镜，蓄满命中钉下星点，还能折射附近的另一名敌人。'
   if ((id === 'bell' && other === 'plume') || (id === 'plume' && other === 'bell'))

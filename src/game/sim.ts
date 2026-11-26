@@ -19,7 +19,7 @@ import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickS
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
 import { interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
 import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
-import { antlerCue, antlerPending, collectAntler, shedAntler } from './antler'
+import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
@@ -94,7 +94,7 @@ function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,
   const sh:Shot={id:id(s),hostile,x:at.x+dx*.54,z:at.z+dz*.54,vx:dx*speed,vz:dz*speed,damage,radius:hostile?.23:charged?.33:.14,ttl:hostile?4.6:1.35,pierce,touched:[],charged,primary};s.shots.push(sh);return sh
 }
 function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
-  const p=s.player,wheel=s.frame==='wheel';p.angle=aimAt(s,i.aim??bellAim(s))
+  const p=s.player,wheel=s.frame==='wheel';p.angle=aimAt(s,i.aim ?? (antler ? frostAim(s) : bellAim(s)))
   const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=kit.damage*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
   const fullPower = antler || flourish === 'release'
   const heavyShot = antler || !!flourish
@@ -103,6 +103,8 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   if (antler) {
     delete s.kit.antler
     main.antlerShot = true
+    const weave = openFrostLine(s)?.frost
+    if (weave) main.frostLine = weave.id
     antlerCue(s, 'antlerFire', p)
   }
   if (flourish === 'release' && s.kit.active === 'antler') main.antlerStamp = s.kit.revision
@@ -251,7 +253,7 @@ function advanceShots(s:State,dt:number) {
       shedAntler(s,sh,e)
       if (sh.antlerShot && sh.primary) {
         if (sh.touched.length === 1) recordSpoilUse(s.kit, 'antler')
-        antlerCue(s, 'antlerHit', e)
+        antlerCue(s, strikeFrostLine(s, sh, e) ? 'frostWeave' : 'antlerHit', e)
       }
       spoilHit(s,sh,e,(v,n)=>hurtEnemy(s,v,n,false,undefined,'heavy'))
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)

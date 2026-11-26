@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+**星角回步。** 同时佩戴星织梭与霜角扣，横移蓄满两次架线，拾起掉落的角。把追兵引过星线，趁它头上还有星结用角扣重击命中，闪避立刻就绪。可以先用闪避抢角，再靠这次命中脱身。每条线可完成一次。[搭配与命中规则](docs/modules/spoils.md#星角回步)
+
 **结算配装复盘。** 胜利或失利后可看这趟每件装备实际做了什么。星织梭记敌人越线，霜角扣记奖励重击命中。中途换装也能分别看清次数。点「前往藏柜」即可换装或追踪下一件。[结算实帧](docs/gear-recap.webp) · [计数口径](docs/modules/spoils.md#结算配装复盘)
 
 **追踪下一件猎装。** 营地打开「猎装工坊 → 查看藏柜与寻猎目标」，在未获得的装备旁点「追踪此物」。想用霜角扣配星织梭，就沿雾松岔路的标记走沉星祭坛，找首只织星司。想要蜜壳心甲，巢穴卡会告诉你本次打巢母能拿披扣还是心甲。中途改道，目标会留到下一趟。[岔路与藏柜](docs/modules/fork-ui.md#从猎装工坊追踪下一件装备)

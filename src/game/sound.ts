@@ -57,6 +57,7 @@ export function sound(c:Cue) {
     case 'antlerFall': rush(.06,2400,.12);note(1170,770,.12,.10,'triangle');break
     case 'antlerCatch': note(690,860,.08,.16,'triangle');note(1300,1780,.11,.10,'sine',.045);break
     case 'antlerFire': rush(.065,2800,.19);note(490,182,.10,.14,'triangle');break
+    case 'frostWeave': note(698,880,.13,.13,'triangle');note(1046,1318,.21,.11,'sine',.07);break
     case 'antlerHit': rush(.10,1400,.21);note(260,95,.10,.18,'triangle');break
     case 'waxCrack':rush(.07,1620,.22);note(293,112,.12,.16,'triangle');break
     case 'waxBreak':rush(.16,1280,.24);note(224,73,.21,.18,'triangle');note(132,62,.16,.13,'triangle',.055);break

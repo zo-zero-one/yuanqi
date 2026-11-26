@@ -10,7 +10,7 @@ import { bellShape, paintBellFloor, paintBellSeed, paintWornBell, paintBellCue, 
 import { paintArt } from './artMotion'
 import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
 import { forkShape,paintForkTell,paintForkImpact,type ForkShape,type ForkBrush } from './forkArt'
-import { ANTLER } from './antler'
+import { ANTLER, openFrostLine } from './antler'
 import { antlerShardShape, trophyShape, trophyMount, trophyIds } from './trophyShape'
 import { cartBudget, cartShape, paintCart, paintCartCue, type CartPart, type CartBrush } from './cartArt'
 import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, type MirrorBrush } from './mirrorArt'
@@ -226,9 +226,15 @@ export class WorldView {
     for(const tr of this.trails){const age=t-tr.t;if(age<0||age>.29)continue;const f=1-age/.29,dx=Math.cos(tr.a)*.23,dz=-Math.sin(tr.a)*.23;for(const d of [-1,1])this.shapes.spark.put(frame(tr.x+d*dx,.33+.18*f,tr.z+d*dz,.037*f,.04*f,.36*f,tr.a),d<0?ivory:'#fa9767');this.glow(tr.x,.58,tr.z,1.05*f,'#eaa76c',f*.42)}
   }
   private enemy(s:State,dt:number){const t=this.time;this.tick++
+    const frostLine = openFrostLine(s)
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const contact=this.contacts.get(e.id),customHit=contact?.contact?.plume||contact?.contact?.kiln
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=customHit?0:clamp(e.flash/.12)*(k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
+      if (frostLine?.tripped.has(e.id)) {
+        const y = isLord(k) ? 3.4 : e.radius + 1.35
+        this.shuttleBrush.stamp('knot',e.x,y,e.z,.88,.7,.88,.1,-.9,0,'#bbc7ff',1)
+        this.shuttleBrush.stamp('aster',e.x,y+.02,e.z,.32,.30,.32,.1,-.9,0,'#fff1b1',1)
+      }
       const offAxis=k==='orrery'&&s.mirror?.lord===e.id&&s.mirror.until>s.elapsed
       const hover=k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&!customHit&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
@@ -256,7 +262,13 @@ export class WorldView {
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
     if (f.antlerCue) {
-      if (f.antlerCue === 'antlerCatch') {
+      if (f.antlerCue === 'frostWeave') {
+        const spread = this.motion ? .22 + u*.76 : .61
+        for (const side of [-1,1]) {
+          this.antlerShard.put(frame(x+side*spread,1.14,z,.82*a,.88*a,.82*a,side*.88,-.6,side*.4))
+        }
+        this.shuttleBrush.stamp('aster',x,1.22,z,.62,.62,.62,0,-.9,0,'#fff0bb',a)
+      } else if (f.antlerCue === 'antlerCatch') {
         const dest = s.player, v = this.motion ? u : 1
         this.antlerShard.put(frame(x+(dest.x-x)*v,.4+v*.83,z+(dest.z-z)*v,.85*a,.85*a,.85*a,.32,-v,0))
       } else if (f.antlerCue === 'antlerHit' || f.antlerCue === 'antlerFall') {

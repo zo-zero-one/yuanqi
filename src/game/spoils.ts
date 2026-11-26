@@ -19,6 +19,7 @@ export const SPOIL_RULES = {
 export type SpoilsSave = { owned: SpoilId[]; active: SpoilId | null; clears: Record<SpoilRoute, number> }
 export type SpoilsState = SpoilsSave & {
   serial: number; last: SpoilId | null; award: { route: SpoilRoute; newlyGranted: SpoilId | null } | null
+  frostWeaves?: number
   antler?: AntlerState
   uses: Partial<Record<SpoilId, number>>
   procs: number; ready: number; revision: number

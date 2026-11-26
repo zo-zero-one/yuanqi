@@ -5,7 +5,7 @@ export type CharmId = 'bell' | 'shuttle'
 export type ShuttleCue = 'shuttleDrop' | 'shuttleFind' | 'starPin' | 'starLink' | 'starCross'
 export const SHUTTLE = { collect:2.3, pinLife:7, lineLife:6, minSpan:1.4, width:.16, damage:52 } as const
 const point = (p:V):V => ({x:p.x,z:p.z})
-type Thread = {a:V;b:V;left:number;previous:Map<number,V>;tripped:Set<number>;knot?:V}
+type Thread = {a:V;b:V;left:number;previous:Map<number,V>;tripped:Set<number>;knot?:V; frost?:{id:number; revision:number; spent:boolean}}
 export type ShuttleState = {owned:boolean;worn:boolean; previouslyWorn?:true;floor:(V & {age:number})|null;anchor:(V & {left:number})|null;line:Thread|null;crossings:number;revision:number}
 export function newShuttle(load:BellLoadout):ShuttleState {return {owned:load!=='unseen',worn:load==='worn',floor:null,anchor:null,line:null,crossings:0,revision:0}}
 export function clearThread(s:State){s.shuttle.anchor=null;s.shuttle.line=null}
@@ -35,6 +35,7 @@ export function pinContact(s:State,shot:Shot,at:V){
   if(Math.hypot(at.x-a.x,at.z-a.z)<SHUTTLE.minSpan)return
   const line:Thread={a:point(a),b:point(at),left:SHUTTLE.lineLife,previous:new Map(s.enemies.filter(e=>e.hp>0).map(e=>[e.id,point(e)])),tripped:new Set()}
   q.anchor=null;q.line=line;signal(s,'starLink',at,.9,.42,line)
+  if (s.kit.active === 'antler') line.frost = { id:s.serial, revision:s.kit.revision, spent:false }
 }
 function project(p:V,a:V,b:V):V{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)));return {x:a.x+t*dx,z:a.z+t*dz}}
 export function threadEntry(from:V,to:V,a:V,b:V,r:number){

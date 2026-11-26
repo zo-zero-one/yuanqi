@@ -13,7 +13,7 @@ const effects: Record<HuntItem, [label: string, hint: string]> = {
   antler: ['角扣重击命中', '蓄满命中后绕侧拾角，再点一次主击。'],
 }
 
-export function GearRecap({ rows, openCabinet }: { rows: GearResult[]; openCabinet: () => void }) {
+export function GearRecap({ rows, weaves, openCabinet }: { weaves: number; rows: GearResult[]; openCabinet: () => void }) {
   return <section className="ew-gear-recap" aria-labelledby="ew-recap-title">
     <header><h3 id="ew-recap-title">配装复盘</h3>
       <button type="button" onClick={openCabinet}><Archive size={15}/>前往藏柜<ChevronRight size={14}/></button>
@@ -28,5 +28,6 @@ export function GearRecap({ rows, openCabinet }: { rows: GearResult[]; openCabin
         {count === 0 && worn && <p className="ew-recap-hint">{hint}</p>}
       </li>
     })}</ul> : <p className="ew-recap-empty">此役未佩戴护符或战利品。去藏柜可以标记想找的装备。</p>}
+    {weaves > 0 && <p className="ew-weave-result">星角回步 · 成功追击 <b>{weaves}</b> 次</p>}
   </section>
 }
