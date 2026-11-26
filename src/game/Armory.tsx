@@ -63,8 +63,6 @@ function MoonPlate({id}:{id:ElementId}) {
 export function Armory({current,currentFrame,currentBowSkill,currentWheelSkill,equip,cancel,target,onMark}:{target:HuntTarget;onMark:(id:HuntTarget)=>void;current:ElementId;currentFrame:FrameId;currentBowSkill:BowSkill;currentWheelSkill:WheelSkill;equip:(id:ElementId,frame:FrameId,bow:BowSkill,wheel:WheelSkill)=>void;cancel:()=>void}) {
   const [id,setId]=useState(current), [frame,setFrame]=useState(currentFrame), [bowSkill,setBowSkill]=useState(currentBowSkill), [wheelSkill,setWheelSkill]=useState(currentWheelSkill)
   const cabinets = useRef<HTMLDivElement>(null)
-  const [charms, setCharms] = useState(charmVault.read), [spoils, setSpoils] = useState(spoilsVault.read)
-  const tracking = { target, onMark, owned: spoils.owned, charm: charms.active, trophy: spoils.active }
   function showCabinets() {
     cabinets.current?.focus({ preventScroll: true })
     cabinets.current?.scrollIntoView({ block: 'start' })
@@ -102,8 +100,18 @@ export function Armory({current,currentFrame,currentBowSkill,currentWheelSkill,e
     </dl>
     <div className="ew-forge-actions"><button type="button" onClick={cancel}>取消预览</button><button type="button" className="ew-forge-equip" onClick={()=>equip(id,frame,bowSkill,wheelSkill)}><Anvil size={17}/>{sameWeapon?(sameSkill?'保持装备，返回营地':'装备'+form.skill):'装备'+name}<ArrowRight size={16}/></button></div>
     <div className="ew-forge-cabinets" ref={cabinets} tabIndex={-1} aria-label="猎装藏柜">
-      <BellCabinet {...tracking} cabinet={charms} onWear={id=>setCharms(charmVault.wear(id))}/>
-      <TrophyCabinet {...tracking} cabinet={spoils} onWear={id=>setSpoils(spoilsVault.wear(id))}/>
+      <GearCabinets target={target} onMark={onMark}/>
     </div>
   </div>
+}
+
+export function GearCabinets({ target, onMark, expanded = false }: {
+  target: HuntTarget; onMark: (id: HuntTarget) => void; expanded?: boolean
+}) {
+  const [charms, setCharms] = useState(charmVault.read), [spoils, setSpoils] = useState(spoilsVault.read)
+  const tracking = { target, onMark, owned: spoils.owned, charm: charms.active, trophy: spoils.active }
+  return <>
+    <BellCabinet {...tracking} cabinet={charms} onWear={id=>setCharms(charmVault.wear(id))}/>
+    <TrophyCabinet expanded={expanded} {...tracking} cabinet={spoils} onWear={id=>setSpoils(spoilsVault.wear(id))}/>
+  </>
 }

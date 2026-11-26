@@ -20,7 +20,7 @@ import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cu
 import { interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
 import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
 import { antlerCue, antlerPending, collectAntler, shedAntler } from './antler'
-import { newSpoils, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
+import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
@@ -250,7 +250,7 @@ function advanceShots(s:State,dt:number) {
       if(has(s,'huskheart')&&sh.primary&&sh.flourish==='release'&&sh.wheel!=='back')s.honeyWard=true
       shedAntler(s,sh,e)
       if (sh.antlerShot && sh.primary) {
-        if (sh.touched.length === 1) s.kit.procs++
+        if (sh.touched.length === 1) recordSpoilUse(s.kit, 'antler')
         antlerCue(s, 'antlerHit', e)
       }
       spoilHit(s,sh,e,(v,n)=>hurtEnemy(s,v,n,false,undefined,'heavy'))

@@ -17,7 +17,19 @@ try {
     for (const wheelQ of cart && frame==='wheel' ? ['recall','moonKiln'] as const : ['recall'] as const) {
       const run=(module:typeof now)=>module.createRun(mode,102,element,frame,'unseen','unseen',undefined,bowQ,wheelQ)
       const a=run(old),b=run(now);let checks=0
-      function compare(n:number){const {bowSkill,...prior}=b;const {mirror,mirrorOrder,aidKills,...unchanged}=prior;const equal=kiln?isDeepStrictEqual(a,b):bowSkill==='starRain'&&(plume?isDeepStrictEqual(a,prior):mirror===null&&!mirrorOrder&&aidKills===0&&isDeepStrictEqual(a,unchanged));if(!equal)throw Error(`Diverged: ${route}/${mode}/${frame}/${element}/${bowQ} tick ${n}`);checks++}
+      function compare(n:number) {
+        // The post-hunt recap adds per-item observations. Compare every gameplay field with the old run.
+        const { uses, ...kit } = b.kit
+        const { previouslyWorn: oldBell, ...bell } = b.bell
+        const { previouslyWorn: oldShuttle, ...shuttle } = b.shuttle
+        const comparable = { ...b, kit, bell, shuttle }
+        const { bowSkill, ...prior } = comparable
+        const { mirror, mirrorOrder, aidKills, ...unchanged } = prior
+        const equal = kiln ? isDeepStrictEqual(a, comparable) : bowSkill === 'starRain' && (plume
+          ? isDeepStrictEqual(a, prior) : mirror === null && !mirrorOrder && aidKills === 0 && isDeepStrictEqual(a, unchanged))
+        if (!equal) throw Error(`Diverged: ${route}/${mode}/${frame}/${element}/${bowQ} tick ${n}`)
+        checks++
+      }
       compare(0)
       for(let n=1;n<=18000;n++){
         if(a.phase==='won'||a.phase==='lost')break

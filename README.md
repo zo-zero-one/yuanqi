@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+**结算配装复盘。** 胜利或失利后可看这趟每件装备实际做了什么。星织梭记敌人越线，霜角扣记奖励重击命中。中途换装也能分别看清次数。点「前往藏柜」即可换装或追踪下一件。[计数口径](docs/modules/spoils.md#结算配装复盘)
+
 **追踪下一件猎装。** 营地打开「猎装工坊 → 查看藏柜与寻猎目标」，在未获得的装备旁点「追踪此物」。想用霜角扣配星织梭，就沿雾松岔路的标记走沉星祭坛，找首只织星司。想要蜜壳心甲，巢穴卡会告诉你本次打巢母能拿披扣还是心甲。中途改道，目标会留到下一趟。[岔路与藏柜](docs/modules/fork-ui.md#从猎装工坊追踪下一件装备)
 
 **鹿王首胜 · 霜角扣。** 击败霜冠鹿王，在胜利页选择「装备霜角扣并再出猎」。雾松首波蓄满松手打中敌人，角片会崩落在它身侧。三秒内绕过去拾起，再点一次射击或掷环就能打重击。也可以看清冲锋带，让这枚角化霜。以前赢过鹿王，可直接到猎装工坊佩戴。[12 秒雾松实录](docs/frost-antler.mp4) · [胜利、落角、拾取与命中四帧](docs/frost-antler.webp) · [规则与验收](docs/frost-antler-plan.md)

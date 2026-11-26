@@ -8,10 +8,10 @@ import './trophy-cabinet.css'
 
 export const hunts = ['nest','vault'] as const
 const styles: Record<SpoilId,string> = {plume:'完闪追震',shell:'近身护壳',lens:'横移折射',facetguard:'受创反击',antler:'蓄满落角'}
-export function TrophyCabinet({ cabinet: s, onWear, ...tracking }: HuntMarkProps & {
-  cabinet: ReturnType<typeof spoilsVault.read>; onWear: (id: SpoilId | null) => void
+export function TrophyCabinet({ cabinet: s, onWear, expanded = false, ...tracking }: HuntMarkProps & {
+  expanded?: boolean; cabinet: ReturnType<typeof spoilsVault.read>; onWear: (id: SpoilId | null) => void
 }) {
-  const [initiallyOpen] = useState(() => tracking.target !== null && Object.hasOwn(SPOILS, tracking.target))
+  const [initiallyOpen] = useState(() => expanded || (tracking.target !== null && Object.hasOwn(SPOILS, tracking.target)))
   function card(id: SpoilId, i: number) {
     const item = SPOILS[id], owned = s.owned.includes(id), active = id === s.active
     return <article key={id} data-trophy={id} data-equipped={active}>

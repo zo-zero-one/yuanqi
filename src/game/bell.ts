@@ -2,7 +2,7 @@ import type { Entity, Shot, State, V } from './types'
 
 export type BellLoadout = 'unseen' | 'worn' | 'stored'
 export type BellCue = 'drop' | 'equip' | 'plant' | 'burst'
-export type BellState = { owned:boolean; worn:boolean; floor:(V & {age:number})|null; seed:(V & {left:number; id:number; echo?:boolean})|null; origin:V|null; bursts:number }
+export type BellState = { owned:boolean; worn:boolean; previouslyWorn?:true; floor:(V & {age:number})|null; seed:(V & {left:number; id:number; echo?:boolean})|null; origin:V|null; bursts:number }
 export const BELL = { life:4, radius:3.5, hit:.64, damage:48, collect:2.3, autoRange:9 } as const
 export function newBell(loadout:BellLoadout):BellState {
   return {owned:loadout==='worn'||loadout==='stored',worn:loadout==='worn',floor:null,seed:null,origin:null,bursts:0}

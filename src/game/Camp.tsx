@@ -7,7 +7,7 @@ import { muteSound, sound, unlockSound } from './sound'
 import { FORM_RULES, skillFor, weaponName } from './forms'
 import { KILN } from './kiln'
 import { BELL } from './bell'
-import { Armory } from './Armory'
+import { Armory, GearCabinets } from './Armory'
 import { spoilsVault, SPOILS_KEY } from './spoilsVault'
 import { HuntProfile, hunts } from './TrophyCabinet'
 import { FORKS, routeStage } from './routes'
@@ -40,7 +40,7 @@ const controls = (frame:FrameId,tech:ReturnType<typeof skillFor>,kiln:boolean) =
   ['借敌招','战场机关','雾松：闪避穿过爆萤花，或引棘铃蛾的粉环扫过花心。祭坛：震荡敲响折星棱镜，或引织星司的十字裁线穿过它。每波可用一次，只伤敌人。'],
   ['Esc','暂停','调整节奏或返回营地。离开页面将自动暂停。'],
 ]
-type Panel = null | 'guide' | 'journal' | 'mode' | 'atlas' | 'forge' | SpoilRoute | number
+type Panel = null | 'guide' | 'journal' | 'mode' | 'atlas' | 'forge' | 'cabinet' | SpoilRoute | number
 function Sigil({small=false}:{small?:boolean}) {return <svg className={small?'ew-sigil small':'ew-sigil'} viewBox="0 0 58 62" fill="none" aria-hidden="true"><path d="M29 3 23 15l2 11L12 18 4 6l3 18 12 11-16-5 9 13 12 6 5 11 5-11 12-6 9-13-16 5 12-11 3-18-8 12-13 8 2-11z" fill="currentColor"/><path d="m29 31-6 8 6 13 6-13z" fill="#172022"/><path d="m29 34-3 6 3 6 3-6z" fill="#ee7650"/></svg>}
 function Eyebrow({children}:{children:React.ReactNode}){return <div className="ew-eyebrow"><i/>{children}</div>}
 const modeTitle=(m:Mode)=>m==='hunt'?'标准狩猎':'梦魇狩猎'
@@ -90,7 +90,7 @@ export default function Camp() {
     return fresh
   }
   async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
-  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play target={target} onFound={found} mode={mode} element={element} frame={frame} bowSkill={bowSkill} wheelSkill={wheelSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={()=>setPlay(false)}/></Suspense>
+  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play target={target} onFound={found} mode={mode} element={element} frame={frame} bowSkill={bowSkill} wheelSkill={wheelSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={destination=>{setPlay(false);setPanel(destination ?? null)}}/></Suspense>
   const region=typeof panel==='number'?locations[panel]:null
   return <div className="ew-camp">
     <header className="ew-head"><div className="ew-wrap ew-head-inner"><button type="button" className="ew-brand" onClick={()=>open(null)} aria-label="逐烬，返回营地"><Sigil/><span><b>逐烬</b><small>EMBERWARD</small></span></button>
@@ -108,6 +108,7 @@ export default function Camp() {
     <footer className="ew-foot"><div className="ew-wrap"><span><span className="ew-foot-glyph">✧</span> 逐烬 <i/> EMBERWARD</span><span><i className="ew-dot"/> 本地存档 <b>·</b> V 1.2</span></div></footer>
     {notice&&<div role="status" className="ew-notice">{notice}</div>}
     <dialog ref={dialog} className="ew-dialog" onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null)}} aria-labelledby="ew-dialog-title"><div className={'ew-sheet '+(region?'region':'')}><button onClick={()=>open(null)} className="ew-close" aria-label="关闭"><X size={19}/></button>
+      {panel==='cabinet'&&<><div className="ew-armory"><h2 id="ew-dialog-title">猎装藏柜</h2><GearCabinets expanded target={target} onMark={mark}/></div><button type="button" className="ew-link-btn" onClick={()=>open(null)}><Tent size={16}/>返回营地</button></>}
       {panel==='forge'&&<Armory target={target} onMark={mark} current={element} currentFrame={frame} currentBowSkill={bowSkill} currentWheelSkill={wheelSkill} equip={equip} cancel={()=>open(null)}/>}
       {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>雾松清场后先选去向，再领遗物。经典祭坛追星织梭，两座领地各有两件永久装备。密室可额外接受「碎镜围猎」：领主战近台震荡可拆镜，也可诱双轨压碎镜面、走中缝蓄力反击。普通密室掉落相同，最终都挑战霜冠鹿王。</div><div className="ew-control-list">{controls(frame,tech,kiln).map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：左侧摇杆移动。点按「{frame==='bow'?'射击':'掷环'}」打三拍，长按蓄满后松手打出重击。轻点「武技」发动{tech.skill}；{kiln?'看到「回收」再点同一按钮引月，不点则自动合炉。有炉时优先收轮，无炉时才用「反击」。':'完美闪避后，同一按钮变为「反击」。'}猎印蓄满后轻点释放终式。</small></>:<div className="ew-relics">{Object.values(RELICS).map(r=>{const Icon=({split:Footprints,pierce:Crosshair,rapid:Wind,nova:Flame,dash:Compass,heart:Shield})[r.icon];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}
       {panel==='journal'&&<><Eyebrow>EXPEDITION LOG</Eyebrow><h2 id="ew-dialog-title">远征记录</h2><div className="ew-stats">{[[Flag,'出征',book.runs],[Trophy,'胜利',book.wins],[Clock3,'最快通关',book.fastest?duration(book.fastest):'—']].map(([I,label,value])=>{const Icon=I as typeof Flag;return <div key={String(label)}><Icon/><strong>{String(value)}</strong><small>{String(label)}</small></div>})}</div>{!book.entries.length?<div className="ew-empty"><History/><h3>第一页，留给你的远征。</h3><p>完成一次狩猎后，胜负、用时和战果会记在这里。</p><button className="ew-link-btn" onClick={start}>踏入雾松哨境 <ArrowRight size={16}/></button></div>:<div className="ew-log">{book.entries.map((r,i)=><div key={r.date+'-'+i}><span className={r.won?'won':'lost'}>{r.won?<Trophy size={16}/>:<Flag size={16}/>}</span><span><strong>{r.won?'狩猎成功':'远征失利'} · {routeStage(r.stage,r.hunt?.route).name}</strong><small>{new Date(r.date).toLocaleDateString('zh-CN')}　{modeTitle(r.mode)}</small><small className="ew-journal-kit">{entryWeapon(r)}{r.hunt&&` · ${huntLabel(r.hunt)}`}{r.mastery&&` · 反应 ${r.mastery.procs} / 点灯 ${r.mastery.beacons} / 破盾 ${r.mastery.breaks}`}{r.arts!==undefined&&` / 终式 ${r.arts}`}</small></span><span>{r.kills} 击败<br/><small>{duration(r.time)}</small></span></div>)}</div>}</>}

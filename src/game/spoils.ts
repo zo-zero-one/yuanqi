@@ -20,6 +20,7 @@ export type SpoilsSave = { owned: SpoilId[]; active: SpoilId | null; clears: Rec
 export type SpoilsState = SpoilsSave & {
   serial: number; last: SpoilId | null; award: { route: SpoilRoute; newlyGranted: SpoilId | null } | null
   antler?: AntlerState
+  uses: Partial<Record<SpoilId, number>>
   procs: number; ready: number; revision: number
 }
 type Battle = Pick<State, 'kit' | 'player' | 'enemies' | 'phase' | 'serial' | 'drops' | 'relics' | 'fx'>
@@ -38,12 +39,20 @@ export function copySpoils(v: unknown): SpoilsSave {
     clears: { nest: v.clears.nest, vault: v.clears.vault } }
 }
 export function newSpoils(snapshot?: SpoilsSave): SpoilsState {
-  return { ...copySpoils(snapshot), serial: 0, last: null, award: null, procs: 0, ready: 0, revision: 0 }
+  const saved = copySpoils(snapshot)
+  return { ...saved, uses: saved.active ? { [saved.active]: 0 } : {}, serial: 0, last: null, award: null, procs: 0, ready: 0, revision: 0 }
+}
+export function recordSpoilUse(kit: SpoilsState, id: SpoilId) {
+  kit.uses[id] = (kit.uses[id] ?? 0) + 1
+  kit.procs++
 }
 export function clearSpoilTemps(s: Battle) { delete s.kit.antler; s.kit.ready = 0; s.kit.revision++ }
 export function wearSpoil(s: Battle, id: SpoilId | null): boolean {
   if ((s.phase !== 'fight' && s.phase !== 'reward') || (id !== null && !s.kit.owned.includes(id))) return false
-  if (s.kit.active !== id) { clearSpoilTemps(s); s.kit.active = id }
+  if (s.kit.active !== id) {
+    clearSpoilTemps(s); s.kit.active = id
+    if (id) s.kit.uses[id] ??= 0
+  }
   return true
 }
 export function awardSpoil(s: Battle, route: SpoilRoute): void {
@@ -101,14 +110,14 @@ export function spoilNova(s: Battle, hit: Hit) {
     if (d > outer + e.radius || (id === 'plume' && d < base + e.radius)) continue
     landed = true; hit(e, SPOIL_RULES[id].damage)
   }
-  if (landed) k.procs++
+  if (landed) recordSpoilUse(k, id)
 }
 export function spoilHurt(s: Battle, amount: number): number {
   const k = s.kit, p = s.player
   if (s.phase !== 'fight' || p.invul > 0 || p.dash > 0 || !(amount > 0) || !Number.isFinite(amount)) return amount
   if (k.active === 'facetguard') k.ready = SPOIL_RULES.facetguard.life
   if (k.active !== 'shell' || k.ready <= 0) return amount
-  k.ready = 0; k.procs++; cue(s, 'shell', p, 1.55)
+  k.ready = 0; recordSpoilUse(k, 'shell'); cue(s, 'shell', p, 1.55)
   return amount - Math.min(amount * SPOIL_RULES.shell.ratio, SPOIL_RULES.shell.cap)
 }
 const fullRelease = (sh: Shot) => sh.primary && !sh.hostile && sh.wheel !== 'back' && sh.flourish === 'release'
@@ -129,6 +138,6 @@ export function spoilHit(s: Battle, sh: LensShot, e: Entity, hit: Hit) {
   }
   if (!next) return
   const to = { x: next.x, z: next.z }
-  s.kit.procs++; cue(s, 'lens', e, .45, { to, reach: best, angle: Math.atan2(to.x - e.x, to.z - e.z) })
+  recordSpoilUse(s.kit, 'lens'); cue(s, 'lens', e, .45, { to, reach: best, angle: Math.atan2(to.x - e.x, to.z - e.z) })
   hit(next, SPOIL_RULES.lens.damage)
 }

@@ -6,12 +6,14 @@ export type ShuttleCue = 'shuttleDrop' | 'shuttleFind' | 'starPin' | 'starLink' 
 export const SHUTTLE = { collect:2.3, pinLife:7, lineLife:6, minSpan:1.4, width:.16, damage:52 } as const
 const point = (p:V):V => ({x:p.x,z:p.z})
 type Thread = {a:V;b:V;left:number;previous:Map<number,V>;tripped:Set<number>;knot?:V}
-export type ShuttleState = {owned:boolean;worn:boolean;floor:(V & {age:number})|null;anchor:(V & {left:number})|null;line:Thread|null;crossings:number;revision:number}
+export type ShuttleState = {owned:boolean;worn:boolean; previouslyWorn?:true;floor:(V & {age:number})|null;anchor:(V & {left:number})|null;line:Thread|null;crossings:number;revision:number}
 export function newShuttle(load:BellLoadout):ShuttleState {return {owned:load!=='unseen',worn:load==='worn',floor:null,anchor:null,line:null,crossings:0,revision:0}}
 export function clearThread(s:State){s.shuttle.anchor=null;s.shuttle.line=null}
 export function wearCharm(s:State,id:CharmId|null){
   if((s.phase!=='fight'&&s.phase!=='reward')||(id&&!s[id].owned))return false
   if(s.bell.worn===(id==='bell')&&s.shuttle.worn===(id==='shuttle'))return true
+  if (s.bell.worn) s.bell.previouslyWorn = true
+  if (s.shuttle.worn) s.shuttle.previouslyWorn = true
   s.bell.worn=id==='bell';s.shuttle.worn=id==='shuttle';s.bell.seed=s.bell.origin=null;clearThread(s);s.shuttle.revision++;return true
 }
 function signal(s:State,shuttleCue:ShuttleCue,at:V,size:number,life:number,line?:Thread){
