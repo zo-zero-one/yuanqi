@@ -15,7 +15,7 @@ CART = """() => {
 }"""
 
 
-def run_case(ctx, case, shots, errors):
+def run_case(ctx, case, shots, frames, errors):
     page = load(ctx, errors)
     touch = case == 'wheel'
     def click(node):
@@ -30,12 +30,18 @@ def run_case(ctx, case, shots, errors):
         click(page.get_by_role('button',name='猎装工坊'))
         click(page.locator('[data-frame-choice=wheel]'))
         click(page.locator('.ew-forge-equip'))
+    if touch and page.get_by_role('button',name='关闭声音').count():
+        click(page.get_by_role('button',name='关闭声音'))
     before = archive(page).get('clears',{}).get('nest',0)
     page.evaluate(RNG,1026550180)
     click(page.get_by_role('button',name='开始远征'))
     page.locator('[data-screen=fight]').wait_for()
     page.evaluate(CLOCK)
     c = Controls(page,ctx,touch)
+    clip_count = 0
+    tail_frames = 0
+    clip = frames/case if frames else None
+    if clip: clip.mkdir(parents=True,exist_ok=True)
     claims = 0
     x,z,t = 0.,2.,0.
     visiting = 0
@@ -44,6 +50,8 @@ def run_case(ctx, case, shots, errors):
     paused = False
     seen = set()
     result = None
+    locks = set()
+    min_shell = 2
 
     for turn in range(1600):
         h = page.evaluate(HUD)
@@ -69,6 +77,8 @@ def run_case(ctx, case, shots, errors):
                 preferred = cards.filter(has_text='双生箭羽').or_(cards.filter(has_text='燧火机簧')).or_(cards.filter(has_text='贯星弩芯'))
             else:
                 assert claims == 1 and archive(page)['clears']['nest']==before+1
+                award=page.locator('.ew-fork-award').last.inner_text()
+                assert ['蜕羽披扣','蜜壳心甲','额外 3 余烬'][min(before,2)] in award,award
                 if case != 'cancel':
                     assert result and page.locator('.ew-fork-award').filter(has_text='护送萤车').count()==1
                 preferred = cards.filter(has_text='蜜囊')
@@ -96,9 +106,7 @@ def run_case(ctx, case, shots, errors):
             moving = data['moving']=='true'
             fire = case in ('bow','wheel','late')
             skills = ['nova'] if fire else []
-            if case=='late':
-                dx,dz= (1 if x<8 else 0),(1 if z<5 else 0)
-            elif case=='broken':
+            if case in ('late','broken'):
                 dx,dz= (1 if x<8 else 0),(1 if z<5 else 0)
             elif not moving:
                 direction=data['label'].split(' · ')[-1].split()[0]
@@ -119,6 +127,15 @@ def run_case(ctx, case, shots, errors):
                 assert frozen==page.evaluate(CART)
                 click(page.get_by_role('button',name='继续狩猎'))
                 paused=True
+            aim=page.locator('[data-cart-target]').get_attribute('data-cart-target') if h['tell']=='swoop' and page.locator('[data-cart-target]').count() else None
+            min_shell=min(min_shell,int(data['shell']))
+            defense=data.get('defense')
+            if defense and defense not in seen:
+                seen.add(defense);shot(defense)
+            if aim and aim not in locks:
+                locks.add(aim);shot('lock-'+aim)
+            if touch and detached and not moving and 'away' not in seen:
+                seen.add('away');shot('away')
             if h['tell']=='swoop' and 'lock' not in seen:
                 seen.add('lock');shot('lock')
             if int(data['shell'])==1 and 'impact' not in seen:
@@ -128,12 +145,18 @@ def run_case(ctx, case, shots, errors):
         elif data:
             if not result:
                 result=data['cart'];shot(result)
-                print(case,result,visiting,seen,flush=True)
+                tail_frames=8
+                print(case,result,visiting,seen,'targets',locks,'shell',min_shell,flush=True)
         if h['area']=='棘羽巢穴' and h['wave']==1 and case in ('bow','wheel'):
             # Approach the trailhead while clearing the first wave.
             if t>1.8:
                 dx=(1 if -3>x else -1) if abs(-3-x)>.3 else 0
                 dz=(1 if 2>z else -1) if abs(2-z)>.3 else 0
+        if clip and data and (not result or tail_frames>0):
+            n=6
+            page.screenshot(path=str(clip/f'{clip_count:04}.jpg'),type='jpeg',quality=92)
+            clip_count+=1
+            if result: tail_frames-=1
         c.play(dx,dz,fire,skills)
         c.tick(n)
         page.wait_for_timeout(2)
@@ -144,13 +167,16 @@ def run_case(ctx, case, shots, errors):
     assert h['phase']=='won' and claims==2, (case,h,result)
     expected={'cancel':None,'bow':'delivered','wheel':'delivered','late':'late','broken':'broken'}[case]
     assert result==expected, (case,result,visiting,seen)
-    if touch: assert detached and resumed, (case,detached,resumed)
+    if touch: assert detached and resumed and 'hunter' in locks and 'miss' in seen, (case,detached,resumed,locks,seen)
+    if case=='bow': assert 'intercept' in seen
     click(page.get_by_role('button',name='返回营地'))
     page.reload()
     book=archive(page)
     assert book['clears']['nest']==before+1
     assert 'plume' in book['owned']
     if before>=1: assert 'shell' in book['owned']
+    log=page.evaluate("JSON.parse(localStorage.getItem('emberward.log.v1')).entries")
+    assert len(log)==before+1 and log[0]['won']
     assert not errors,errors
     page.close()
     print('PASS',case,result,'claims',claims,'nest victories',before+1,flush=True)
@@ -158,12 +184,13 @@ def run_case(ctx, case, shots, errors):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--cases',nargs='+',choices=['cancel','bow','wheel','broken','late'],default=['cancel','bow','broken','late','wheel'])
+    parser.add_argument('--cases',nargs='+',choices=['cancel','bow','wheel','broken','late'],default=['bow','broken','late','cancel','wheel'])
     parser.add_argument('--shots',type=Path)
+    parser.add_argument('--frames',type=Path,help='Capture the escort wave at 10 game frames per second')
     args=parser.parse_args()
     with sync_playwright() as pw:
         with pw.chromium.launch(args=['--enable-unsafe-swiftshader']) as browser:
             desktop=browser.new_context(viewport={'width':1040,'height':680},locale='zh-CN')
             mobile=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,locale='zh-CN',reduced_motion='reduce')
             for case in args.cases:
-                run_case(mobile if case=='wheel' else desktop,case,args.shots,[])
+                run_case(mobile if case=='wheel' else desktop,case,args.shots,args.frames,[])

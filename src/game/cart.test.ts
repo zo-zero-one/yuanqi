@@ -77,6 +77,7 @@ test('physical lane contact chips once, a miss stays silent, player invulnerabil
     s.warnings=[swoop(skate.id,c.x+2*dt+gap,c.z-2)]
     step(s,blankInput(),dt)
     expect(c.shell).toBe(contact?1:2)
+    expect(c.defense?.kind ?? 'none').toBe(contact?'none':'miss')
     expect(s.fx.filter(f=>f.cartCue==='waxCrack')).toHaveLength(contact?1:0)
     step(s,blankInput(),dt);expect(c.shell).toBe(contact?1:2)
   }
@@ -103,6 +104,7 @@ test('interrupting the owner before impact, a dead owner, and a paused clock all
     if(action==='dead')e.hp=0
     step(s,{...blankInput(),nova:action==='interrupt'},action==='pause'?0:dt)
     expect(c.shell).toBe(2)
+    expect(c.defense?.kind ?? 'none').toBe(action==='interrupt'?'intercept':'none')
     expect(s.fx.some(f=>f.cartCue)).toBe(false)
     expect(s.warnings.length).toBe(action==='pause'?1:0)
   }

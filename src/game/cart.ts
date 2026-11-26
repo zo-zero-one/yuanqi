@@ -8,7 +8,12 @@ export const CART_PATH = [{ x: -3, z: 2 }, { x: 1, z: 2 }, { x: 1, z: -2 }] as c
 const legLength = 4
 export const CART_LENGTH = legLength * 2
 export type CartResult = 'delivered' | 'broken' | 'late'
-export type Cart = V & { distance: number; moving: boolean; shell: number }
+export type Cart = V & {
+  distance: number
+  moving: boolean
+  shell: number
+  defense?: { kind:'intercept' | 'miss'; at:number }
+}
 
 export function cartPosition(distance: number): V {
   const leg = distance < legLength ? 0 : 1
@@ -43,9 +48,21 @@ function signalCart(s: State, c: Cart, cartCue: CartCue, angle: number) {
     life:cartCue==='fireflyHatch'?1.05:.74, size:CART_HIT_RADIUS, x:c.x, z:c.z })
 }
 
+export function interceptCartDive(s:State, owner:number) {
+  const c=s.cart
+  if (!c || s.cartOrder!=='active') return
+  const incoming=s.warnings.find(w=>w.owner===owner && w.pattern==='swoop' && w.time>0 && touchesRail(w,c,CART_HIT_RADIUS))
+  if (incoming) c.defense={kind:'intercept',at:s.elapsed}
+}
+
 export function strikeCart(s: State, w: Warning) {
   const c=s.cart
-  if (!c || s.phase!=='fight' || s.cartOrder!=='active' || !touchesRail(w,c,CART_HIT_RADIUS)) return
+  if (!c || s.phase!=='fight' || s.cartOrder!=='active') return
+  if (!touchesRail(w,c,CART_HIT_RADIUS)) {
+    if (touchesRail(w,c,CART_HIT_RADIUS+.9)) c.defense={kind:'miss',at:s.elapsed}
+    return
+  }
+  delete c.defense
   c.shell--
   if (!c.shell) {
     c.moving=false

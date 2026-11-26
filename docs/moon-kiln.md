@@ -32,6 +32,6 @@
 - `bun run check`、生产构建及四个 WebGL 开关全部启用的测试 **184/184** 通过（含原生 WebGL2／Web Audio、危险预警优先级、真实命中与静音）。旧版生产包输入用例（环刃回潮、星雨、回翎）在新构建复跑通过。`--kiln` 对照 `5e06864` 的 72 次旧配装远征、177,223 个固定步，完整状态一致；另与 `b475f87` 比对 48 局／118,984 步。
 - 复现：`python scripts/browser_kiln.py --expedition`；`python scripts/browser_kiln_book.py --shots <目录> --frames <目录>`；`bun scripts/compare_mirror_baseline.ts --kiln`。真人偏好和实体手机帧率未测，不能从脚本推断。
 
-## 下一片：棘羽巢穴可选委托「护送萤车」（规划，未实现）
+## 后续交付 · 棘羽巢穴可选委托「护送萤车」
 
-巢穴第二波将试做一段可选护送，验证贴车推进、离车引敌两种操作。2026-11-26 的实施顺序与验收表已单列。[护送萤车计划](firefly-cart-plan.md)
+巢穴第二波已有可选护送，实际操作和本次验收见独立记录。[护送萤车计划](firefly-cart-plan.md)
