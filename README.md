@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+下一版规划围绕鹿王首胜后的第二局展开。玩家能否为试用「霜角扣」主动再进雾松，将用首胜后的自由试玩观察。[霜角扣玩法提案与验收计划](docs/frost-antler-plan.md)
+
 **巢穴新委托 · 护送萤车。** 雾松清场后选「棘羽巢穴」，勾选护送再领遗物。第二波开始，走到蜜蜡车边就能推车。看到掠翅压低翅尖时，可以贴车截击，也可以抢到车外侧引走俯冲，再沿车辙回来。车壳能挨一次撞击，第二次会破裂。要在这一波清场前把萤卵送进石巢，送达时会有幼萤从车上飞起。[14.3 秒无声实录](docs/firefly-cart.mp4) · [四个战斗时刻](docs/firefly-cart.webp) · [规则与生产包验收](docs/firefly-cart-plan.md)
 
 **环刃新武技 · 悬月铸轮：** 在猎装工坊选「镜月环刃 → 悬月铸轮」并确认。首按 Q 把月炉送到兽群前；横移再按 Q，月刃沿炉心切回你现在的位置。不急着收，炉缘两拍后会在原地合拢。一刀截住两个敌人可刷新闪避；两拍都擦中、再用炉心打中敌人可刷新震荡。两项每局各领一次，暂停可查。[玩法与实测记录](docs/moon-kiln.md)。
