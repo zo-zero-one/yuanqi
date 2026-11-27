@@ -20,7 +20,7 @@ import { BROODS, frontierCast, inCross } from './frontier'
 import { borrowCast, brushBloom, landmarkFor, strikePrism, tickLandmark } from './landmarks'
 import { bellAim, burstBell, collectBell, dropBell, entryTime, newBell, plantBell, seedContact, tickBell, type BellLoadout } from './bell'
 
-import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread } from './shuttle'
+import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread, wearCharm, type CharmId } from './shuttle'
 
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
 import { landRoostDive, interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
@@ -38,16 +38,16 @@ import { exposedCaster, holdingFormation } from './shieldEscort'
 import { MIST, bellPartner, collectMistFind, hasMistFinds, markMistTarget, offerMistUpgrade, settleBell } from './mistRelics'
 import { selectRail } from './prismOrder'
 
-type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
+type Relic = { charm?:CharmId; name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
   twinBell:{name:'双生铃',en:'TWIN BELLS',desc:`雾松首波后拾取。主击先后命中两个活敌即可连铃。随后打伤其中一只，另一只受到其实收伤害的 ${MIST.echo*100}%。`,icon:'split'},
   rendNail:{name:'裂甲钉',en:'RENDING NAIL',desc:`雾松首波后拾取。普通主箭或去程主轮在每个敌人身上最多留三枚钉。武技命中时一次拔出，每钉追加 ${MIST.nailDamage} 伤害。`,icon:'pierce'},
   bellRelay:{name:'续响铃舌',en:'RELAY CLAPPER',desc:`强化双生铃。一端倒下时，将铃线接到倒地点 ${MIST.relayRange} 米内最近的另一只活敌，保留仍在战斗的一端。`,icon:'split'},
   nailBreak:{name:'断咏钉头',en:'SPELLBREAKER',desc:'强化裂甲钉。武技一次拔出三枚钉时，打断普通敌人正在准备的招式。对精英和首领仍造成拔钉伤害。',icon:'pierce'},
   prismClasp:{name:'折星扣',en:'PRISM CLASP',desc:`转棱截阵成功后可选。震荡打断起手后 ${CLASP.window} 秒内，蓄满松手的主箭或去程环刃命中原敌，本次震荡冷却缩短 ${CLASP.refund} 秒。每次震荡限一次。`,icon:'nova'},
-  resound:{name:'复鸣',en:'AFTERCHIME',desc:'穿种引爆后留下第二枚萤种；再以主击穿过可引爆一次。不会连生。需佩棘羽铃。',icon:'split'},
+  resound:{charm:'bell',name:'复鸣',en:'AFTERCHIME',desc:'穿种引爆后留下第二枚萤种；再以主击穿过可引爆一次。不会连生。需佩棘羽铃。',icon:'split'},
   huskheart:{name:'蜜囊',en:'HONEYCOMB',desc:'入手时获得一层蜜壳；蓄满松手的主击命中也能补壳。下一次实际受伤最多减免 10 点，不叠层。',icon:'heart'},
-  reweave:{name:'续织',en:'STAR KNOT',desc:'星线首次被敌人越过时记下交点。线自然消散后，交点成为下一条线的第一个钉点。需佩星织梭。',icon:'pierce'},
+  reweave:{charm:'shuttle',name:'续织',en:'STAR KNOT',desc:'星线首次被敌人越过时记下交点。线自然消散后，交点成为下一条线的第一个钉点。需佩星织梭。',icon:'pierce'},
   mirrorstep:{name:'镜步',en:'MIRRORSTEP',desc:'完美闪避时使武技冷却归零。可以先打出烬返主击，再施放普通武技。',icon:'dash'},
   twin: { name: '双生箭羽', en: 'TWIN FLETCHING', desc: '出手时向两侧各射出一箭。贴近同一敌人，可让侧箭与主击一同命中。', icon: 'split' },
   thread: { name: '贯星弩芯', en: 'STARTHREADER', desc: '武器直击伤害提高 25%，出手时可多贯穿一个目标。', icon: 'pierce' },
@@ -504,7 +504,11 @@ function clear(s:State) {
     const order=s.prismOrder
     if(s.stage===1 && s.route==='classic' && order?.phase==='fired' && (order.wolves>=2 || order.interrupted))
       s.choices.push('prismClasp')
-    while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
+    const drawBasic=()=>available.splice(Math.floor(random(s)*available.length),1)[0]
+    while(s.choices.length<3)s.choices.push(drawBasic())
+    // Draw the usual third card first, then replace an unusable specialty in its own slot.
+    const charm=RELICS[s.choices[0]].charm
+    if(charm && !s[charm].owned)s.choices[0]=drawBasic()
     offerMistUpgrade(s)
   }
 }
@@ -518,6 +522,9 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
     mooringOrder=!!destination.moorings
   }
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
+  const required=RELICS[k]?.charm
+  const switchedCharm=required && !s[required].worn ? required : undefined
+  if(required && !wearCharm(s,required))return
   if (typeof destination==='object') {
     if (s.stage===0 && destination.style && Object.hasOwn(LINK_STYLES,destination.style))
       s.link={style:destination.style,uses:0}
@@ -542,6 +549,7 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
   if(k==='fox')p.dashMax=FOXSTEP.cooldown
   p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
   s.stage++;clearThread(s);s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;const next=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage];s.waves=next.length;s.stageTotal=next.reduce((a,w)=>a+w.length,0)+(s.stage===1&&s.mirrorOrder?1:0);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
+  return {switchedCharm}
 }
 export function step(s:State,i:Input,dt:number) {
   if(s.phase!=='fight'||!(dt>0))return;dt=Math.min(dt,.05)

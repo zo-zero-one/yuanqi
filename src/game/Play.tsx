@@ -12,7 +12,7 @@ import { blankInput, FIXED_STEP as fixed, STAGES, type BowSkill, type WheelSkill
 import { FieldNotes, LoadoutStrip, fieldSnapshot, encounterTip, heading } from './FieldHud'
 import { ARMAMENTS } from './arsenal'
 import { CharmNote, CharmPickup, CharmStrip, bellSnapshot, shuttleSnapshot } from './BellHud'
-import { CharmMenu } from './CharmDetails'
+import { charms, CharmMenu } from './CharmDetails'
 import { charmVault, loadoutOf, type CharmId } from './charmVault'
 import { wearCharm } from './shuttle'
 import { FinalePrize, TrophyMenu, TrophyStrip } from './TrophyCabinet'
@@ -262,8 +262,10 @@ class PlayLoop {
   choose(id: string) {
     if (this.gone || this.screen !== 'reward' || !this.run.choices.includes(id)) return
     const commissions = {classic:'prism',vault:'mirrors',nest:'cart'} as const
-    chooseRelic(this.run,id,{route:this.destination,commission:this.contract?commissions[this.destination]:undefined,
+    const claimed=chooseRelic(this.run,id,{route:this.destination,commission:this.contract?commissions[this.destination]:undefined,
       style:this.style,finish:this.linkFinish,ferry:this.ferry,moorings:this.mooringOrder})
+    if(!claimed)return
+    if(claimed.switchedCharm)charmVault.wear(claimed.switchedCharm)
     sound('select'); this.introUntil = this.run.elapsed + 2.6
     this.hookHitUntil = this.whistleTurnUntil = 0
     this.perfectUntil = this.hurtUntil = this.lootUntil = this.reactionUntil = this.formUntil = this.kilnUntil = this.pickupUntil = this.bellBurstUntil = 0; this.clear()
@@ -466,10 +468,16 @@ function LevelReward({growth,frame,skill}:{growth:ReturnType<typeof levelPreview
   </section>
 }
 
-function RewardCard({choice,frame,index,onChoose}:{
-  choice:Hud['choices'][number]; frame:FrameId; index:number; onChoose:(id:string)=>void
+function RewardCard({choice,frame,index,activeCharm,onChoose}:{
+  choice:Hud['choices'][number]; frame:FrameId; index:number; activeCharm?:CharmId|null; onChoose:(id:string)=>void
 }) {
   const {id,preview}=choice, relic=RELICS[id]
+  let claim='携行此物'
+  if(activeCharm!==undefined){
+    if(relic.charm && activeCharm!==relic.charm){
+      claim=(activeCharm?'换佩':'佩戴')+charms[relic.charm].name+'并领取'
+    }else claim=activeCharm?'保留'+charms[activeCharm].name+'并领取':'护符槽留空 · 领取'
+  }
   return <button type="button" onClick={()=>onChoose(id)} className="ew-field-card">
     <span className="ew-field-card-top"><RelicIcon id={id}/><kbd>0{index+1}</kbd></span>
     <strong>{relic.name}</strong><small>{relic.en}</small>
@@ -500,7 +508,7 @@ function RewardCard({choice,frame,index,onChoose}:{
         <small>其中换区补给 +{preview.supply}</small>
       </span>}
     </p>
-    <span className="ew-field-card-claim">携行此物 <ArrowRight/></span>
+    <span className="ew-field-card-claim" data-finale-loadout={activeCharm!==undefined || undefined}>{claim} <ArrowRight/></span>
   </button>
 }
 function Meter({ value, max, name }: { value: number; max: number; name: string }) {
@@ -551,6 +559,7 @@ function PlayRun({ bankedEmbers, trainingFocus, target, onFound, mode, element, 
   const result = screen === 'won' || screen === 'lost'
   const leave = () => { sound('click'); onExit() }, again = () => { sound('select'); retry() }, pause = () => { sound('click'); engine.current?.togglePause() }
   const pickup = h?.pickup && <CharmPickup id={h.pickup} tracked={h.completed===h.pickup} worn={h[h.pickup].worn} sessionOnly={charmVault.sessionOnly()} screen={h.screen}/>
+  const finaleCharm=h?.stage===1 && h.route!=='classic' ? (h.bell.worn?'bell':h.shuttle.worn?'shuttle':null) : undefined
   const charmMenu = h && (screen === 'pause' || screen === 'reward') && <><CharmMenu bell={h.bell} shuttle={h.shuttle} tryOn={id => engine.current?.tryCharm(id)}/><TrophyMenu owned={h.owned} active={h.active} wear={id=>engine.current?.tryTrophy(id)}/></>
   return <section ref={root} className="ew-play" tabIndex={-1} data-screen={screen ?? 'loading'} data-element={element} data-frame={frame} data-bow-skill={runBowSkill} data-wheel-skill={frame==='wheel'?runWheelSkill:undefined} aria-label="逐烬 · 狩猎战场">
     <div className="ew-world" ref={host}/><div className="ew-vignette" aria-hidden="true"/>
@@ -595,7 +604,7 @@ function PlayRun({ bankedEmbers, trainingFocus, target, onFound, mode, element, 
         {h.stage===0 ? <StyleChoice value={h.pendingStyle} focus={h.focus} onPick={id=>engine.current?.selectStyle(id)}/> :
           h.link && <FinishChoice value={h.pendingFinish} style={h.link.style} onPick={id=>engine.current?.selectLinkFinish(id)}/>}
         <div className="ew-field-cards">{h.choices.map((choice,index)=>
-          <RewardCard key={choice.id} choice={choice} frame={frame} index={index} onChoose={id=>engine.current?.choose(id)}/>
+          <RewardCard key={choice.id} choice={choice} frame={frame} index={index} activeCharm={finaleCharm} onChoose={id=>engine.current?.choose(id)}/>
         )}</div></> : screen === 'pause' ? <><div className="ew-overline"><Pause/> HUNT SUSPENDED</div><h2 id="ew-field-dialog-title">狩猎暂停</h2><p className="ew-lede">{stage.name} · 第 {h.wave} / {h.waves} 波　｜　已历 {h.time}</p>{h.kiln.book&&<KilnBookPanel book={h.kiln.book}/>}{charmMenu}{h.link && <LinkRecap link={h.link} focus={h.focus} detail/>}<p className="ew-field-tip"><b>{weaponName(frame,element)} · {tech.skill}</b>　{tech.skillHint}<br/><b>元素</b>　{ARMAMENTS[h.field.element].action}<br/><b>终式 · {ARTS[element].name}</b>　{ARTS[element].hint}<br/>{h.ferry?'渡火鸦伏翼时横移，双爪抓木时反击；单爪点地会再掠一次。':encounterTip}{h.active==='antler' && h.shuttle.worn && <><br/><b>星角回步</b>　{FROST_WEAVE_HINT}</>}{h.field.cart&&<><br/><b>护送萤车</b>　第二波结束前，靠近蜜蜡车送卵入巢。送达后，巢母战东侧会有幼萤。引掠翅穿群再横移，可让它落地失衡一次。</>}{h.contract&&<><br/><b>碎镜围猎</b>　近台震荡可拆镜。或诱双轨一侧压上镜面，沿中缝走开，仪主失衡时蓄力反击。掉落不变。</>}{h.stage===1&&h.route!=='classic'&&<><br/><b>{FORKS[h.route].boss}</b>　{FORKS[h.route].line}</>}{h.stage!==2&&<><br/><b>借敌招</b>　{h.stage===0||h.route==='nest'?'让粉环扫过爆萤花，或自己闪避穿花，花只炸敌人。':h.field.prism?'西座定横轨，东座定斜轨。选好后在棱镜附近震荡放轨，本波只可放一次。':'让十字裁线扫过折星棱镜，或用震荡敲响，星轨只打敌人。'}</>}</p><CharmNote bell={h.bell} shuttle={h.shuttle}/><Instructions skill={tech.skill} kiln={!!h.kiln.book}/><div className="ew-field-dialog-actions"><button type="button" className="ew-field-primary" onClick={pause}><PlayIcon/>继续狩猎</button><button type="button" onClick={leave}>返回营地</button></div></> : result ? <><div className="ew-overline"><Flame/>{screen === 'won' ? 'HUNT COMPLETE · 全境肃清' : 'HUNT ENDED · 远征失利'}</div><h2 id="ew-field-dialog-title" tabIndex={-1}>{screen === 'won' ? '余火再燃' : '余火未熄'}</h2><p className="ew-lede">{screen === 'won' ? (h.ferry?'渡火鸦已落，芦絮重新立起。':'霜冠已落，松林重归寂静。') : `你的足迹留在了${stage.name}。`} {modeLabel(mode)} · 区域 {stageNo} / 03</p>{h.finalePrize&&<FinalePrize id={h.finalePrize} active={h.active} equip={()=>{if(h.finalePrize)spoilsVault.wear(h.finalePrize);again()}} again={again} leave={leave}/>}
         {h.link && <LinkRecap link={h.link} focus={h.focus}/>}
         <p className="ew-fork-award" data-training-result>猎人修习 · 本次结算 {h.embers} 余烬　{trainingRank(bankedEmbers)>entryRank
