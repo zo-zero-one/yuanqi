@@ -1,3 +1,5 @@
+import { scatteredMothTracks } from './sim'
+import { mistFormations, mistScouting } from './mistEncounters'
 import { frostRays } from './frostHunt'
 import { MIST, MIST_FINDS, hasMistFinds } from './mistRelics'
 import * as T from 'three'
@@ -186,7 +188,7 @@ export class WorldView {
     const gl=this.renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');this.software=/swiftshader|llvmpipe|software rasterizer/i.test(String(gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))
     this.sun.position.set(-9,15,6);this.rim.position.set(5,8,-13);this.scene.add(this.sun,this.rim,this.sky)
     const skin=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});skin.onBeforeCompile=shader=>{
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 brushFx; varying float flash;').replace('#include <begin_vertex>','#include <begin_vertex>\nflash=brushFx.x;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float flash;').replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,vec3(1.8,1.46,1.07),clamp(flash,0.,1.));\n#include <opaque_fragment>')
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 brushFx; varying float flash;').replace('#include <begin_vertex>','#include <begin_vertex>\nflash=brushFx.x;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float flash;').replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight*(1.+min(flash,0.)),vec3(1.8,1.46,1.07),clamp(flash,0.,1.));\n#include <opaque_fragment>')
     }
     const lit=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),flat=new T.MeshBasicMaterial({side:T.DoubleSide}),sh=decals(shadowCode),glow=decals(glowCode,true),sig=decals(groundCode)
     const silk=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true})
@@ -434,6 +436,22 @@ export class WorldView {
       this.shadow(s.cart.x,s.cart.z,1.97,2.1,0,.62)
     }
     if(s.mirror)for(const p of s.mirror.posts)paintPost(this.mirrorBrush,p,s.player,s.enemies.some(e=>e.id===p.guard&&e.hp>0)&&s.enemies.some(e=>e.id===s.mirror!.lord&&e.hp>0))
+    if(mistScouting(s)){
+      if(s.mistFormation){
+        for(const {kind,x,z} of mistFormations[s.mistFormation]){
+          const yaw=Math.atan2(-x,-z)
+          if(kind==='hound'){
+            for(const side of [-1,1])this.glow(x+side*.15*Math.cos(yaw),.59,z-side*.15*Math.sin(yaw),.33,'#ffcf84',.9)
+          }else{
+            for(const part of this.actors[kind])part.put(frame(x,.05,z,.87,.87,.87,yaw),undefined,-.68)
+          }
+        }
+      }else{
+        for(const {x,z} of scatteredMothTracks(s)){
+          for(const part of this.actors.moth)part.put(frame(x,.26,z,.87,.87,.87,Math.atan2(-x,-z)),undefined,-.68)
+        }
+      }
+    }
     if(hasMistFinds(s))for(const {id,x,z} of MIST_FINDS) {
       const bell=id==='twinBell',ink=bell?'#92e3d3':'#ffd394'
       this.ring(x,z,MIST.pickup,ink,.8,.055)

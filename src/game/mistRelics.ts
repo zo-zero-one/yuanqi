@@ -9,9 +9,11 @@ export type MistId = typeof MIST_FINDS[number]['id']
 export type MistGear = {id:'twinBell'; first?:number; second?:number} | {id:'rendNail'}
 export const MIST = {pickup:.85, echo:.35, maxNails:3, nailDamage:9, relayRange:5} as const
 
+// The tracks appear on the last kill, then the two finds materialize.
+const findsAppearWith = .6
 export function hasMistFinds(s:State) {
   return s.stage===0 && s.phase==='fight' && !s.mistGear &&
-    (s.wave===1 ? s.enemies.length===0 : s.wave===2 && s.enemies.length>0)
+    (s.wave===1 ? s.enemies.length===0 && s.between>=0 && s.between<=findsAppearWith : s.wave===2 && s.enemies.length>0)
 }
 
 export function collectMistFind(s:State,from:V) {

@@ -11,7 +11,7 @@ function take(id:MistId,frame:FrameId='bow') {
   const s=createRun('hunt',21,'arc',frame)
   expect(hasMistFinds(s)).toBe(false)
   s.enemies=[]
-  tick(s,1)
+  tick(s,30)
   expect(hasMistFinds(s)).toBe(true)
   const spot=MIST_FINDS.find(f=>f.id===id)!
   Object.assign(s.player,{x:spot.x,z:spot.z+1.2})
@@ -165,7 +165,7 @@ test('only a three-nail extraction with the upgrade cuts an active ordinary cast
 test('a find appearing underfoot waits for movement and is collectible on the next step',()=>{
   const s=createRun()
   Object.assign(s.player,{x:MIST_FINDS[0].x,z:MIST_FINDS[0].z})
-  s.enemies=[];tick(s,2)
+  s.enemies=[];tick(s,30)
   expect(s.mistGear).toBeUndefined()
   tick(s,1,{...idle,mx:1})
   expect(s.mistGear?.id).toBe('twinBell')
@@ -174,7 +174,7 @@ test('a find appearing underfoot waits for movement and is collectible on the ne
 test('a nightmare shrine weaver lives through the same three arrows and first Q, but only the upgraded nails cancel its lattice',()=>{
   for(const upgrade of [true,false]) {
     const s=createRun('nightmare',21,'arc')
-    s.enemies=[]
+    s.enemies=[];tick(s,30)
     Object.assign(s.player,{x:MIST_FINDS[1].x,z:1.2})
     tick(s,8,{...idle,mz:-1})
     tick(s,70)
