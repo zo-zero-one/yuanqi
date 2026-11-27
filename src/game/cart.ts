@@ -1,6 +1,7 @@
 import { touchesRail } from './mirrors'
 import type { Entity, State, V, Warning } from './types'
 
+export const FIREFLIES = {x:7.2,z:-.8,radius:1.05,recovery:1.8} as const
 export const CART_HIT_RADIUS = .72
 export type CartCue = 'waxCrack' | 'waxBreak' | 'fireflyHatch'
 export const CART_RADIUS = 2.5
@@ -69,6 +70,18 @@ export function strikeCart(s: State, w: Warning) {
     s.cartOrder='broken'
   }
   signalCart(s,c,c.shell?'waxCrack':'waxBreak',Math.atan2(w.dx,w.dz))
+}
+
+// Only a landed dive can spend the swarm. Its outline and the lock preview use this same rail.
+export function crossesFireflies(w:Warning) {
+  return w.pattern==='swoop' && touchesRail(w,FIREFLIES,FIREFLIES.radius)
+}
+
+export function landRoostDive(s:State,guard:Entity,w:Warning) {
+  if(guard.fireflies==='waiting' && crossesFireflies(w)){
+    guard.fireflies={until:s.elapsed+FIREFLIES.recovery}
+    guard.stun=FIREFLIES.recovery
+  }else guard.stun=.37
 }
 
 export function settleCart(s: State) {
