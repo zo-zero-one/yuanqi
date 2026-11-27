@@ -1,3 +1,4 @@
+import { FROST_HUNT } from './frostHunt'
 import type { Foe, Mode } from './types'
 
 export type RegionalFoe = 'hound' | 'hex' | 'moth' | 'weaver' | 'brute'
@@ -35,7 +36,7 @@ export const finalBossStats = {
 const baseHealth:Record<Exclude<Foe,RegionalFoe>,number> = {
   skate:territoryStats.skate.baseHealth, cantor:territoryStats.cantor.baseHealth,
   matron:territoryStats.matron.baseHealth, orrery:territoryStats.orrery.baseHealth,
-  raven:finalBossStats.raven.health, stag:finalBossStats.stag.health,
+  frostShade:FROST_HUNT.health, raven:finalBossStats.raven.health, stag:finalBossStats.stag.health,
 }
 
 function isRegionalFoe(kind:Foe):kind is RegionalFoe {

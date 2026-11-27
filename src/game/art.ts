@@ -153,8 +153,23 @@ function stag([b,l,r,mane]:Brush[]) {
   }
   b.stick([0,1.31,-.86],[0,1.66,-1.14],.186,.018,'#d2d7c7',5);crown(b,[0,2.28,.86],1.08,true);b.solid('gem',[0,2.27,1.19],[.098,.145,.048],'#ffcc74',[0,0,0],1.7);mane.solid('gem',[0,1.56,.89],[.117,.169,.085],'#ffba61')
 }
+// The shed crown is a floating mask with two detached tines and a trailing shard.
+function frostShade([mask,left,right,trail]:Brush[]) {
+  const ice='#9bdce6',edge='#e1f6fa',deep='#527c9d'
+  mask.solid('gem',[0,1.05,.04],[.37,.58,.42],ice,[-.27,0,0])
+  mask.solid('gem',[0,.92,.39],[.22,.21,.34],deep,[-.21,0,0])
+  for(const side of [-1,1]){
+    const tine=side<0?left:right
+    mask.solid('gem',[side*.24,1.18,.29],[.075,.07,.12],edge)
+    tine.stick([side*.19,1.43,0],[side*.57,1.77,-.18],.095,.07,ice,5)
+    tine.stick([side*.57,1.77,-.18],[side*.92,2.16,-.27],.07,.008,edge,4)
+    tine.stick([side*.48,1.70,-.12],[side*.44,2.03,.10],.057,.006,edge,4)
+    trail.solid('gem',[side*.20,.55,-.23],[.09,.32,.11],deep,[.38,0,side*.22])
+  }
+  trail.solid('gem',[0,.36,-.16],[.15,.30,.14],ice)
+}
 export function sculpt(kind:Model) {
-  const brushes=Array.from({length:kind==='ranger'||kind==='raven'?5:4},()=>new Brush());({ranger,hound,hex,brute,stag,raven,moth,weaver,skate,matron,cantor,orrery})[kind](brushes);return brushes.map(b=>b.bake())
+  const brushes=Array.from({length:kind==='ranger'||kind==='raven'?5:4},()=>new Brush());({ranger,hound,hex,brute,stag,frostShade,raven,moth,weaver,skate,matron,cantor,orrery})[kind](brushes);return brushes.map(b=>b.bake())
 }
 export function itemArt(kind:'arrow'|'curse'|'ember'|'heart'|'spark') {
   const b=new Brush()
