@@ -1,7 +1,7 @@
 import { ARMAMENTS } from './arsenal'
 import { FORM_RULES } from './forms'
 import { trainedDamage, type Training } from './training'
-import type { ElementId, FrameId, Player, State } from './types'
+import { FIXED_STEP, type ElementId, type FrameId, type Player, type State } from './types'
 
 export const EVERGREEN_HEALTH = 30
 const DEPARTURE_HEAL = 18
@@ -15,6 +15,10 @@ export function primaryDamage(frame:FrameId, damage:number) {
   return damage * (frame==='wheel' ? FORM_RULES.wheelDamage : 1)
 }
 
+export function shotCooldown(frame:FrameId, element:ElementId, flint:boolean) {
+  return ARMAMENTS[element].interval * (frame==='wheel' ? 1.2 : 1) * (flint ? .70 : 1)
+}
+
 export function departureHealth(player:Health, relic:string):Health {
   const gain = relic==='root' ? EVERGREEN_HEALTH : 0
   const maxHp = player.maxHp + gain
@@ -22,6 +26,11 @@ export function departureHealth(player:Health, relic:string):Health {
 }
 
 export function relicPreview(s:State, relic:string) {
+  if (relic==='flint') {
+    // Departure clears beacon haste. A held attack fires on the first ready simulation step.
+    const interval=(flint:boolean)=>Math.ceil(shotCooldown(s.frame,s.element,flint)/FIXED_STEP)*FIXED_STEP
+    return {kind:'cadence' as const,before:interval(s.relics.includes('flint')),after:interval(true)}
+  }
   if (relic==='thread') {
     const hit = (threaded:boolean) => primaryDamage(s.frame,weaponDamage(s.element,s.training,threaded))
     return { kind:'weapon' as const, before:hit(s.relics.includes('thread')), after:hit(true) }

@@ -4,7 +4,7 @@ import { createRun, step, chooseRelic, RELICS } from './sim'
 import { relicPreview } from './relicGrowth'
 import { WorldView } from './view'
 import { combatCue, quietScore, scoreFrame, sound, type Cue } from './sound'
-import { blankInput, STAGES, type BowSkill, type WheelSkill, type FieldCue, type FormCue, type PlumeCue, type FrameId, type ElementId, type Mode, type Phase, type State } from './types'
+import { blankInput, FIXED_STEP as fixed, STAGES, type BowSkill, type WheelSkill, type FieldCue, type FormCue, type PlumeCue, type FrameId, type ElementId, type Mode, type Phase, type State } from './types'
 import { FieldNotes, LoadoutStrip, fieldSnapshot, encounterTip, heading } from './FieldHud'
 import { ARMAMENTS } from './arsenal'
 import { CharmNote, CharmPickup, CharmStrip, bellSnapshot, shuttleSnapshot } from './BellHud'
@@ -41,7 +41,6 @@ import { nextTraining, startingHealth, trainingRank, type Training, type Focus }
 type Props = { bankedEmbers:number; trainingFocus:Focus; target: HuntTarget; onFound: (id: HuntItem) => boolean; mode: Mode; element: ElementId; frame?:FrameId; bowSkill:BowSkill; wheelSkill:WheelSkill; onExit: (destination?: 'cabinet') => void; onFinish: (s: State) => Promise<FinaleItem | null>; muted: boolean; onMute: () => void }
 type Skill = 'attack' | 'dash' | 'nova' | 'ultimate' | 'skill'
 type Screen = Phase | 'pause' | 'error'
-const fixed = 1 / 60
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (n: number) => `${pad(Math.floor(n / 60))}:${pad(Math.floor(n) % 60)}`
 const percent = (n: number, max: number) => 100 * Math.max(0, Math.min(1, n / (max || 1)))
@@ -447,6 +446,10 @@ function RewardCard({choice,frame,index,onChoose}:{
       {preview?.kind==='weapon' && <span className="ew-relic-change">
         <span>{frame==='bow'?'普通主箭伤害':'环刃去程伤害'}</span>
         <b>{damageNumber.format(preview.before)} → {damageNumber.format(preview.after)}</b>
+      </span>}
+      {preview?.kind==='cadence' && <span className="ew-relic-change">
+        <span>普通连射间隔</span>
+        <b>{Math.round(preview.before*1000)} → {Math.round(preview.after*1000)} 毫秒</b>
       </span>}
       {preview?.kind==='health' && <span className="ew-relic-change">
         <span>入场生命</span>

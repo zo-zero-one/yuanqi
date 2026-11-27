@@ -54,8 +54,28 @@ test('reading all offers leaves the run intact and taking another relic only hea
   s.player.hp=59
   const saved=structuredClone(s)
   for (const choice of s.choices) relicPreview(s,choice)
-  expect(relicPreview(s,'flint')).toBeUndefined()
+  expect(relicPreview(s,'fox')).toBeUndefined()
   expect(s).toEqual(saved)
   chooseRelic(s,'flint')
   expect(s.player).toMatchObject({hp:77,maxHp:100})
+})
+
+test('flintspring shows the actual gap between consecutive held shots after leaving a lit beacon',()=>{
+  for (const frame of ['bow','wheel'] as const) for (const element of ['cinder','rime','arc'] as const)
+    for (const relic of ['root','flint']) {
+      const s=mistpineReward(frame,element)
+      s.surge=4
+      const preview=relicPreview(s,'flint')
+      if (preview?.kind!=='cadence') throw new Error('Missing cadence preview')
+      chooseRelic(s,relic)
+      expect(s.surge).toBe(0)
+      const fired:number[]=[]
+      for (let n=0;n<120 && fired.length<4;n++) {
+        step(s,{...blankInput(),fire:true,aim:{x:0,z:10}},1/60)
+        if (s.fx.some(f=>f.kind==='muzzle' && f.age===0)) fired.push(n)
+      }
+      expect(fired).toHaveLength(4)
+      for (let i=1;i<fired.length;i++)
+        expect((fired[i]-fired[i-1])/60).toBeCloseTo(relic==='flint'?preview.after:preview.before,9)
+    }
 })
