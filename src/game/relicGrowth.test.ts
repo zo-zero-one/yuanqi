@@ -11,6 +11,28 @@ function mistpineReward(frame:FrameId='bow',element:ElementId='cinder',training?
   return s
 }
 
+test('the same pulse stance breaks the shrine shield and reaches the casting weaver only with Pocket Sun',()=>{
+  for (const relic of ['flint','sun']) {
+    const s=mistpineReward('bow','rime',{rank:3,focus:'technique'})
+    s.choices=['sun','flint','fox']
+    const preview=relicPreview(s,'sun')
+    if (preview?.kind!=='nova') throw new Error('Missing nova preview')
+    expect(preview.before).toEqual({radius:4.6,damage:54})
+    expect(preview.after).toEqual({radius:6.4,damage:81})
+    chooseRelic(s,relic)
+    const [guard,weaver]=s.enemies
+    for (let n=0;n<84;n++) step(s,{...blankInput(),mz:n<25?-1:0},1/60)
+    expect(s.escort?.phase).toBe('casting')
+    step(s,{...blankInput(),nova:true},1/60)
+    const wave=relic==='sun'?preview.after:preview.before
+    expect(s.fx.find(f=>f.kind==='nova')?.size).toBe(wave.radius)
+    expect(guard.guard).toBeGreaterThan(0)
+    expect(guard.maxHp-guard.hp).toBe(wave.damage)
+    expect(weaver.maxHp-weaver.hp).toBe(relic==='sun'?wave.damage:0)
+    expect(s.escort?.phase).toBe(relic==='sun'?'stopped':'casting')
+  }
+})
+
 test('the card predicts one ordinary shrine wolf hit with and without the threader, for every loadout',()=>{
   const trainings:(Training|undefined)[]=[undefined]
   for (const rank of [0,1,2,3] as const) for (const focus of ['weapon','technique'] as const)

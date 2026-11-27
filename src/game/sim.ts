@@ -29,8 +29,8 @@ import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoi
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
 import { startingHealth, trainedDamage, type Training } from './training'
-import { departureHealth, EVERGREEN_HEALTH, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
-import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
+import { departureHealth, EVERGREEN_HEALTH, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
+import { CLASP, claspHit, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
 import { selectRail } from './prismOrder'
 
@@ -195,7 +195,7 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
   if(e.kind==='brute'||((s.kills-s.aidKills)%5===0&&s.player.hp<85)) s.drops.push({id:id(s),kind:'heart',x:clamp(e.x+.48),z:e.z,age:0})
 }
 function nova(s:State) {
-  const p=s.player,r=novaRadius(s)
+  const p=s.player,{radius:r,damage}=novaStats(s.relics)
   p.novaCd=p.novaMax
   const pulse=effect(s,'nova',p,r,undefined,.56).id
   if (s.prismClasp) delete s.prismClasp.opening
@@ -205,7 +205,7 @@ function nova(s:State) {
     const casting=s.prismClasp && e.hp>0 && windingUp(s,e)
     breakGuard(s,e,emitter(s))
     shatter(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
-    hurtEnemy(s,e,has(s,'sun')?81:54,true)
+    hurtEnemy(s,e,damage,true)
     if (casting && e.hp>0 && !windingUp(s,e)) recordInterrupt(s,pulse,e.id)
   }
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)

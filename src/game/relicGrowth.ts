@@ -7,6 +7,10 @@ export const EVERGREEN_HEALTH = 30
 const DEPARTURE_HEAL = 18
 type Health = Pick<Player, 'hp' | 'maxHp'>
 
+const STANDARD_NOVA={radius:4.6,damage:54} as const
+const SUN_NOVA={radius:6.4,damage:81} as const
+export const novaStats=(relics:readonly string[])=>relics.includes('sun') ? SUN_NOVA : STANDARD_NOVA
+
 export function weaponDamage(element:ElementId, training:Training|undefined, threaded:boolean) {
   return trainedDamage(ARMAMENTS[element].damage,'weapon',training) * (threaded ? 1.25 : 1)
 }
@@ -28,6 +32,7 @@ export function departureHealth(player:Health, relic:string):Health {
 }
 
 export function relicPreview(s:State, relic:string) {
+  if (relic==='sun') return {kind:'nova' as const,before:novaStats(s.relics),after:SUN_NOVA}
   if (relic==='twin') {
     const base=weaponDamage(s.element,s.training,s.relics.includes('thread'))
     const side=sideArrowDamage(base)

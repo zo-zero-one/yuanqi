@@ -443,6 +443,10 @@ function RewardCard({choice,frame,index,onChoose}:{
     <span className="ew-field-card-top"><RelicIcon id={id}/><kbd>0{index+1}</kbd></span>
     <strong>{relic.name}</strong><small>{relic.en}</small>
     <p>{relic.desc}
+      {preview?.kind==='nova' && <span className="ew-relic-change">
+        <span>震荡半径</span><b>{preview.before.radius} → {preview.after.radius} 米</b>
+        <small>直接伤害 {preview.before.damage} → {preview.after.damage}</small>
+      </span>}
       {preview?.kind==='weapon' && <span className="ew-relic-change">
         <span>{frame==='bow'?'普通主箭伤害':'环刃去程伤害'}</span>
         <b>{damageNumber.format(preview.before)} → {damageNumber.format(preview.after)}</b>

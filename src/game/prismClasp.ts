@@ -1,10 +1,11 @@
 import type { Entity, Shot, State } from './types'
+import { novaStats } from './relicGrowth'
 
 export const CLASP = { window:3, refund:2 }
 type Opening = { pulse:number; until:number; targets:number[] }
 export type PrismClasp = { uses:number; opening?:Opening; lastHit?:number }
 
-export function novaRadius(s:State) { return s.relics.includes('sun') ? 6.4 : 4.6 }
+export function novaRadius(s:State) { return novaStats(s.relics).radius }
 
 export function windingUp(s:State,e:Entity) {
   if (e.kind==='raven') return s.raven?.phase==='wind' || s.raven?.phase==='fan'
