@@ -85,7 +85,7 @@ def expedition(page, ctx, case, shots):
     assert not tell.get_attribute('data-roost-open')
     print(case,side,'猎人',health,after,'巢母',boss_hp,after_boss,flush=True)
     take(page,shots,case+'-outcome')
-    assert after==health-(19 if case=='hold' else 0),(case,health,after)
+    assert after==health-(22 if case=='hold' else 0),(case,health,after)
     if case=='cross':
         assert after_boss<boss_hp
     page.mouse.up()

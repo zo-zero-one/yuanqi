@@ -27,7 +27,7 @@ import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedA
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
-import { enemyHealth, enemyHit, finalBossStats, regionalStats } from './enemyStats'
+import { enemyHealth, enemyHit, finalBossStats, regionalStats, territoryStats } from './enemyStats'
 import { startingHealth, type Training } from './training'
 import { directDamage, runLevel } from './runGrowth'
 import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
@@ -259,7 +259,7 @@ function callRoostGuard(s:State,ring:Warning,wind:number) {
   const open=footholds.filter(p=>!inside(lane,p,.45))
   if (!open.length) return
   const opening=open.reduce((a,b)=>dist(middle,a)>dist(middle,b)?a:b)
-  const flight=warn(s,guard,'lane','swoop',guard,lane.radius,lane.length,wind,13,angle)
+  const flight=warn(s,guard,'lane','swoop',guard,lane.radius,lane.length,wind,territoryStats.skate.swoop,angle)
   guard.angle=angle
   guard.target={x:end.x,z:end.z}
   guard.cooldown=flight.total+2.1

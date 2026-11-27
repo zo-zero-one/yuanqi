@@ -1,3 +1,4 @@
+import { territoryStats } from './enemyStats'
 import { STAGES, type Foe, type State, type V, type Warning } from './types'
 
 import { FERRY } from './ferry'
@@ -25,15 +26,15 @@ export function forkCast(kind:Foe,at:V,p:V,turn:number,rage:boolean):Mark[]{
   const clamp=(n:number)=>Math.max(-10.8,Math.min(10.8,n))
   const disc=(c:V,r:number,wind:number,damage:number,pattern:AttackCue):Mark=>({...c,shape:'disc',pattern,radius:r,length:0,wind,damage,angle:a})
   const lane=(c:V,w:number,l:number,wind:number,damage:number,pattern:AttackCue):Mark=>({...c,shape:'lane',pattern,radius:w,length:l,wind,damage,angle:a})
-  if(kind==='skate')return d<=6.3?[lane(at,.71,Math.min(d+1.5,7),.75,13,'swoop')]:[]
-  if(kind==='cantor')return d<=13?[disc(p,1.65,.98,14,'facet')]:[]
+  if(kind==='skate')return d<=6.3?[lane(at,.71,Math.min(d+1.5,7),.75,territoryStats.skate.swoop,'swoop')]:[]
+  if(kind==='cantor')return d<=13?[disc(p,1.65,.98,territoryStats.cantor.facet,'facet')]:[]
   if(kind==='matron'){
-    if(turn%2===1)return [{...at,shape:'ring',pattern:'wingbeat',inner:2.4,radius:rage?7.35:6.7,length:0,wind:1.12,damage:22,angle:a}]
-    return (rage?[-1,0,1]:[0,1]).map((j,i)=>disc({x:clamp(p.x+side.x*j*3.7),z:clamp(p.z+side.z*j*3.7)},1.9,.98+.18*i,18,'husks'))
+    if(turn%2===1)return [{...at,shape:'ring',pattern:'wingbeat',inner:2.4,radius:rage?7.35:6.7,length:0,wind:1.12,damage:territoryStats.matron.wingbeat,angle:a}]
+    return (rage?[-1,0,1]:[0,1]).map((j,i)=>disc({x:clamp(p.x+side.x*j*3.7),z:clamp(p.z+side.z*j*3.7)},1.9,.98+.18*i,territoryStats.matron.husks,'husks'))
   }
   if(kind==='orrery'){
-    if(turn%2===1)return [-1,1].map(j=>lane({x:at.x+side.x*j*2.5,z:at.z+side.z*j*2.5},rage?1.16:.94,Math.max(10,Math.min(19,d+3)),1.18,24,'press'))
-    return [-1,0,1].map((j,i)=>disc({x:clamp(p.x+side.x*j*3.25),z:clamp(p.z+side.z*j*3.25)},rage?1.96:1.68,1.02+i*.20,19,'geode'))
+    if(turn%2===1)return [-1,1].map(j=>lane({x:at.x+side.x*j*2.5,z:at.z+side.z*j*2.5},rage?1.16:.94,Math.max(10,Math.min(19,d+3)),1.18,territoryStats.orrery.press,'press'))
+    return [-1,0,1].map((j,i)=>disc({x:clamp(p.x+side.x*j*3.25),z:clamp(p.z+side.z*j*3.25)},rage?1.96:1.68,1.02+i*.20,territoryStats.orrery.geode,'geode'))
   }
   return []
 }

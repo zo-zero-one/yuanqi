@@ -31,7 +31,7 @@ test('the existing guard locks one side at the enraged nightmare wingbeat and la
     tick(s,56)
     expect(s.player.hp).toBe(s.player.maxHp)
     tick(s)
-    expect(s.player.maxHp-s.player.hp).toBe(19)
+    expect(s.player.maxHp-s.player.hp).toBe(22)
     expect(guard.x).toBeCloseTo(0)
     expect(s.warnings).toHaveLength(0)
   }
@@ -62,7 +62,7 @@ test('a pulse from the threatened inner flank stops both attacks; a pulse by the
     expect(guard.hp).toBeGreaterThan(0)
     expect(guard.stun).toBeGreaterThan(0)
     tick(s,56)
-    expect(s.player.maxHp-s.player.hp).toBe(inner?0:32)
+    expect(s.player.maxHp-s.player.hp).toBe(inner?0:38)
   }
 })
 
@@ -104,7 +104,7 @@ test('the guard finishes an already locked dive if the matron alone is interrupt
   tick(s); tick(s,1,{nova:true})
   expect(s.warnings.map(w=>w.pattern)).toEqual(['swoop'])
   tick(s,56)
-  expect(s.player.maxHp-s.player.hp).toBe(19)
+  expect(s.player.maxHp-s.player.hp).toBe(22)
 })
 
 test('the indicated foothold stays on the board and outside both hitboxes near edges, corners and overlapping starts',()=>{
