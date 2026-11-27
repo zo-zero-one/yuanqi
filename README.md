@@ -6,7 +6,7 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**梦魇巢穴 · 羽潮合击。** 巢母低于 52% 生命后振翅，存活的掠翅能从一侧扑进内圈。看红色扑线，边射边走向内圈的青色菱形；有震荡也可以近身截断。提前转火击倒护卫，后续羽潮的整个内圈都能落脚。[合击与打断规则](docs/modules/territories.md#梦魇巢穴--羽潮合击) · [四种打法的战斗画面](docs/roost-wingbeat.webp)
+**梦魇巢穴 · 羽潮合击。** 巢母低于 52% 生命后振翅，存活的掠翅能从一侧扑进内圈。看红色扑线，边射边走向内圈的青色菱形；有震荡也可以近身截断。巢母血条下能看到护卫余血。火弩带贯星弩芯，零阶三箭引爆后还要补一箭，一阶兵刃可以立刻转火。振翅时，首领栏会显示这次羽潮锁定的外沿距离。[合击与打断规则](docs/modules/territories.md#梦魇巢穴--羽潮合击) · [四种打法的战斗画面](docs/roost-wingbeat.webp) · [零阶与一阶的转火对照](docs/modules/hunter-training.md#梦魇巢母战的第一阶兵刃)
 
 **择物成长预览。** 雾松六件基础遗物都可在领取前比较收益。贯星弩芯显示普通主击伤害，燧火机簧显示连射间隔，双生箭羽显示单支侧箭与近身全中伤害。小小太阳显示震荡半径和直接伤害，狐影披扣显示闪避冷却与起点余焰，常青心木显示下一区的入场生命和换区补给。第二次择物也会按当时的配装重新计算。[规则与战斗画面](docs/modules/hunter-training.md#择物时的成长预览)
 
@@ -159,6 +159,7 @@ python scripts/browser_gear_recap.py
 - `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
 - `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。
 - `browser_kiln.py --expedition`：旧档、工坊确认／取消、失焦以外的手动暂停、三屏双指、两难度三元素、禁存储重试，以及铸轮经典路线通关。`browser_kiln_book.py --shots 目录 --frames 目录`：同一局实打两种猎谱、检查闪避刷新并导出正常动态画面；无实机钩子。
+- `python3 scripts/browser_roost_growth.py` 用同一梦魇种子从零阶打到一阶，核对弩芯火弩的护卫击杀门槛和首道羽潮。加 `--release` 对照种荚起手接星雨、连续两次满蓄松手的窗口。
 - `python3 scripts/browser_roost.py` 从营地以同一种子打四局梦魇，核对原地吃招、换边续射、震荡和提前击杀护卫的生命差，再领蜕羽披扣、择物并打通王庭。`--shots 目录` 可保存预警和落地画面。
 - `python3 scripts/browser_cart.py` 从营地实打普通巢穴与护送，复核猎弩迎击、双指环刃离车再送达、破壳、清场未送达、巢母收藏及鹿王战绩。`--shots 目录` 导出局内画面，`--frames 目录` 保存护送的连续帧。`--cases wheel --touch-size 320x700` 或 `844x390` 可复测窄屏和横屏。
 - 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 YUANQI_PLUME_WEBGL=1 YUANQI_KILN_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。

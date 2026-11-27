@@ -63,6 +63,9 @@ def expedition(page, ctx, case, shots):
         assert side is None
     else:
         assert side, (case,tell.inner_text(),kills.inner_text(),boss.count())
+    expect(page.locator('.ew-boss > span')).to_contain_text('7.35 米')
+    guard=page.get_by_role('meter',name='掠翅护卫生命')
+    expect(guard).to_have_count(0 if case=='pickoff' else 1)
     health=int(hunter.get_attribute('aria-valuenow'))
     boss_hp=int(boss.get_attribute('aria-valuenow'))
     assert boss_hp < 842*.52
