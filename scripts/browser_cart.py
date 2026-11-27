@@ -11,7 +11,8 @@ DIRECTIONS = {'北': (0,-1), '东北': (1,-1), '东': (1,0), '东南': (1,1),
               '南': (0,1), '西南': (-1,1), '西': (-1,0), '西北': (-1,-1)}
 CART = """() => {
  const el=document.querySelector('[data-cart]');
- return el && {...el.dataset, label:el.querySelector('b').textContent};
+ return el && {...el.dataset, label:el.querySelector('b').textContent,
+             aim:document.querySelector('[data-cart-target]')?.dataset.cartTarget};
 }"""
 
 
@@ -68,6 +69,7 @@ def run_case(ctx, case, shots, frames, errors):
     result = None
     locks = set()
     min_shell = 2
+    swarm_phases = set()
 
     for turn in range(1600):
         h = page.evaluate(HUD)
@@ -128,13 +130,21 @@ def run_case(ctx, case, shots, frames, errors):
             elif not moving:
                 direction=data['label'].split(' · ')[-1].split()[0]
                 dx,dz=DIRECTIONS[direction]
-                if case=='wheel' and detached: resumed=True
             else:
                 dx,dz=(1,0) if progress<50 else (0,-1)
                 if visiting%3!=0: dx,dz=0,0
             if case=='wheel' and 14<=progress<48 and not resumed:
-                if moving: dx,dz=0,-1
-                else: detached=True
+                if not detached and moving:
+                    dx,dz=0,-1
+                elif not moving:
+                    detached=True
+                    # Hold outside the escort radius until a diver commits to the hunter.
+                    if 'hunter' not in locks and data.get('aim')!='hunter':
+                        dx,dz=0,0
+                else:
+                    resumed=True
+                fire=False
+                skills=[]
             if not paused and moving:
                 c.reset()
                 page.keyboard.press('Escape')
@@ -144,11 +154,15 @@ def run_case(ctx, case, shots, frames, errors):
                 assert frozen==page.evaluate(CART)
                 click(page.get_by_role('button',name='继续狩猎'))
                 paused=True
-            aim=page.locator('[data-cart-target]').get_attribute('data-cart-target') if h['tell']=='swoop' and page.locator('[data-cart-target]').count() else None
+            aim=data.get('aim')
             min_shell=min(min_shell,int(data['shell']))
             defense=data.get('defense')
             if defense and defense not in seen:
                 seen.add(defense);shot(defense)
+            if case=='bow' and 'intercept' in seen:
+                # Save the remaining enemies until the cart actually reaches the cradle.
+                fire=False
+                skills=['nova'] if aim=='cart' else []
             if aim and aim not in locks:
                 locks.add(aim);shot('lock-'+aim)
             if touch and detached and not moving and 'away' not in seen:
@@ -164,6 +178,33 @@ def run_case(ctx, case, shots, frames, errors):
                 result=data['cart'];shot(result)
                 tail_frames=8
                 print(case,result,visiting,seen,'targets',locks,'shell',min_shell,flush=True)
+        if h['area']=='棘羽巢穴' and h['wave']==3:
+            swarm=page.locator('[data-fireflies]')
+            if result!='delivered':
+                assert not swarm.count(), (case, result)
+            elif case=='bow' and 'spent' not in swarm_phases and swarm.count():
+                state=swarm.get_attribute('data-fireflies')
+                if state not in swarm_phases:
+                    shot('swarm-'+state)
+                    print('幼萤',state,swarm.inner_text(),flush=True)
+                swarm_phases.add(state)
+                dx,dz,fire,skills,n=0,0,False,[],6
+                if state=='ready':
+                    direction,distance,*_=swarm.locator('small').inner_text().split()
+                    if int(distance.removesuffix('米'))>0:
+                        dx,dz=DIRECTIONS[direction]
+                elif state=='lined':
+                    # Cross the locked lane while the guard is still winding up.
+                    dx,dz=0,1
+                elif state=='staggered' and 'paused' not in swarm_phases:
+                    c.reset()
+                    page.keyboard.press('Escape')
+                    page.locator('[data-screen=pause]').wait_for()
+                    frozen=swarm.inner_text()
+                    c.tick(60)
+                    assert swarm.inner_text()==frozen
+                    click(page.get_by_role('button',name='继续狩猎'))
+                    swarm_phases.add('paused')
         if h['area']=='棘羽巢穴' and h['wave']==1 and case in ('bow','wheel'):
             # Approach the trailhead while clearing the first wave.
             if t>1.8:
@@ -185,7 +226,9 @@ def run_case(ctx, case, shots, frames, errors):
     expected={'cancel':None,'bow':'delivered','wheel':'delivered','late':'late','broken':'broken'}[case]
     assert result==expected, (case,result,visiting,seen)
     if touch: assert detached and resumed and 'hunter' in locks and 'miss' in seen, (case,detached,resumed,locks,seen)
-    if case=='bow': assert 'intercept' in seen
+    if case=='bow':
+        assert 'intercept' in seen
+        assert {'ready','lined','staggered','paused','spent'}<=swarm_phases, swarm_phases
     click(page.get_by_role('button',name='返回营地'))
     page.reload()
     book=archive(page)
