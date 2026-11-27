@@ -9,7 +9,16 @@
 
 .ew-camp .ew-training-trigger { margin-inline-start: 12px; }
 .ew-training-marks { display: flex; list-style: none; padding: 0; margin: 1.2em 0; }
-.ew-training-marks li { flex: 1; border-top: 3px solid #8d968a; padding-top: .5em; }
-.ew-training-marks li[aria-current] { border-color: #8b662a; }
+.ew-training-marks li { flex: 1; border-top: 3px solid var(--line); padding-top: .5em; }
+.ew-training-marks li[aria-current] { border-color: var(--gold); }
 .ew-training-marks small { display: block; margin-top: .25em; }
 .ew-training p { line-height: 1.6; }
+.ew-training fieldset { margin: 1.2em 0 .8em; padding: 0; border: 0; }
+.ew-training legend { color: var(--gold); margin-bottom: .5em; font-weight: 650; }
+.ew-training label { display: inline-flex; gap: .45em; align-items: center; padding: .55em .85em .55em 0; cursor: pointer; }
+.ew-training input { accent-color: var(--gold); }
+.ew-training label span, .ew-training-marks small { color: var(--muted); font-size: .85em; }
+.ew-training-loadout { display: grid; grid-template-columns: auto 1fr; gap: .45em 1em; margin: .4em 0; }
+.ew-training-loadout dd { margin: 0; color: var(--gold); font-variant-numeric: tabular-nums; }
+.ew-training-foes { margin: 1em 0 0; padding-top: .8em; border-top: 1px solid var(--line); font-size: .85em; }
+.ew-training-foes span { white-space: nowrap; }

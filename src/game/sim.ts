@@ -26,7 +26,8 @@ import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
-import { startingHealth, type Rank } from './training'
+import { enemyHealth } from './enemyHealth'
+import { startingHealth, trainedDamage, type Training } from './training'
 import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
 import { selectRail } from './prismOrder'
 
@@ -50,7 +51,6 @@ const rooms: Foe[][][] = [
   [['brute','weaver','hound','hound','hex'],['hex','brute','hound','weaver','hound'],['brute','hound','weaver','brute','hound','hex']],
   [['stag']],
 ]
-const hp: Record<Foe,number> = { raven:960,skate:68,cantor:84,matron:580,orrery:640,hound: 58, hex: 72, brute: 145, stag: 1150, moth: 61, weaver: 82 }
 const radius: Record<Foe,number> = { raven:1.05,skate:.56,cantor:.58,matron:1.18,orrery:1.13,hound: .52, hex: .57, brute: .84, stag: 1.17, moth: .57, weaver: .62 }
 const clamp = (n:number) => Math.max(-LIMIT, Math.min(LIMIT,n))
 const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
@@ -66,7 +66,7 @@ const formSignal=(s:State)=>(cue:FormCue,at:V,size:number,angle?:number)=>{const
 const emitter=(s:State):Signal=>(cue,at,size,to)=>signal(s,cue,at,size,to)
 const sum = (i:number) => rooms[i].reduce((a,w)=>a+w.length,0)
 function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
-  const maxHp = Math.round(hp[kind] * (s.mode==='nightmare'?1.32:1) * (s.stage===1?1.1:1))
+  const maxHp = enemyHealth(kind,s.stage,s.mode)
   const e: Entity = { id:id(s),kind,x,z,heat:0,chill:0,elite,guard:0,guardAngle:Math.atan2(s.player.x-x,s.player.z-z),hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6);return e
 }
@@ -111,9 +111,9 @@ function wave(s:State) {
   })
   s.between=-1
 }
-export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen',spoils?:SpoilsSave,bowSkill:BowSkill='starRain',wheelSkill:WheelSkill='recall',rank:Rank=0):State {
-  const health=startingHealth(rank)
-  const s:State={...(frame==='wheel'&&wheelSkill==='moonKiln'?{wheelSkill,kilnBook:{doubleCut:false,fullSeal:false}}:{}),bowSkill:asBowSkill(bowSkill),mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen',spoils?:SpoilsSave,bowSkill:BowSkill='starRain',wheelSkill:WheelSkill='recall',training?:Training):State {
+  const health=startingHealth(training?.rank??0)
+  const s:State={...(training?.rank ? {training:{...training}} : {}),...(frame==='wheel'&&wheelSkill==='moonKiln'?{wheelSkill,kilnBook:{doubleCut:false,fullSeal:false}}:{}),bowSkill:asBowSkill(bowSkill),mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:health,maxHp:health,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
@@ -126,11 +126,11 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   const opening=s.kit.opening
   const target=opening && s.enemies.find(e=>e.id===opening.enemy && e.hp>0)
   p.angle=aimAt(s,i.aim ?? target ?? (antler ? frostAim(s) : bellAim(s)))
-  const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=kit.damage*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
+  const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=trainedDamage(kit.damage,'weapon',s.training)*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
   const fullPower = antler || flourish === 'release'
   const heavyShot = antler || !!flourish
   const mult = charged ? 3 : fullPower ? 1.8 : flourish === 'finisher' ? 1.45 : 1
-  const main=shoot(s,p,p.angle,wheel?18:charged||heavyShot?31:23,damage*mult*(wheel?.86:1),false,pierce+(charged?2:heavyShot?1:0)+(wheel?2:0),charged,true)
+  const main=shoot(s,p,p.angle,wheel?18:charged||heavyShot?31:23,damage*mult*(wheel?FORM_RULES.wheelDamage:1),false,pierce+(charged?2:heavyShot?1:0)+(wheel?2:0),charged,true)
   if (flourish==='release' && s.prismClasp?.opening) main.claspPulse=s.prismClasp.opening.pulse
   if (s.kit.opening) main.hookOpening=s.kit.opening.id
   if (antler) {
@@ -387,7 +387,9 @@ export function step(s:State,i:Input,dt:number) {
   const loaded = s.kit.antler?.phase === 'loaded' ? s.kit.antler : null
   if (loaded && i.pressed) loaded.tap = true
   const recastKiln=!!(i.skill&&s.technique.kiln)
-  const heavy=tickTechnique(s,i,dt,(e,n,interrupt)=>hurtEnemy(s,e,n,interrupt,undefined,'heavy'),formSignal(s))
+  const skillHit = (e:Entity,n:number,interrupt=false,source?:'plume'|'kiln')=>
+    hurtEnemy(s,e,trainedDamage(n,'technique',s.training),interrupt,undefined,source==='kiln'?'light':'heavy',source)
+  const heavy=tickTechnique(s,i,dt,skillHit,formSignal(s))
   if(s.prismOrder?.phase==='aim' && s.landmark) selectRail(s.prismOrder,s.landmark,p)
   if(i.nova&&p.novaCd===0)nova(s)
   if(p.dash>0){const ox=p.x,oz=p.z;p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt);brushBloom(s,ox,oz)}else{
@@ -402,8 +404,8 @@ export function step(s:State,i:Input,dt:number) {
     } else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
   if (loaded && !i.fire && s.technique.buffer <= 0) loaded.tap = false
-  if(s.technique.kiln)resolveKiln(s,dt,recastKiln,(e,n)=>hurtEnemy(s,e,n,false,undefined,'light','kiln'))
-  if(s.technique.plume)resolvePlume(s,dt,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy','plume'))
+  if(s.technique.kiln)resolveKiln(s,dt,recastKiln,(e,n)=>skillHit(e,n,false,'kiln'))
+  if(s.technique.plume)resolvePlume(s,dt,(e,n)=>skillHit(e,n,false,'plume'))
   if (s.cart) moveCart(s, dt)
   tickLandmark(s,dt,(e,n)=>hurtEnemy(s,e,n,true,undefined,'heavy'));driveEnemies(s,dt,beforeFlight);resolveWarnings(s,dt);tripThread(s,(e,n)=>hurtEnemy(s,e,n,false,undefined,'heavy'));advanceShots(s,dt);p.dash=Math.max(0,p.dash-dt)
   s.enemies=s.enemies.filter(e=>e.hp>0)

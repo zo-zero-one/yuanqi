@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+**猎人修习。** 在营地点「猎人修习」查看历史余烬和下一阶生命。累计结算 8、30、80 枚余烬后，出征生命依次提升至 110、120、130。选兵刃专精强化弩箭和环刃，或选武技专精强化 Q，下次出征生效。胜利和失利都会计入。[成长数值与三种配装对照](docs/modules/hunter-training.md)
+
 **转棱截阵。** 在雾松择物时接下沉星祭坛委托。第二波走上西座，用横轨截住双狼，或走上东座，等织星司亮出十字后震荡放斜轨。成功后可选折星扣，终战用震荡打断首领，再蓄满松手追中它，震荡冷却缩短两秒。[踏座、时机与奖励](docs/modules/territories.md#转棱截阵--祭坛的可选第二波) · [四格战斗实帧](docs/turn-prism.webp)
 
 **渡口复猎。** 首胜收下余羽哨，下一趟选渡口时可以勾「断缆委托」。站到缆桩前诱鸦锁向，再横走出带。撞断一桩，鸦在落点收翅 2.65 秒。渡口再胜可装备回潮钩，回到雾松步行躲开影狼冲锋，两秒内主击打中原敌，追加 24 伤害。[环刃站定与横移对照实录](docs/ferry-wheel.mp4) · [断缆实帧](docs/ferry-moorings.webp) · [领钩与雾松追击](docs/tidehook.webp) · [回潮钩规则](docs/modules/spoils.md#渡火鸦再胜--回潮钩)

@@ -14,3 +14,16 @@ export function nextTraining(embers:number) {
   const next=TRAINING_MARKS[trainingRank(embers)+1]
   return next===undefined ? '三阶已满' : `再结算 ${next-embers} 余烬升阶`
 }
+
+export type Focus = 'weapon' | 'technique'
+export type Training = { rank: Rank; focus: Focus }
+export const TRAINING_FOCUS = {
+  weapon: { name:'兵刃专精', perRank:5 },
+  technique: { name:'武技专精', perRank:8 },
+} as const
+export const asFocus=(v:unknown):Focus=>v==='technique'?'technique':'weapon'
+
+export function trainedDamage(base:number,source:Focus,training?:Training) {
+  if (!training || training.focus!==source) return base
+  return base*(1+training.rank*TRAINING_FOCUS[source].perRank/100)
+}

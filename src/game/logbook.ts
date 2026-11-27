@@ -15,7 +15,7 @@ function huntRecord(x:unknown):HuntRecord|undefined {
 export function huntLabel(h:HuntRecord){return [FORKS[h.route].name,h.lord&&'领主已讨伐',h.find&&`获${SPOILS[h.find].name}`,h.used>0&&`战利品触发 ${h.used} 次`].filter(Boolean).join(' · ')}
 export interface Entry { ferry?:true; date:number; mode:Mode; won:boolean; stage:number; kills:number; time:number; embers:number; perfects:number; relics:string[]; element?:ElementId; frame?:FrameId; unknownFrame?:true; mastery?:Mastery; arts?:number; hunt?:HuntRecord }
 export interface Book { courtWon:boolean; ferryWon:boolean; ferryWins:number; runs:number; wins:number; embers:number; fastest:number; entries:Entry[] }
-const key='emberward.log.v1'
+export const BOOK_KEY='emberward.log.v1'
 const nonneg=(x:unknown):x is number=>typeof x==='number'&&Number.isFinite(x)&&x>=0
 const validFrame=(x:unknown):x is FrameId=>x==='bow'||x==='wheel'
 export function emptyBook():Book{return{courtWon:false,ferryWon:false,ferryWins:0,runs:0,wins:0,embers:0,fastest:0,entries:[]}}
@@ -40,12 +40,25 @@ export function decodeBook(raw:string|null):Book {
     return {courtWon:typeof a.courtWon==='boolean'?a.courtWon:a.wins>0,ferryWon:ferryWins>0,ferryWins,runs:a.runs,wins:a.wins,embers:a.embers,fastest:a.fastest,entries}
   } catch{return emptyBook()}
 }
-export function loadBook():Book{try{return decodeBook(localStorage.getItem(key))}catch{return emptyBook()}}
+export function loadBook():Book{try{return decodeBook(localStorage.getItem(BOOK_KEY))}catch{return emptyBook()}}
 export function addEntry(book:Book,s:State):Book {
   if(s.phase!=='won'&&s.phase!=='lost')return book
   const won=s.phase==='won',row:Entry={...(s.ferry?{ferry:true as const}:{}),date:Date.now(),mode:s.mode,won,stage:s.stage,kills:s.kills,time:s.elapsed,embers:s.embers,perfects:s.perfects,relics:[...s.relics],hunt:s.stage>0?{route:s.route,lord:s.kit.serial>0,find:s.kit.last??undefined,used:s.kit.procs}:undefined,element:s.element,frame:s.frame,arts:s.art.uses,mastery:{...s.mastery}}
   const next={ferryWins:book.ferryWins+Number(won&&!!s.ferry),courtWon:book.courtWon||(won&&!s.ferry),ferryWon:book.ferryWon||(won&&!!s.ferry),runs:book.runs+1,wins:book.wins+Number(won),embers:book.embers+s.embers,fastest:won&&(!book.fastest||s.elapsed<book.fastest)?s.elapsed:book.fastest,entries:[row,...book.entries].slice(0,25)}
-  try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next
+  try{localStorage.setItem(BOOK_KEY,JSON.stringify(next))}catch{}return next
+}
+// Two open camp tabs may finish hunts against the same old journal.
+export async function settleEntry(local:Book,s:State):Promise<Book> {
+  const record=()=>{
+    const stored=loadBook()
+    return addEntry(stored.runs>local.runs ? stored : local,s)
+  }
+  try {
+    if (globalThis.navigator?.locks) return await navigator.locks.request(BOOK_KEY,record)
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name==='SecurityError')) throw error
+  }
+  return record()
 }
 export function duration(n:number){return `${Math.floor(n/60)}:${String(Math.floor(n)%60).padStart(2,'0')}`}
 export function pref(k:string,fallback:string){try{return localStorage.getItem('emberward.'+k)??fallback}catch{return fallback}}

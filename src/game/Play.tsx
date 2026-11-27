@@ -33,9 +33,9 @@ const formNames:Record<FormFlash,string>={finisher:'第三拍 · 破律',release
 const reactionNames: Record<FieldCue,string> = {ignition:'三纹爆燃',shatter:'寒印击碎',chain:'雷弧放电',beacon:'青焰已燃',parry:'正面格挡 · 绕侧或震荡',break:'盾面击破'}
 import './play.css'
 
-import { nextTraining, startingHealth, trainingRank, type Rank } from './training'
+import { nextTraining, startingHealth, trainingRank, type Training, type Focus } from './training'
 
-type Props = { bankedEmbers:number; target: HuntTarget; onFound: (id: HuntItem) => boolean; mode: Mode; element: ElementId; frame?:FrameId; bowSkill:BowSkill; wheelSkill:WheelSkill; onExit: (destination?: 'cabinet') => void; onFinish: (s: State) => FinaleItem | null; muted: boolean; onMute: () => void }
+type Props = { bankedEmbers:number; trainingFocus:Focus; target: HuntTarget; onFound: (id: HuntItem) => boolean; mode: Mode; element: ElementId; frame?:FrameId; bowSkill:BowSkill; wheelSkill:WheelSkill; onExit: (destination?: 'cabinet') => void; onFinish: (s: State) => Promise<FinaleItem | null>; muted: boolean; onMute: () => void }
 type Skill = 'attack' | 'dash' | 'nova' | 'ultimate' | 'skill'
 type Screen = Phase | 'pause' | 'error'
 const fixed = 1 / 60
@@ -125,9 +125,9 @@ class PlayLoop {
   private contract = false
   private destination:RouteId = 'classic'
 
-  constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, element: ElementId, frame:FrameId, bowSkill:BowSkill, wheelSkill:WheelSkill, rank:Rank, private publish: (h: Hud) => void, private finish: (s: State) => FinaleItem | null, private onFound: Props['onFound']) {
+  constructor(private root: HTMLElement, mount: HTMLElement, mode: Mode, element: ElementId, frame:FrameId, bowSkill:BowSkill, wheelSkill:WheelSkill, training:Training, private publish: (h: Hud) => void, private finish: Props['onFinish'], private onFound: Props['onFound']) {
     const cabinet = charmVault.read()
-    this.run = createRun(mode, undefined, element, frame, loadoutOf(cabinet, 'bell'), loadoutOf(cabinet, 'shuttle'), spoilsVault.read(), bowSkill, wheelSkill,rank)
+    this.run = createRun(mode, undefined, element, frame, loadoutOf(cabinet, 'bell'), loadoutOf(cabinet, 'shuttle'), spoilsVault.read(), bowSkill, wheelSkill,training)
     this.canvas.setAttribute('aria-label', '逐烬，三维森林战场')
     this.canvas.dataset.control = 'world'
     mount.appendChild(this.canvas)
@@ -351,6 +351,12 @@ class PlayLoop {
   private collect(id: CharmId) {
     charmVault.acquire(id); this.found(id); this.pickup = id; this.pickupUntil = this.run.elapsed + 4
   }
+  private async settle() {
+    this.finalePrize=await this.finish(this.run)
+    if (this.gone) return
+    if (this.finalePrize) this.found(this.finalePrize)
+    this.sync()
+  }
   private tick = (now: number) => {
     this.frame = 0
     if (this.gone || this.screen !== 'fight') return
@@ -389,8 +395,7 @@ class PlayLoop {
     if (transition) {
       this.stop(); this.clear()
       if (!this.ended && (this.run.phase === 'won' || this.run.phase === 'lost')) {
-        this.ended = true; sound(this.run.phase === 'won' ? 'win' : 'lose'); this.finalePrize = this.finish(this.run)
-        if (this.finalePrize) this.found(this.finalePrize)
+        this.ended = true; sound(this.run.phase === 'won' ? 'win' : 'lose'); void this.settle(); return
       }
       this.sync()
       return
@@ -420,17 +425,18 @@ function Action({ skill, code, label, cd, max, tap, hint, fill, state, title, ma
 function Instructions({skill,kiln}:{skill:string;kiln:boolean}) {
   return <div className="ew-instructions"><div><kbd>WASD / ↑↓←→</kbd><span>移动</span></div><div><kbd>J / 按住射击</kbd><span>点射三拍；按住连射，蓄满松手打重击</span></div><div><kbd>鼠标左键</kbd><span>朝指针连射</span></div><div><kbd>Space / 闪避</kbd><span>穿过攻击预警</span></div><div><kbd>Q / 武技</kbd><span>{skill}；{kiln?'显示「回收」时再按引月，不按则合炉。有炉时不消耗烬返。':'烬返时无视冷却，追加震断'}</span></div><div><kbd>E / 震荡</kbd><span>打断蓄力，清除敌弹</span></div><div><kbd>R / 猎印</kbd><span>主箭命中、完美闪避充能；满印释放终式</span></div><div><kbd>Esc / Ⅱ</kbd><span>暂停或继续</span></div></div>
 }
-function PlayRun({ bankedEmbers, target, onFound, mode, element, frame='bow', bowSkill, wheelSkill, onExit, onFinish, muted, onMute, retry }: Props & { retry: () => void }) {
+function PlayRun({ bankedEmbers, trainingFocus, target, onFound, mode, element, frame='bow', bowSkill, wheelSkill, onExit, onFinish, muted, onMute, retry }: Props & { retry: () => void }) {
   const root = useRef<HTMLElement>(null), host = useRef<HTMLDivElement>(null), modal = useRef<HTMLDivElement>(null)
   const engine = useRef<PlayLoop | null>(null), latestFinish = useRef(onFinish)
-  const [entryRank]=useState(()=>trainingRank(bankedEmbers))
+  const [training]=useState(()=>({rank:trainingRank(bankedEmbers),focus:trainingFocus}))
+  const entryRank=training.rank
   const [h, setHud] = useState<Hud | null>(null)
   useLayoutEffect(() => { latestFinish.current = onFinish }, [onFinish])
   useLayoutEffect(() => {
-    const loop = new PlayLoop(root.current!, host.current!, mode, element, frame, bowSkill, wheelSkill, entryRank, setHud, s => latestFinish.current(s), onFound)
+    const loop = new PlayLoop(root.current!, host.current!, mode, element, frame, bowSkill, wheelSkill, training, setHud, s => latestFinish.current(s), onFound)
     engine.current = loop; loop.start()
     return () => { loop.dispose(); engine.current = null }
-  }, [mode,element,frame,bowSkill,wheelSkill,entryRank,onFound])
+  }, [mode,element,frame,bowSkill,wheelSkill,training,onFound])
   const screen = h?.screen, blocked = !!screen && screen !== 'fight'
   const runBowSkill=h?.bowSkill??bowSkill, runWheelSkill=h?h.wheelSkill??'recall':wheelSkill, tech=skillFor(frame,runBowSkill,runWheelSkill)
   useLayoutEffect(() => {
@@ -462,7 +468,7 @@ function PlayRun({ bankedEmbers, target, onFound, mode, element, frame='bow', bo
       <header className="ew-sector"><Crest/><div className="ew-sector-text"><div className="ew-field-eyebrow">{modeLabel(mode)}<i/>区域 {stageNo} <em>/ 03</em></div><h1>{stage.name}</h1><div className="ew-stage-en">{stage.en}</div></div></header>
       <div className="ew-objective"><div><i className="ew-diamond"/><strong data-raven={h.raven} data-tell={h.tell??h.field.tell} data-cart-target={h.cartTarget}>{h.ferry?(h.raven?(h.snagged?'缆绳缠翼 · 蓄力反击':h.secondPass&&h.raven==='wind'?'单爪点地 · 再掠一次':ravenTells[h.raven]):'击败渡火鸦'):h.cartTarget?(h.cartTarget==='cart'?'掠翅扑车 · 截击':'掠翅扑你 · 引离车辙'):h.sealSide?`${h.sealSide<0?'左':'右'}翼晶印 · 离开狭口`:h.tell?forkTells[h.tell]:h.field.tell==='pollen'?'粉环 · 贴身或退圈':h.field.tell==='lattice'?'裁线 · 斜走出十字':h.stage===2?'击败霜冠鹿王':h.between&&h.wave<h.waves?'准备下一波':h.stage===0||h.route==='nest'?'驱散棘羽群':'击退星织会'}</strong><span>波次 <b>{h.wave}</b> / {h.waves}</span></div><div className="ew-progress"><i style={{ width: `${percent(h.slain, h.total)}%` }}/></div><FieldNotes f={h.field}/>{h.brokenPosts!==undefined&&<small data-moorings={h.brokenPosts}>断缆 {h.brokenPosts} / 2 · {h.brokenPosts===2?'两桩已断':'诱鸦掠过缆桩'}</small>}</div>
       <nav className="ew-field-tools" aria-label="战局设置"><span className="ew-clock"><Clock3 aria-hidden="true"/>{h.time}</span><button type="button" aria-label={muted ? '开启声音' : '静音'} aria-pressed={muted} onClick={e => { onMute(); if (e.detail > 0) root.current?.focus({ preventScroll: true }) }}>{muted ? <VolumeX/> : <AudioLines/>}</button><button type="button" aria-label="暂停游戏" aria-keyshortcuts="Escape" onClick={pause}><Pause/></button></nav>
-      {h.boss && <aside className="ew-boss"><span>境域领主 <i/> {h.boss.en}</span><div><strong>{h.boss.name}</strong><b>{Math.ceil(percent(h.boss.hp, h.boss.max))}%</b></div><Meter name={h.boss.name+'生命'} value={h.boss.hp} max={h.boss.max}/></aside>}
+      {h.boss && <aside className="ew-boss"><span>境域领主 <i/> {h.boss.en}</span><div><strong>{h.boss.name}</strong><small className="ew-boss-health">{h.boss.hp} / {h.boss.max}</small><b>{Math.ceil(percent(h.boss.hp, h.boss.max))}%</b></div><Meter name={h.boss.name+'生命'} value={h.boss.hp} max={h.boss.max}/></aside>}
       <aside className={`ew-vitals${h.hp / h.maxHp <= .3 ? ' ew-low' : ''}`}><div className="ew-life-title"><Heart aria-hidden="true"/><strong>猎人生命</strong><b>{h.hp}<small> / {h.maxHp}</small></b></div><Meter name="猎人生命" value={h.hp} max={h.maxHp}/><div className="ew-tally"><span><Flame/>余烬 <b>{h.embers}</b></span><i/><span><Swords/>击败 <b>{h.kills}</b></span></div><LoadoutStrip f={h.field}/><CharmStrip bell={h.bell} shuttle={h.shuttle} burst={h.bellBurst}/><TrophyStrip id={h.active} ready={h.ready} hint={h.antlerHint} phase={h.antlerPhase}/>
         <div className="ew-feedback">{h.formEvent&&<strong className="ew-form-label" data-form-event={h.formEvent}>{formNames[h.formEvent]}</strong>}{h.reaction&&<strong className="ew-reaction-label">{h.reaction}</strong>}{(h.perfect || h.riposte > 0) && <div className="ew-perfect"><Zap/>{h.riposte > 0 ? '烬返已装填' : '完美闪避'} <small>{h.riposte > 0 ? `${h.kiln.phase==='idle'?'平A贯穿 / Q震断':'平A贯穿 · 收轮保留烬返'} · ${h.riposte.toFixed(1)}s` : '震荡已就绪'}</small></div>}{h.combo >= 2 && <div className="ew-combo"><b>×{h.combo}</b> 连斩</div>}{h.loot && <div className="ew-loot">{h.loot}</div>}{screen === 'fight' && pickup}</div>
       </aside>

@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Compass, Crown, Crosshair, Flag, Flame, Footprints, Gamepad2, History, Landmark, Map, Maximize, Minimize, Moon, Mouse, Mountain, ScrollText, Shield, Sparkles, Swords, Tent, Trees, Trophy, Volume2, VolumeX, Wind, X } from 'lucide-react'
 import { STAGES, type BowSkill, type ElementId, type FrameId, type Mode, type State, type WheelSkill } from './types'
 import { RELICS } from './sim'
-import { addEntry, duration, entryWeapon, equipped, equippedBowSkill, equippedFrame, equippedWheelSkill, loadBook, pref, saveLoadout, savePref } from './logbook'
+import { settleEntry, BOOK_KEY, duration, entryWeapon, equipped, equippedBowSkill, equippedFrame, equippedWheelSkill, loadBook, pref, saveLoadout, savePref } from './logbook'
 import { muteSound, sound, unlockSound } from './sound'
 import { FORM_RULES, skillFor, weaponName } from './forms'
 import { KILN } from './kiln'
@@ -15,7 +15,8 @@ import type { FinaleItem, SpoilRoute } from './spoils'
 import { huntLabel } from './logbook'
 import { currentTarget, huntTarget, HUNT_KEY, itemName, targetSource, type HuntItem, type HuntTarget } from './huntTarget'
 import { CHARM_KEY } from './charmVault'
-import { nextTraining, startingHealth, trainingRank, TRAINING_MARKS } from './training'
+import { TrainingPanel } from './TrainingPanel'
+import { asFocus, startingHealth, trainingRank, type Focus } from './training'
 import './camp.css'
 const Play = lazy(() => import('./Play'))
 const locations = [
@@ -49,6 +50,12 @@ export default function Camp() {
   const [play,setPlay]=useState(false),[panel,setPanel]=useState<Panel>(null),[guide,setGuide]=useState<'controls'|'relics'>('controls'),[mode,setMode]=useState<Mode>(()=>pref('mode','hunt')==='nightmare'?'nightmare':'hunt'),[muted,setMuted]=useState(()=>pref('mute','0')==='1'),[book,setBook]=useState(loadBook),[full,setFull]=useState(false),[notice,setNotice]=useState('')
   const [element,setElement]=useState(equipped),[frame,setFrame]=useState(equippedFrame),[bowSkill,setBowSkill]=useState(equippedBowSkill),[wheelSkill,setWheelSkill]=useState(equippedWheelSkill)
   const rank=trainingRank(book.embers)
+  const [trainingFocus,setTrainingFocus]=useState(()=>asFocus(pref('trainingFocus','weapon')))
+  function train(focus:Focus){
+    setTrainingFocus(focus)
+    if (!savePref('trainingFocus',focus)) setNotice('专精已用于本次会话，下次打开时需重新选择。')
+    sound('select')
+  }
   const tech=skillFor(frame,bowSkill,wheelSkill),kiln=frame==='wheel'&&wheelSkill==='moonKiln'
   const dialog=useRef<HTMLDialogElement>(null),bookRef=useRef(book)
   const [target, setTarget] = useState(huntTarget.read)
@@ -68,6 +75,10 @@ export default function Camp() {
     if (book.ferryWins>=2) spoilsVault.grantFinale('tidehook')
     setTarget(currentTarget())
     const changed = (e: StorageEvent) => {
+      if (e.key===BOOK_KEY) {
+        const updated=loadBook()
+        if (updated.runs>bookRef.current.runs) { bookRef.current=updated; setBook(updated) }
+      }
       if (e.key === null || [HUNT_KEY, CHARM_KEY, SPOILS_KEY].includes(e.key)) setTarget(currentTarget())
     }
     window.addEventListener('storage', changed)
@@ -87,7 +98,7 @@ export default function Camp() {
     sound('select');setPanel(null)
   }
   function start(){unlockSound();sound('select');setPanel(null);setPlay(true)}
-  function finish(s:State): FinaleItem | null {const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)
+  async function finish(s:State): Promise<FinaleItem | null> {const next=await settleEntry(bookRef.current,s);bookRef.current=next;setBook(next)
     if (s.phase !== 'won') return null
     const prize=s.ferry?(next.ferryWins>=2?'tidehook':'whistle'):'antler'
     const fresh = !spoilsVault.read().owned.includes(prize)
@@ -95,7 +106,7 @@ export default function Camp() {
     return fresh ? prize : null
   }
   async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
-  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play bankedEmbers={book.embers} target={target} onFound={found} mode={mode} element={element} frame={frame} bowSkill={bowSkill} wheelSkill={wheelSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={destination=>{setPlay(false);setPanel(destination ?? null)}}/></Suspense>
+  if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play trainingFocus={trainingFocus} bankedEmbers={book.embers} target={target} onFound={found} mode={mode} element={element} frame={frame} bowSkill={bowSkill} wheelSkill={wheelSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={destination=>{setPlay(false);setPanel(destination ?? null)}}/></Suspense>
   const region=typeof panel==='number'?locations[panel]:null
   return <div className="ew-camp">
     <header className="ew-head"><div className="ew-wrap ew-head-inner"><button type="button" className="ew-brand" onClick={()=>open(null)} aria-label="逐烬，返回营地"><Sigil/><span><b>逐烬</b><small>EMBERWARD</small></span></button>
@@ -114,12 +125,7 @@ export default function Camp() {
     <footer className="ew-foot"><div className="ew-wrap"><span><span className="ew-foot-glyph">✧</span> 逐烬 <i/> EMBERWARD</span><span><i className="ew-dot"/> 本地存档 <b>·</b> V 1.2</span></div></footer>
     {notice&&<div role="status" className="ew-notice">{notice}</div>}
     <dialog ref={dialog} className="ew-dialog" onCancel={()=>setPanel(null)} onClick={e=>{if(e.target===e.currentTarget)setPanel(null)}} aria-labelledby="ew-dialog-title"><div className={'ew-sheet '+(region?'region':'')}><button onClick={()=>open(null)} className="ew-close" aria-label="关闭"><X size={19}/></button>
-      {panel==='training'&&<section className="ew-training"><h2 id="ew-dialog-title">猎人修习</h2>
-        <p className="ew-lead">胜利或失利时，拾得的余烬都计入修习。主动回营会放弃本趟余烬。</p>
-        <p data-training-rank={rank}>当前 {rank} 阶　·　出征生命 <strong>{startingHealth(rank)}</strong></p>
-        <p>已结算 {book.embers} 余烬　·　{nextTraining(book.embers)}</p>
-        <ol className="ew-training-marks" aria-label="修习里程">{TRAINING_MARKS.map((mark,i)=><li key={mark} aria-current={rank===i?'step':undefined}><b>{mark} 余烬</b><small>{startingHealth(i as typeof rank)} 生命</small></li>)}</ol>
-      </section>}
+      {panel==='training'&&<TrainingPanel embers={book.embers} focus={trainingFocus} onTrain={train} frame={frame} element={element} bowSkill={bowSkill} wheelSkill={wheelSkill} mode={mode}/>}
       {panel==='cabinet'&&<><div className="ew-armory"><h2 id="ew-dialog-title">猎装藏柜</h2><GearCabinets expanded target={target} onMark={mark}/></div><button type="button" className="ew-link-btn" onClick={()=>open(null)}><Tent size={16}/>返回营地</button></>}
       {panel==='forge'&&<Armory target={target} onMark={mark} current={element} currentFrame={frame} currentBowSkill={bowSkill} currentWheelSkill={wheelSkill} equip={equip} cancel={()=>open(null)}/>}
       {panel==='guide'&&<><Eyebrow>HUNTER'S CODEX</Eyebrow><h2 id="ew-dialog-title">猎人手册</h2><div className="ew-tabs"><button className={guide==='controls'?'selected':''} onClick={()=>{cue();setGuide('controls')}}><Gamepad2 size={16}/>战斗操作</button><button className={guide==='relics'?'selected':''} onClick={()=>{cue();setGuide('relics')}}><Sparkles size={15}/>遗物目录</button></div>{guide==='controls'?<><div className="ew-guide-intro"><Crosshair/>雾松清场后先选去向，再领遗物。经典祭坛追星织梭，两座领地各有两件永久装备。密室可额外接受「碎镜围猎」：领主战近台震荡可拆镜，也可诱双轨压碎镜面、走中缝蓄力反击。普通密室掉落相同，鹿王首胜后还可改走渡口。</div><div className="ew-control-list">{controls(frame,tech,kiln).map(([key,name,line])=><div key={key}><kbd>{key}</kbd><div><strong>{name}</strong><p>{line}</p></div></div>)}</div><small className="ew-touch-note"><Mouse size={14}/>触屏：左侧摇杆移动。点按「{frame==='bow'?'射击':'掷环'}」打三拍，长按蓄满后松手打出重击。轻点「武技」发动{tech.skill}；{kiln?'看到「回收」再点同一按钮引月，不点则自动合炉。有炉时优先收轮，无炉时才用「反击」。':'完美闪避后，同一按钮变为「反击」。'}猎印蓄满后轻点释放终式。</small></>:<div className="ew-relics">{Object.values(RELICS).map(r=>{const Icon=({split:Footprints,pierce:Crosshair,rapid:Wind,nova:Flame,dash:Compass,heart:Shield})[r.icon];return <div key={r.en}><Icon/><div><small>{r.en}</small><h3>{r.name}</h3><p>{r.desc}</p></div></div>})}</div>}</>}

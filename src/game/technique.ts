@@ -43,10 +43,10 @@ export function tickTechnique(s:State,i:Input,dt:number,hit:Damage,emit:Signal) 
         if(live)plantKiln(s,live)
       }else if(s.frame==='bow'&&s.bowSkill==='reversePlume')plantPlume(s)
       else if(s.frame==='bow'&&target){const at={x:target.x,z:target.z};t.stars.push({...at,time:.27,beat:0});emit('starAim',at,R.starRadius)}
-      else if(s.frame==='wheel'){for(const b of s.shots)returnWheel(b);emit('recall',p,R.recallRadius,p.angle);area(s,p,R.recallRadius,36,hit)}
+      else if(s.frame==='wheel'){for(const b of s.shots)returnWheel(b);emit('recall',p,R.recallRadius,p.angle);area(s,p,R.recallRadius,R.recallDamage,hit)}
     }
   }
-  for(const mark of t.stars){mark.time-=dt;if(mark.time<=1e-8){emit('starRain',mark,R.starRadius);area(s,mark,R.starRadius,26,hit);mark.time+=.27;mark.beat++}}
+  for(const mark of t.stars){mark.time-=dt;if(mark.time<=1e-8){emit('starRain',mark,R.starRadius);area(s,mark,R.starRadius,R.starDamage,hit);mark.time+=.27;mark.beat++}}
   t.stars=t.stars.filter(m=>m.beat<2)
   return heavy
 }
