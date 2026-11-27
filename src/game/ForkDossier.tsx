@@ -1,3 +1,4 @@
+import type { MistId } from './mistRelics'
 import { Check, Compass } from 'lucide-react'
 import { enemyHealth, enemyHit } from './enemyStats'
 import { FORKS, routeOpponents, type RouteId } from './routes'
@@ -14,11 +15,11 @@ export function nextPrize(route:RouteId, owned:readonly SpoilId[]) {
   return id ? `下件 · ${SPOILS[id].name}` : '已集齐 · 额外 3 余烬'
 }
 type Props = {
-  nightmare:boolean; selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
+  mistGear?:MistId; nightmare:boolean; selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
   contract: boolean; onToggle: () => void
   target: HuntTarget; charm: CharmId | null; trophy: SpoilId | null
 }
-export function ForkDossier({nightmare, selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
+export function ForkDossier({mistGear, nightmare, selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
   const spec = FORKS[selected], markedRoutes = target ? targetRoutes(target) : []
   const commission = selected==='classic' ? '转棱截阵' : selected==='nest' ? '护送萤车' : '碎镜围猎'
   const mode=nightmare?'nightmare':'hunt'
@@ -42,6 +43,9 @@ export function ForkDossier({nightmare, selected, owned, onPick, contract, onTog
         <li key={kind}><b>{name}</b> {enemyHealth(kind,1,mode,elite)} 生命 · {move} {enemyHit(damage,mode)} 伤害</li>
       )}</ul>
       <p>{selected==='classic'?(nightmare?'首波盾卫护阵。先手狼压低身子，首扑能打断蓄力。可从另一翼绕盾，满蓄打断织星司。':'绕侧击破盾誓，前往第三地区。'):nestHint}</p>
+      {mistGear && <p data-mist-route={mistGear}>{mistGear==='twinBell'
+        ? {classic:'双生铃可连住前排影狼与后排织星司。',nest:'巢母与掠翅同场。连住两者，打护卫也会伤到巢母。',vault:'仪主和执镜侍同场。可借铃线同时消耗两者。'}[selected]
+        : {classic:'绕开盾面给施法者留钉。带断咏钉头时，三钉齐拔可断裁线。',nest:'巢母与掠翅可分别留钉，近身武技命中两者即可一同拔钉。',vault:'执镜侍起手落晶时，断咏钉头可用满钉打断。'}[selected]}</p>}
     </div>
     <button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}>
       <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='classic'?'第二波 · 横轨截双狼或斜轨断咏，可择折星扣':selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>

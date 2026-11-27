@@ -22,7 +22,7 @@ import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickS
 
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
 import { interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
-import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes'
+import { FORKS, forkCast, isLord, routeWaves, routeGround, type RouteId } from './routes'
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
@@ -33,13 +33,15 @@ import { directDamage, runLevel } from './runGrowth'
 import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
 import { CLASP, claspHit, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
-import { MIST, bellPartner, collectMistFind, hasMistFinds, markMistTarget, settleBell } from './mistRelics'
+import { MIST, bellPartner, collectMistFind, hasMistFinds, markMistTarget, offerMistUpgrade, settleBell } from './mistRelics'
 import { selectRail } from './prismOrder'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
-  twinBell:{name:'双生铃',en:'TWIN BELLS',desc:'雾松首波后拾取。主击先后命中两个活敌即可连铃。随后打伤其中一只，另一只受到其实收伤害的 35%。',icon:'split'},
-  rendNail:{name:'裂甲钉',en:'RENDING NAIL',desc:'雾松首波后拾取。普通主箭或去程主轮在每个敌人身上最多留三枚钉。武技命中时一次拔出，每钉追加 9 伤害。',icon:'pierce'},
+  twinBell:{name:'双生铃',en:'TWIN BELLS',desc:`雾松首波后拾取。主击先后命中两个活敌即可连铃。随后打伤其中一只，另一只受到其实收伤害的 ${MIST.echo*100}%。`,icon:'split'},
+  rendNail:{name:'裂甲钉',en:'RENDING NAIL',desc:`雾松首波后拾取。普通主箭或去程主轮在每个敌人身上最多留三枚钉。武技命中时一次拔出，每钉追加 ${MIST.nailDamage} 伤害。`,icon:'pierce'},
+  bellRelay:{name:'续响铃舌',en:'RELAY CLAPPER',desc:`强化双生铃。一端倒下时，将铃线接到倒地点 ${MIST.relayRange} 米内最近的另一只活敌，保留仍在战斗的一端。`,icon:'split'},
+  nailBreak:{name:'断咏钉头',en:'SPELLBREAKER',desc:'强化裂甲钉。武技一次拔出三枚钉时，打断普通敌人正在准备的招式。对精英和首领仍造成拔钉伤害。',icon:'pierce'},
   prismClasp:{name:'折星扣',en:'PRISM CLASP',desc:`转棱截阵成功后可选。震荡打断起手后 ${CLASP.window} 秒内，蓄满松手的主箭或去程环刃命中原敌，本次震荡冷却缩短 ${CLASP.refund} 秒。每次震荡限一次。`,icon:'nova'},
   resound:{name:'复鸣',en:'AFTERCHIME',desc:'穿种引爆后留下第二枚萤种；再以主击穿过可引爆一次。不会连生。需佩棘羽铃。',icon:'split'},
   huskheart:{name:'蜜囊',en:'HONEYCOMB',desc:'入手时获得一层蜜壳；蓄满松手的主击命中也能补壳。下一次实际受伤最多减免 10 点，不叠层。',icon:'heart'},
@@ -180,7 +182,11 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
   const other=tone==='guard'?undefined:bellPartner(s,e)
   const lost=Math.min(damage,e.hp)
   applyEnemyHit(s,e,damage,interrupt,angle,tone,source)
-  if(other && lost>0)applyEnemyHit(s,other,lost*MIST.echo)
+  if(other && lost>0){
+    applyEnemyHit(s,other,lost*MIST.echo)
+    const pulse=effect(s,'blast',e,1,undefined,.24)
+    pulse.mistCue='echo';pulse.to={x:other.x,z:other.z}
+  }
   if(e.hp===0 || other?.hp===0)settleBell(s)
 }
 function applyEnemyHit(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light',source?:'plume'|'kiln') {
@@ -435,6 +441,7 @@ function clear(s:State) {
     if(s.stage===1 && s.route==='classic' && order?.phase==='fired' && (order.wolves>=2 || order.interrupted))
       s.choices.push('prismClasp')
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
+    offerMistUpgrade(s)
   }
 }
 type Departure = { route:RouteId; style?:LinkStyle; finish?:LinkFinish; commission?:'prism'|'mirrors'|'cart'; ferry?:boolean; moorings?:boolean }
@@ -502,8 +509,12 @@ export function step(s:State,i:Input,dt:number) {
   const recastKiln=!!(i.skill&&s.technique.kiln)
   const skillHit = (e:Entity,n:number,interrupt=false,source?:'plume'|'kiln')=>{
     const nails=e.nails??0
-    if(nails)delete e.nails
-    hurtEnemy(s,e,directDamage(n,'technique',s.training,runLevel(s.stage))+linkContact(s,e)+nails*MIST.nailDamage,interrupt,undefined,source==='kiln'?'light':'heavy',source)
+    const sever=nails===MIST.maxNails && has(s,'nailBreak') && !e.elite && !isLord(e.kind) && windingUp(s,e)
+    if(nails){
+      delete e.nails
+      effect(s,'blast',e,nails,undefined,.32).mistCue='extract'
+    }
+    hurtEnemy(s,e,directDamage(n,'technique',s.training,runLevel(s.stage))+linkContact(s,e)+nails*MIST.nailDamage,interrupt||sever,undefined,source==='kiln'?'light':'heavy',source)
   }
   const heavy=tickTechnique(s,i,dt,skillHit,formSignal(s))
   if(s.prismOrder?.phase==='aim' && s.landmark) selectRail(s.prismOrder,s.landmark,p)

@@ -317,6 +317,15 @@ export class WorldView {
     const n=k==='shatter'?11:k==='break'?8:k==='parry'?5:12,r=k==='ignition'?f.size:k==='beacon'?f.size:1.08;this.ring(x,z,(.25+u*.75)*r,color,a,k==='parry'?.085:.042);for(let i=0;i<n;i++){const g=i*TAU/n+f.id,b=r*(.26+.75*u);this.field.shard.put(frame(x+Math.sin(g)*b,.23+Math.sin(Math.PI*u)*(k==='beacon'?1.65:.83),z+Math.cos(g)*b,.064*a,(k==='shatter'?.36:k==='beacon'?.28:.12)*a,.13*a,g,-.42),color)}
   }
   private effect(f:Effect,s:State){const u=clamp(f.age/Math.max(.001,f.life)),a=1-u,c=sparkColor[f.kind],sz=f.size,k=f.kind,x=f.x,z=f.z,t=this.time
+    if(f.mistCue==='echo' && f.to){
+      const progress=this.motion?u:1
+      this.glow(x+(f.to.x-x)*progress,1.4,z+(f.to.z-z)*progress,.86,'#aaf9e6',a)
+      return
+    }
+    if(f.mistCue==='extract'){
+      for(let i=0;i<sz;i++)this.field.shard.put(frame(x+(i-(sz-1)/2)*(.28+.46*u),1.3+(this.motion?u:0),z,.1*a,.56*a,.12,0,0,(i-1)*.45),'#ffe1a1')
+      return
+    }
     if (f.antlerCue) {
       if (f.antlerCue === 'frostWeave') {
         const spread = this.motion ? .22 + u*.76 : .61
@@ -419,7 +428,7 @@ export class WorldView {
       if(one && two){
         this.glow(two.x,1.4,two.z,.58,'#88e1d0',.78)
         const dx=two.x-one.x,dz=two.z-one.z
-        this.shapes.spark.put(frame((one.x+two.x)/2,1.4,(one.z+two.z)/2,.055,.045,Math.hypot(dx,dz),Math.atan2(dx,dz)),'#94decf')
+        this.shapes.spark.put(frame((one.x+two.x)/2,1.4,(one.z+two.z)/2,.055,.045,Math.hypot(dx,dz)/2,Math.atan2(dx,dz)),'#94decf')
       }
     }else if(gear?.id==='rendNail'){
       for(const e of s.enemies)for(let n=0;n<(e.nails??0);n++)
