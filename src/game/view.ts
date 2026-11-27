@@ -19,7 +19,7 @@ import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, typ
 import { plumeBudget, plumeShape, plumeMaterial, paintPlumeAnchor, paintPlumeShoulder, paintPlumeCue, type PlumeShape, type PlumeBrush } from './plumeArt'
 import { kilnBudget, kilnShape, kilnMaterial, paintKiln, paintKilnCue, type KilnBrush, type KilnShape } from './kilnArt'
 import type { SpoilId } from './spoils'
-import { isLord, type RouteId } from './routes'
+import { isLord, roostRefuge, type RouteId } from './routes'
 import type { Effect, Foe, State, V } from './types'
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
@@ -93,6 +93,22 @@ export class WorldView {
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
+  private roostMarker?:Batch
+  private markRoostOpening(x:number,z:number) {
+    if (!this.roostMarker) {
+      const material=decals(`vec2 p=abs(coord*2.-1.);float d=p.x+p.y;float aa=fwidth(d);
+        float alpha=1.-smoothstep(.93-aa,.93+aa,d);
+        vec3 color=mix(vec3(.015,.07,.075),ink,1.-smoothstep(.69-aa,.69+aa,d));
+        color=mix(color,vec3(.96,1.,.91),1.-smoothstep(.26-aa,.26+aa,d));
+        gl_FragColor=vec4(color,alpha);`)
+      // The inner ring is small enough for the matron's wings to cover this waypoint.
+      material.depthTest=false
+      this.roostMarker=new Batch(this.scene,groundQuad(),material,1,7)
+      this.batches.push(this.roostMarker)
+      this.materials.push(material)
+    }
+    this.roostMarker.put(frame(x,.08,z,.78,1,.78),jade)
+  }
   private mooringMeshes?: [Batch,Batch]
   private drawMoorings(posts: NonNullable<State['moorings']>) {
     if (!this.mooringMeshes) {
@@ -373,6 +389,8 @@ export class WorldView {
       if(old?.age===f.age&&!!old.contact?.kiln!==!!f.contact.kiln){if(!f.contact.kiln)this.contacts.set(f.contact.target,f);continue}
       if(!old||old.age>f.age||f.contact.tone==='heavy')this.contacts.set(f.contact.target,f)
     }
+    const refuge=roostRefuge(s.warnings)
+    if (refuge) this.markRoostOpening(refuge.opening.x,refuge.opening.z)
     for(const w of s.warnings){const progress=1-clamp(w.time/Math.max(.001,w.total)),color=w.dodged?jade:w.pattern==='volley'?'#f078b8':'#ff775c',a=Math.atan2(w.dx,w.dz)
       paintForkTell(this.forkBrush,w,this.motion)
       if(w.shape==='ring')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius),color,6,progress,(w.inner??0)/w.radius)

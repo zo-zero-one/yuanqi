@@ -238,6 +238,7 @@ function warn(s:State,e:Entity,shape:Warning['shape'],pattern:Warning['pattern']
   }
   return w
 }
+const nightmareRoost=(s:State)=>s.mode==='nightmare' && s.stage===1 && s.route==='nest' && s.wave===3
 function callRoostGuard(s:State,ring:Warning,wind:number) {
   const guard=s.enemies.find(e=>e.kind==='skate' && e.hp>0 && e.stun<=0 && e.wind<=0)
   if (!guard || s.warnings.some(w=>w.owner===guard.id)) return
@@ -268,11 +269,19 @@ function act(s:State,e:Entity,d:number,p:V) {
   if(e.kind==='skate'||e.kind==='cantor'||e.kind==='matron'||e.kind==='orrery'){
     const aim = s.cart && p===s.cart ? {x:p.x+.32*Math.cos(e.angle),z:p.z-.32*Math.sin(e.angle)} : p
     const moves=forkCast(e.kind,e,aim,e.turn,e.hp/e.maxHp<.52);if(!moves.length)return
+    if (e.kind==='skate' && nightmareRoost(s)) {
+      const matron=s.enemies.find(lord=>lord.kind==='matron' && lord.hp>0 && lord.hp<lord.maxHp*.52)
+      // Save the dive if its windup and landing recovery would overlap her next wingbeat.
+      if (matron && matron.turn%2===1 && matron.stun<=0 && matron.cooldown<=1.05) {
+        e.cooldown=matron.cooldown
+        return
+      }
+    }
     const seal=s.mirror&&e.kind==='cantor'?sideSeal(s,e):null
     const press=s.mirror&&moves[0].pattern==='press',cast=s.serial+1
     if(press && s.warnings.some(w=>w.sealSide&&cutsGap({...moves[0],dx:Math.sin(moves[0].angle),dz:Math.cos(moves[0].angle)},moves[1],w,w.radius)))return
     for(const c of moves){const w=warn(s,e,c.shape,c.pattern,seal??c,seal?MIRROR.seal:c.radius,c.length,c.wind,c.damage,c.angle,c.inner);if(s.cartOrder==='active'&&c.pattern==='swoop')w.cartTarget=p===s.cart?'cart':'hunter';if(seal)w.sealSide=seal.side;if(press)w.cast=cast
-      if(c.pattern==='wingbeat' && s.mode==='nightmare' && s.stage===1 && s.route==='nest' && s.wave===3 && e.hp<e.maxHp*.52) callRoostGuard(s,w,c.wind)
+      if(c.pattern==='wingbeat' && nightmareRoost(s) && e.hp<e.maxHp*.52) callRoostGuard(s,w,c.wind)
     }
     e.cooldown=(e.kind==='matron'||e.kind==='orrery')?(e.hp/e.maxHp<.52?1.86:2.52):e.kind==='skate'?2.1:2.7;e.turn++;return
   }

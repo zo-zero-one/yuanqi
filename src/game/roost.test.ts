@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { roostRefuge } from './routes'
 import { chooseRelic, createRun, inside, step } from './sim'
 import { blankInput, FIXED_STEP, LIMIT, type Input, type Mode, type State } from './types'
 
@@ -84,7 +85,7 @@ test('a stunned or already diving guard keeps its own recovery or lock, and ordi
   for (const scenario of ['stun','diving','hunt','threshold','pods','wave','route'] as const) {
     const {s,guard,matron}=nest(scenario==='hunt'?'hunt':'nightmare')
     if (scenario==='stun') guard.stun=.5
-    if (scenario==='diving') { matron.cooldown=1; guard.cooldown=0; tick(s); matron.cooldown=0 }
+    if (scenario==='diving') { matron.cooldown=1.2; guard.cooldown=0; tick(s); matron.cooldown=0 }
     if (scenario==='threshold') matron.hp=matron.maxHp*.52
     if (scenario==='pods') matron.turn=2
     if (scenario==='wave') s.wave=2
@@ -120,4 +121,27 @@ test('the indicated foothold stays on the board and outside both hitboxes near e
       expect(lane.length).toBeGreaterThan(.45)
     }
   }
+})
+
+test('the shared HUD and ground marker expire if either caster is killed during the lock',()=>{
+  for (const target of ['guard','matron'] as const) {
+    const {s,guard,matron}=nest()
+    const victim=target==='guard'?guard:matron
+    victim.hp=1
+    Object.assign(s.player,{x:victim.x,z:-1})
+    tick(s)
+    expect(roostRefuge(s.warnings)?.opening).toEqual(s.warnings[0].roost!.opening)
+    tick(s,6,{fire:true,aim:{x:victim.x,z:0}})
+    expect(s.warnings.map(w=>w.pattern)).toEqual([target==='guard'?'wingbeat':'swoop'])
+    expect(roostRefuge(s.warnings)).toBeUndefined()
+  }
+})
+
+test('a free guard saves an ordinary dive that would still be recovering at the next enraged wingbeat',()=>{
+  const {s,guard,matron}=nest()
+  guard.cooldown=0; matron.cooldown=.5
+  tick(s,29)
+  expect(s.warnings).toHaveLength(0)
+  tick(s,2)
+  expect(roostRefuge(s.warnings)).toBeDefined()
 })

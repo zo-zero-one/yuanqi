@@ -37,4 +37,10 @@ export function forkCast(kind:Foe,at:V,p:V,turn:number,rage:boolean):Mark[]{
   }
   return []
 }
+export function roostRefuge(warnings:readonly Warning[]) {
+  const ring=warnings.find(w=>w.roost)
+  const roost=ring?.roost
+  if (ring && roost && warnings.some(w=>w.id===roost.lane)) return {ring,opening:roost.opening}
+}
+
 export const forkPatterns=new Set(['husks','wingbeat','geode','press','swoop','facet'])
