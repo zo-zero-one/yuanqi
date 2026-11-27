@@ -29,6 +29,7 @@ import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoi
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
 import { startingHealth, trainedDamage, type Training } from './training'
+import { departureHealth, EVERGREEN_HEALTH, primaryDamage, weaponDamage } from './relicGrowth'
 import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
 import { selectRail } from './prismOrder'
@@ -41,11 +42,11 @@ export const RELICS: Record<string, Relic> = {
   reweave:{name:'续织',en:'STAR KNOT',desc:'星线首次被敌人越过时记下交点。线自然消散后，交点成为下一条线的第一个钉点。需佩星织梭。',icon:'pierce'},
   mirrorstep:{name:'镜步',en:'MIRRORSTEP',desc:'完美闪避时使武技冷却归零。可以先打出烬返主击，再施放普通武技。',icon:'dash'},
   twin: { name: '双生箭羽', en: 'TWIN FLETCHING', desc: '每次射击额外发射两支侧箭，各造成 55% 伤害。贴近敌人可让三箭同时命中。', icon: 'split' },
-  thread: { name: '贯星弩芯', en: 'STARTHREADER', desc: '弩箭伤害提高 25%，并可贯穿一个额外目标。把兽群引成一线。', icon: 'pierce' },
+  thread: { name: '贯星弩芯', en: 'STARTHREADER', desc: '武器直击伤害提高 25%，出手时可多贯穿一个目标。', icon: 'pierce' },
   flint: { name: '燧火机簧', en: 'FLINTSPRING', desc: '射击间隔缩短 30%。连续命中会更快压制敌群。', icon: 'rapid' },
   sun: { name: '小小太阳', en: 'POCKET SUN', desc: '余火震荡半径从 4.6 扩至 6.4，伤害提高 50%。', icon: 'nova' },
   fox: { name: '狐影披扣', en: 'FOXSTEP', desc: '闪避冷却缩短 35%。闪避起点留下余焰，灼伤周围敌人。', icon: 'dash' },
-  root: { name: '常青心木', en: 'EVERGREEN', desc: '生命上限增加 30，立即恢复 30 生命；每拾取一枚余烬再恢复 2 生命。', icon: 'heart' },
+  root: { name: '常青心木', en: 'EVERGREEN', desc: `生命和上限各加 ${EVERGREEN_HEALTH}。此后每拾取一枚余烬再恢复 2 生命。`, icon: 'heart' },
 }
 
 const rooms: Foe[][][] = [
@@ -146,11 +147,11 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   const opening=s.kit.opening
   const target=opening && s.enemies.find(e=>e.id===opening.enemy && e.hp>0)
   p.angle=aimAt(s,i.aim ?? target ?? (flourish==='release' ? exposedCaster(s) : undefined) ?? (antler ? frostAim(s) : bellAim(s)))
-  const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=trainedDamage(kit.damage,'weapon',s.training)*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
+  const threaded=has(s,'thread'),kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=weaponDamage(s.element,s.training,threaded),pierce=threaded?1:0
   const fullPower = antler || flourish === 'release'
   const heavyShot = antler || !!flourish
   const mult = charged ? 3 : fullPower ? 1.8 : flourish === 'finisher' ? 1.45 : 1
-  const main=shoot(s,p,p.angle,wheel?18:charged||heavyShot?31:23,damage*mult*(wheel?FORM_RULES.wheelDamage:1),false,pierce+(charged?2:heavyShot?1:0)+(wheel?2:0),charged,true)
+  const main=shoot(s,p,p.angle,wheel?18:charged||heavyShot?31:23,primaryDamage(s.frame,damage*mult),false,pierce+(charged?2:heavyShot?1:0)+(wheel?2:0),charged,true)
   if (flourish==='release' && s.prismClasp?.opening) main.claspPulse=s.prismClasp.opening.pulse
   if (s.kit.opening) main.hookOpening=s.kit.opening.id
   if (antler) {
@@ -416,8 +417,10 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
   }
   if(k==='prismClasp')s.prismClasp={uses:0}
   if(k==='huskheart')s.honeyWard=true
-  s.relics.push(k);const p=s.player;if(k==='root'){p.maxHp+=30;p.hp+=30}if(k==='fox')p.dashMax=1.17
-  p.hp=Math.min(p.maxHp,p.hp+18);p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
+  s.relics.push(k);const p=s.player
+  Object.assign(p,departureHealth(p,k))
+  if(k==='fox')p.dashMax=1.17
+  p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
   s.stage++;clearThread(s);s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;const next=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage];s.waves=next.length;s.stageTotal=next.reduce((a,w)=>a+w.length,0)+(s.stage===1&&s.mirrorOrder?1:0);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
 }
 export function step(s:State,i:Input,dt:number) {

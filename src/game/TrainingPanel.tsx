@@ -1,4 +1,4 @@
-import { ARMAMENTS } from './arsenal'
+import { primaryDamage, weaponDamage } from './relicGrowth'
 import { enemyHealth } from './enemyHealth'
 import { FORM_RULES, PLUME, skillFor, weaponName } from './forms'
 import { KILN } from './kiln'
@@ -10,7 +10,7 @@ const format=(n:number)=>Number(n.toFixed(2)).toString()
 
 export function TrainingPanel({embers,focus,onTrain,frame,element,bowSkill,wheelSkill,mode}:Props) {
   const rank=trainingRank(embers), training={rank,focus}
-  const hit=trainedDamage(ARMAMENTS[element].damage,'weapon',training)*(frame==='wheel'?FORM_RULES.wheelDamage:1)
+  const hit=primaryDamage(frame,weaponDamage(element,training,false))
   const skill=(n:number)=>format(trainedDamage(n,'technique',training))
   const technique=skillFor(frame,bowSkill,wheelSkill)
   let move=skill(FORM_RULES.recallDamage)+' 范围伤害'
