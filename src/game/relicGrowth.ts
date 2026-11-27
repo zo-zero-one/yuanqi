@@ -5,6 +5,7 @@ import { FIXED_STEP, type ElementId, type FrameId, type Player, type State } fro
 
 export const EVERGREEN_HEALTH = 30
 const DEPARTURE_HEAL = 18
+export const FOXSTEP={cooldown:1.17,radius:2.85,damage:32} as const
 type Health = Pick<Player, 'hp' | 'maxHp'>
 
 const STANDARD_NOVA={radius:4.6,damage:54} as const
@@ -33,6 +34,7 @@ export function departureHealth(player:Health, relic:string):Health {
 
 export function relicPreview(s:State, relic:string) {
   if (relic==='sun') return {kind:'nova' as const,before:novaStats(s.relics),after:SUN_NOVA}
+  if (relic==='fox') return {kind:'dash' as const,before:s.player.dashMax,after:FOXSTEP}
   if (relic==='twin') {
     const base=weaponDamage(s.element,s.training,s.relics.includes('thread'))
     const side=sideArrowDamage(base)

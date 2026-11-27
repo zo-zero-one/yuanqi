@@ -29,7 +29,7 @@ import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoi
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
 import { startingHealth, trainedDamage, type Training } from './training'
-import { departureHealth, EVERGREEN_HEALTH, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
+import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
 import { CLASP, claspHit, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
 import { selectRail } from './prismOrder'
@@ -45,7 +45,7 @@ export const RELICS: Record<string, Relic> = {
   thread: { name: '贯星弩芯', en: 'STARTHREADER', desc: '武器直击伤害提高 25%，出手时可多贯穿一个目标。', icon: 'pierce' },
   flint: { name: '燧火机簧', en: 'FLINTSPRING', desc: '射击冷却缩短 30%。按住射击即可连续出手。', icon: 'rapid' },
   sun: { name: '小小太阳', en: 'POCKET SUN', desc: '余火震荡半径从 4.6 扩至 6.4，伤害提高 50%。', icon: 'nova' },
-  fox: { name: '狐影披扣', en: 'FOXSTEP', desc: '闪避冷却缩短 35%。闪避起点留下余焰，灼伤周围敌人。', icon: 'dash' },
+  fox: { name: '狐影披扣', en: 'FOXSTEP', desc: '闪避冷却缩短 35%。起步时迸出一圈余焰，灼伤身边的追兵。', icon: 'dash' },
   root: { name: '常青心木', en: 'EVERGREEN', desc: `生命和上限各加 ${EVERGREEN_HEALTH}。此后每拾取一枚余烬再恢复 2 生命。`, icon: 'heart' },
 }
 
@@ -420,7 +420,7 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
   if(k==='huskheart')s.honeyWard=true
   s.relics.push(k);const p=s.player
   Object.assign(p,departureHealth(p,k))
-  if(k==='fox')p.dashMax=1.17
+  if(k==='fox')p.dashMax=FOXSTEP.cooldown
   p.x=0;p.z=2;p.dash=p.dashCd=p.novaCd=p.cd=p.riposte=0;p.invul=.8;p.moving=false;p.angle=Math.PI
   s.stage++;clearThread(s);s.bell.seed=s.bell.origin=null;s.technique=newTechnique();s.art.cast=null;s.beacon=beaconFor(s.stage);s.arcReady=0;s.surge=0;s.wave=0;const next=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage];s.waves=next.length;s.stageTotal=next.reduce((a,w)=>a+w.length,0)+(s.stage===1&&s.mirrorOrder?1:0);s.stageKills=0;s.between=0;s.choices=[];s.enemies=[];s.fx=[];s.combo=0;s.comboTime=0;s.phase='fight';wave(s)
 }
@@ -433,7 +433,15 @@ export function step(s:State,i:Input,dt:number) {
   if (s.prismClasp?.opening && s.prismClasp.opening.until<=s.elapsed) delete s.prismClasp.opening
   if (s.kit.opening && s.kit.opening.until<=s.elapsed) delete s.kit.opening
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
-  if(i.dash&&p.dashCd===0){abandonHook(s);s.bell.origin={x:p.x,z:p.z};if(s.element==='arc')s.arcReady=3;p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle);p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32);if(has(s,'fox')){effect(s,'nova',p,2.85,undefined,.32);for(const e of s.enemies)if(dist(e,p)<2.85+e.radius)hurtEnemy(s,e,32)}}
+  if(i.dash&&p.dashCd===0){
+    abandonHook(s);s.bell.origin={x:p.x,z:p.z};if(s.element==='arc')s.arcReady=3
+    p.dx=p.moving?mx/len*Math.max(1,len):Math.sin(p.angle);p.dz=p.moving?mz/len*Math.max(1,len):Math.cos(p.angle)
+    p.dash=.21;p.invul=.25;p.dashCd=p.dashMax;effect(s,'dash',p,1.45,undefined,.32)
+    if(has(s,'fox')){
+      effect(s,'nova',p,FOXSTEP.radius,undefined,.32)
+      for(const e of s.enemies)if(dist(e,p)<FOXSTEP.radius+e.radius)hurtEnemy(s,e,FOXSTEP.damage)
+    }
+  }
   if(s.kit.decoy && (s.kit.decoy.left-=dt)<=1e-8)delete s.kit.decoy
   tickSpoils(s,dt);tickBell(s,dt);tickShuttle(s,dt)
   s.terrainTone=s.stage===1&&s.route==='vault'&&!p.moving&&p.dash<=0&&routeGround('vault',p.x,p.z)==='glass'?Math.min(.36,s.terrainTone+dt):0

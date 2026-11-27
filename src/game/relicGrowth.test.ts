@@ -76,10 +76,55 @@ test('reading all offers leaves the run intact and taking another relic only hea
   s.player.hp=59
   const saved=structuredClone(s)
   for (const choice of s.choices) relicPreview(s,choice)
-  expect(relicPreview(s,'fox')).toBeUndefined()
+  expect(relicPreview(s,'resound')).toBeUndefined()
   expect(s).toEqual(saved)
   chooseRelic(s,'flint')
   expect(s.player).toMatchObject({hp:77,maxHp:100})
+})
+
+test('Foxstep burns at takeoff once, including a wolf at the edge, and never along the dash path',()=>{
+  for (const relic of ['flint','fox']) for (const inside of [false,true]) {
+    const s=mistpineReward('wheel','rime',{rank:3,focus:'weapon'})
+    s.choices=['fox','flint','sun']
+    const preview=relicPreview(s,'fox')
+    if (preview?.kind!=='dash') throw new Error('Missing dash preview')
+    expect(preview.before).toBe(1.8)
+    expect(preview.after).toEqual({cooldown:1.17,radius:2.85,damage:32})
+    chooseRelic(s,relic)
+    const wolf=s.enemies.find(e=>e.kind==='hound')!
+    s.player.x=wolf.x;s.player.z=wolf.z+preview.after.radius+wolf.radius+(inside?-.01:.01)
+    const start={x:s.player.x,z:s.player.z}
+    step(s,{...blankInput(),dash:true,mz:inside?1:-1},1/60)
+    const burn=s.fx.find(f=>f.kind==='nova')
+    if (relic==='fox') expect(burn).toMatchObject({...start,size:preview.after.radius})
+    else expect(burn).toBeUndefined()
+    const loss=relic==='fox' && inside ? preview.after.damage : 0
+    expect(wolf.maxHp-wolf.hp).toBe(loss)
+    for (let n=0;n<20;n++) step(s,blankInput(),1/60)
+    expect(wolf.maxHp-wolf.hp).toBe(loss)
+  }
+})
+
+test('after either reward, early dash input does nothing and the next ready dash restarts the previewed cooldown',()=>{
+  for (const first of [true,false]) for (const relic of ['root','fox']) {
+    const s=mistpineReward()
+    if (!first) {chooseRelic(s,'flint');s.phase='reward'}
+    s.choices=['fox','root','sun']
+    const preview=relicPreview(s,'fox')
+    if (preview?.kind!=='dash') throw new Error('Missing dash preview')
+    chooseRelic(s,relic)
+    const cooldown=relic==='fox'?preview.after.cooldown:preview.before
+    step(s,{...blankInput(),dash:true,mz:1},1/60)
+    expect(s.player.dashCd).toBe(cooldown)
+    let next=0
+    for(let n=1;n<120;n++){
+      step(s,{...blankInput(),dash:true,mz:1},1/60)
+      if(s.fx.some(f=>f.kind==='dash'&&f.age===0)){next=n;break}
+    }
+    expect(next/60).toBeGreaterThanOrEqual(cooldown)
+    expect(next/60).toBeLessThanOrEqual(cooldown+1/60+1e-9)
+    expect(s.player.dashCd).toBe(cooldown)
+  }
 })
 
 test('flintspring shows the actual gap between consecutive held shots after leaving a lit beacon',()=>{

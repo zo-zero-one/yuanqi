@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
-from browser_hunt_links import advance
+from browser_hunt_links import advance, cooldown
 from browser_mirrors import Controls
 from browser_moorings import begin
 from browser_smoke import load, take
@@ -57,19 +57,85 @@ def verify_volley(page, context, case, shots):
     advance(page, 'won')
 
 
+def verify_pulse_and_dash(page, context, case, touch, shots):
+    cards = page.locator('.ew-field-card')
+    sun = cards.filter(has_text='小小太阳')
+    fox = cards.filter(has_text='狐影披扣')
+    expect(sun).to_contain_text('4.6 → 6.4 米')
+    expect(sun).to_contain_text('直接伤害 54 → 81')
+    expect(fox).to_contain_text('1.8 → 1.17 秒')
+    expect(fox).to_contain_text('半径 2.85 米 · 32 伤害')
+    wearing = case != 'sun'
+    offer = fox if wearing else sun
+    offer.scroll_into_view_if_needed()
+    take(page, shots, case+'-offer')
+    offer.tap() if touch else offer.click()
+
+    drive = Controls(page, context, touch)
+    pair = page.locator('[data-escort]')
+    side = int(pair.get_attribute('data-pounce'))
+    drive.tick(3)
+    drive.play(0, -1, False)
+    drive.tick(25)
+    drive.reset()
+    drive.tick(59)
+    expect(pair).to_have_attribute('data-escort', 'casting')
+    drive.play(0, 0, False, ('nova',))
+    drive.tick(9)
+    expect(pair).to_have_attribute('data-escort-shield', '已破')
+    expect(pair).to_have_attribute('data-escort', 'casting' if wearing else 'stopped')
+    take(page, shots, case+'-pulse')
+    if wearing:
+        drive.tick(37)
+        drive.play(side, 0, False)
+        drive.tick(18)
+        drive.play(-side, 0, False, ('dash',))
+        drive.tick(8)
+        take(page, shots, case+'-wolf')
+        drive.reset()
+
+    advance(page, 'reward')
+    neutral = cards.filter(has_not_text='狐影披扣').filter(has_not_text='小小太阳').first
+    neutral.tap() if touch else neutral.click()
+    boss = page.get_by_role('meter', name='霜冠鹿王生命')
+    expect(boss).to_have_attribute('aria-valuenow', '1518')
+    drive.tick(3)
+    drive.play(0, -1, False, ('dash',))
+    drive.tick(35)
+    drive.reset()
+    drive.tick(43)
+    expect(boss).to_have_attribute('aria-valuenow', '1518')
+    remaining = cooldown(page, 'dash')
+    assert (remaining == 0 if wearing else 0.3 <= remaining <= 0.7), remaining
+    drive.play(0, 1, False, ('dash',))
+    drive.tick(9)
+    drive.reset()
+    after = '1486' if wearing else '1518'
+    expect(boss).to_have_attribute('aria-valuenow', after)
+    assert (cooldown(page,'dash') > 0.9 if wearing else cooldown(page,'dash') < remaining)
+    take(page, shots, case+'-second-dash')
+    print(f'{case}：第二次按闪避前冷却 {remaining:g} 秒，鹿王 1518 → {after}', flush=True)
+    advance(page, 'won')
+
+
 def run_case(page, context, case, shots):
-    touch = case == 'wheel'
+    touch = case in ('wheel','fox-touch')
     def pick(button):
         button.tap() if touch else button.click()
 
     pick(page.get_by_role('button', name='标准狩猎'))
     pick(page.get_by_role('button', name='NIGHTMARE 梦魇狩猎', exact=False))
-    if touch:
+    if case == 'wheel':
         pick(page.get_by_role('button', name='猎装工坊'))
         pick(page.locator('[data-frame-choice=wheel]'))
         pick(page.locator('.ew-forge-equip'))
-    begin(page, 0 if case in ('flint','control') else 2147483648)
+    pulse_dash = case in ('sun','fox','fox-touch')
+    seed = 11 if pulse_dash else 0 if case in ('flint','control') else 2147483648
+    begin(page, seed)
     advance(page, 'reward')
+    if pulse_dash:
+        verify_pulse_and_dash(page, context, case, touch, shots)
+        return
     if case in ('flint','control','twin'):
         verify_volley(page, context, case, shots)
         return
@@ -162,14 +228,14 @@ def run_case(page, context, case, shots):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    cases = ['bow','wheel','root','flint','control','twin']
+    cases = ['bow','wheel','root','flint','control','twin','sun','fox','fox-touch']
     parser.add_argument('--cases', nargs='+', choices=cases, default=cases)
     parser.add_argument('--shots', type=Path)
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=['--enable-unsafe-swiftshader'])
         for case in args.cases:
-            touch = case == 'wheel'
+            touch = case in ('wheel','fox-touch')
             width, height = (390,844) if touch else (1040,680)
             context = browser.new_context(viewport={'width':width,'height':height}, has_touch=touch,
                                           is_mobile=touch, locale='zh-CN')
