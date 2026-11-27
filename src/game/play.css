@@ -238,3 +238,8 @@
 .ew-kiln-book{margin:12px 0;padding:10px 12px;border-left:2px solid #b99b6d;background:#203032}.ew-kiln-book header,.ew-kiln-book dt{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.ew-kiln-book header strong{color:#f4d9aa;font-size:14px}.ew-kiln-book header small,.ew-kiln-book dt b{font-size:10px;color:var(--silver);font-weight:500}.ew-kiln-book dl>div{margin-top:7px;padding-top:6px;border-top:1px solid var(--etch)}.ew-kiln-book dt{font-size:12px;font-weight:650}.ew-kiln-book dd{color:var(--silver);font-size:12px}.ew-kiln-book [data-complete=true] dt b{color:var(--jade)}
 .ew-play .ew-kiln-count{color:var(--silver);font-variant-numeric:tabular-nums}
 .ew-play .ew-boss-health { margin-left: auto; font-size: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.ew-play .ew-mist-finds { display: grid; gap: 2px; margin-top: 5px; font-size: 11px; }
+.ew-mist-finds [data-mist-find=twinBell] { color: #a0ecdf; }
+.ew-mist-finds [data-mist-find=rendNail], .ew-mist-held { color: #ffda9c; }
+.ew-mist-held { display: block; font-size: 10px; }
