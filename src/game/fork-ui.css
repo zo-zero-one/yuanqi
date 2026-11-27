@@ -33,3 +33,11 @@
 .ew-objective [data-moorings] { color:#f2d4a2; }
 
 .ew-play [data-contract=classic]{background:linear-gradient(90deg,#12232bed,#172c32bd 50%,#122b3288),url('/art/chapter-2.webp') center 54%/cover;border-color:#809e9d}
+
+.ew-link-choice { min-width:0; margin:12px 0; padding:8px 12px 10px; border:1px solid #8b785747; }
+.ew-link-choice legend { padding:0 5px; color:#efd49c; font-weight:700; }
+.ew-link-choice p { margin:0; color:#d0d8c9; font-size:12px; line-height:1.5; }
+.ew-link-choice .ew-finales { margin:7px 0 0; }
+.ew-play .ew-link-choice button { min-width:0; min-height:48px; padding:8px 10px; color:#eee4cf; background:#263533; border:1px solid #65746a; }
+.ew-play .ew-link-choice button[aria-pressed=true] { border-color:#d8bc80; background:#36453d; box-shadow:inset 0 -2px #d8bc80; }
+.ew-link-strip b,.ew-link-strip[data-marked=true] { color:#ffdf94; }

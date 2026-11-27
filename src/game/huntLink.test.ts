@@ -104,3 +104,40 @@ test('the second impact of a preplaced star rain can finish a mark applied after
   expect(s.link?.uses).toBe(1)
   expect(e.hp).toBeCloseTo(1000-52-32*1.8-18)
 })
+
+test('taking the next reward keeps completed links and clears the previous hit feedback',()=>{
+  const {s}=trial('drawFirst','wheel')
+  release(s);frames(s,12);q(s)
+  expect(s.link?.last).toBeDefined()
+  s.phase='reward';s.choices=['sun']
+  chooseRelic(s,'sun',{route:'classic',finish:'escape'})
+  expect(s.link).toEqual({style:'drawFirst',uses:1,finish:'escape'})
+})
+
+test('回翎只有实际的换位回扫才收招，落翎和站定收翎都不结算',()=>{
+  for (const reposition of [false,true]) {
+    const {s,e}=trial('drawFirst')
+    s.bowSkill='reversePlume'
+    e.x=1;e.z=0
+    release(s);frames(s,12);q(s)
+    expect(s.link?.mark?.target).toBe(e.id)
+    if (reposition) frames(s,34,{mx:1})
+    else frames(s,151)
+    expect(s.link?.uses).toBe(reposition?1:0)
+  }
+})
+
+test('铸轮架炉时不挂印，只有引月命中后打出的满蓄去程才完成回锋',()=>{
+  const {s,e}=trial('skillFirst','wheel','technique','escape')
+  s.wheelSkill='moonKiln'
+  q(s);frames(s,15)
+  expect(s.link?.mark).toBeUndefined()
+  q(s)
+  expect(s.link?.mark?.target).toBe(e.id)
+  const cd=s.technique.skillCd
+  s.player.dashCd=1
+  release(s);frames(s,10)
+  expect(s.link?.uses).toBe(1)
+  expect(s.player.dashCd).toBe(0)
+  expect(s.technique.skillCd).toBeCloseTo(cd-11/60-1.5)
+})

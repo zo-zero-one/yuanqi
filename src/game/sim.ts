@@ -362,6 +362,8 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
     if (s.stage===1 && s.link && destination.finish && Object.hasOwn(LINK_FINISHES,destination.finish))
       s.link.finish=destination.finish
   }
+  // A hit in the previous area used that area's finisher.
+  if (s.link) delete s.link.last
   if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
   if (s.stage===0 && route==='classic' && typeof destination==='object' && destination.commission==='prism')
     s.prismOrder={phase:'accepted',rail:null,wolves:0,interrupted:false}

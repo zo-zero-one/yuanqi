@@ -6,6 +6,8 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
+**联携猎式。** 雾松清场后选「引弦」或「回锋」。弩箭蓄满松手，敌人血条旁出现金印，再用星雨追中它，就能打成引弦。环刃可选回锋，先蓄住，近身回潮命中再松手。进终战前选「追斩」加伤，或选「回身」，把刚花掉的闪避拿回来。[猎式、专精与收招](docs/modules/hunt-links.md)
+
 **猎人修习。** 在营地点「猎人修习」查看历史余烬和下一阶生命。累计结算 8、30、80 枚余烬后，出征生命依次提升至 110、120、130。选兵刃专精强化弩箭和环刃，或选武技专精强化 Q，下次出征生效。胜利和失利都会计入。[成长数值与三种配装对照](docs/modules/hunter-training.md)
 
 **转棱截阵。** 在雾松择物时接下沉星祭坛委托。第二波走上西座，用横轨截住双狼，或走上东座，等织星司亮出十字后震荡放斜轨。成功后可选折星扣，终战用震荡打断首领，再蓄满松手追中它，震荡冷却缩短两秒。[踏座、时机与奖励](docs/modules/territories.md#转棱截阵--祭坛的可选第二波) · [四格战斗实帧](docs/turn-prism.webp)
@@ -126,6 +128,7 @@ python scripts/browser_hunt_target.py
 python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
+- `python3 scripts/browser_hunt_links.py` 从营地进入鹿王庭，用键盘猎弩核对追斩伤害，用模拟触屏环刃核对回身刷新闪避及武技专精的冷却返还。
 - `python3 scripts/browser_turn_prism.py` 从营地完成祭坛委托与王庭追击。默认以猎弩跑截狼、断咏、挥空和普通路线，加 `--mobile --frame wheel --cases caster` 可用模拟触屏验证环刃断咏及终战回转。两次择物与关键操作使用对应输入，过场战斗用键盘驱动。
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。
 - `browser_ferry.py` 从新档解锁渡口，追踪并击败渡火鸦，再试戴余羽哨回雾松引敌。默认使用键盘，`--mobile` 在 390×844 视口用触控操作渡口远征与试戴后的战斗。

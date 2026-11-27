@@ -29,7 +29,7 @@ export function TrainingPanel({embers,focus,onTrain,frame,element,bowSkill,wheel
       <dt>{weaponName(frame,element)} · {frame==='bow'?'主箭':'去程'}</dt><dd>{format(hit)} 伤害</dd>
       <dt>{technique.skill}</dt><dd>{move}</dd>
     </dl>
-    <p className="ew-lead">出征前可自由换修。兵刃强化箭与环刃，武技强化 Q 的直接命中。余烬在胜利或失利时结算，主动回营会放弃本趟所得。</p>
+    <p className="ew-lead">出征前可自由换修。兵刃强化箭与环刃，武技强化 Q 的直接命中。雾松清场后，两种专精分别让联携追加伤害或缩短武技冷却。余烬在胜利或失利时结算，主动回营会放弃本趟所得。</p>
     <p className="ew-training-foes">{mode==='hunt'?'标准':'梦魇'}敌方生命　<span>雾松影狼 {enemyHealth('hound',0,mode)}</span> · <span>祭坛盾卫 {enemyHealth('brute',1,mode)}</span> · <span>鹿王 {enemyHealth('stag',2,mode)}</span></p>
   </section>
 }
