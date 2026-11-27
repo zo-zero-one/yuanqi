@@ -1,14 +1,16 @@
 import type { Foe, Mode } from './types'
 
-type RegionalFoe = 'hound' | 'weaver' | 'brute'
+export type RegionalFoe = 'hound' | 'hex' | 'moth' | 'weaver' | 'brute'
 type CombatStats = { health:number; damage:number }
 
-// Unmitigated standard-difficulty stats for the charge, lattice and slam respectively.
+// Standard difficulty, before armor or other mitigation.
 const mistpine:Record<RegionalFoe,CombatStats> = {
   hound:{health:58,damage:13}, weaver:{health:82,damage:17}, brute:{health:145,damage:24},
+  hex:{health:72,damage:13}, moth:{health:61,damage:15},
 }
 const midlands:Record<RegionalFoe,CombatStats> = {
   hound:{health:72,damage:15}, weaver:{health:100,damage:20}, brute:{health:160,damage:26},
+  hex:{health:88,damage:17}, moth:{health:82,damage:18},
 }
 const shrineGuard:CombatStats = {health:192,damage:30}
 
@@ -33,11 +35,15 @@ export const finalBossStats = {
 const baseHealth:Record<Exclude<Foe,RegionalFoe>,number> = {
   skate:territoryStats.skate.baseHealth, cantor:territoryStats.cantor.baseHealth,
   matron:territoryStats.matron.baseHealth, orrery:territoryStats.orrery.baseHealth,
-  raven:finalBossStats.raven.health, stag:finalBossStats.stag.health, hex:72, moth:61,
+  raven:finalBossStats.raven.health, stag:finalBossStats.stag.health,
+}
+
+function isRegionalFoe(kind:Foe):kind is RegionalFoe {
+  return Object.hasOwn(mistpine,kind)
 }
 
 export function enemyHealth(kind:Foe,stage:number,mode:Mode,elite=false) {
-  const health=kind==='hound' || kind==='weaver' || kind==='brute'
+  const health=isRegionalFoe(kind)
     ? regionalStats(kind,stage,elite).health
     : baseHealth[kind]*(stage===1?1.1:1)
   return Math.round(health*(mode==='nightmare'?1.32:1))

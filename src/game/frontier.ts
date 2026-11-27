@@ -14,7 +14,7 @@ export function inCross(at:V, p:V, dx:number, dz:number, half:number, width:numb
 export function frontierCast(e:Entity,p:V,d:number,stage:number) {
   if(e.kind==='moth'&&d<=BROODS.moth.radius){
     const c=BROODS.moth
-    return {x:e.x,z:e.z,shape:'ring' as const,pattern:'pollen' as const,inner:c.inner,radius:c.radius,length:0,wind:c.wind,damage:15,angle:0}
+    return {x:e.x,z:e.z,shape:'ring' as const,pattern:'pollen' as const,inner:c.inner,radius:c.radius,length:0,wind:c.wind,damage:regionalStats(e.kind,stage).damage,angle:0}
   }
   if(e.kind==='weaver'&&d<=12){
     const c=BROODS.weaver

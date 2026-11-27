@@ -22,22 +22,32 @@ def play(page, context, case, shots):
             expect(preferred).to_have_count(1)
         pick(preferred if preferred.count() else cards.first)
 
-    def check_stats(mode, guard_hp, slam, stag_hit, raven_hit):
+    def check_stats(mode):
         pick(page.get_by_role('button',name='猎人修习'))
         table=page.get_by_role('table',name=mode+'敌方强度')
-        for name, numeric in [('祭坛精英盾卫',[guard_hp,'重砸',slam]),
-                              ('霜冠鹿王',['1518' if mode=='梦魇' else '1150','冲锋',stag_hit]),
-                              ('渡火鸦',['1267' if mode=='梦魇' else '960','掠袭',raven_hit])]:
+        for name, move, standard, nightmare in [
+            ('雾松咒灵', '咒灵弹', (72, 13), (95, 19)),
+            ('祭坛咒灵', '咒灵弹', (88, 17), (116, 25)),
+            ('雾松棘铃蛾', '粉环', (61, 15), (81, 22)),
+            ('巢穴棘铃蛾', '粉环', (82, 18), (108, 26)),
+            ('祭坛精英盾卫', '重砸', (192, 30), (253, 44)),
+            ('霜冠鹿王', '冲锋', (1150, 34), (1518, 49)),
+            ('渡火鸦', '掠袭', (960, 24), (1267, 35)),
+        ]:
+            hp, hit = standard if mode=='标准' else nightmare
             row=table.get_by_role('row').filter(has=page.get_by_role('rowheader',name=name))
-            expect(row.get_by_role('cell')).to_have_text(numeric)
+            expect(row.get_by_role('cell')).to_have_text([str(hp), move, str(hit)])
         pick(page.get_by_role('button',name='关闭',exact=True))
 
-    if case=='front':
-        check_stats('标准','192','30','34','24')
+    if case in ('stats', 'front'):
+        check_stats('标准')
     pick(page.get_by_role('button', name='标准狩猎'))
     pick(page.get_by_role('button', name='NIGHTMARE 梦魇狩猎', exact=False))
-    if case=='front':
-        check_stats('梦魇','253','44','49','35')
+    if case in ('stats', 'front'):
+        check_stats('梦魇')
+    if case=='stats':
+        print('营地标准、梦魇敌方强度表验证通过', flush=True)
+        return
     if touch:
         pick(page.get_by_role('button', name='猎装工坊'))
         pick(page.locator('[data-frame-choice=wheel]'))
@@ -149,7 +159,7 @@ def run(cases, shots):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--cases', nargs='+', choices=['front','flank','blocked','break','wheel'],
+    parser.add_argument('--cases', nargs='+', choices=['stats','front','flank','blocked','break','wheel'],
                         default=['front','flank','blocked','break','wheel'])
     parser.add_argument('--shots', type=Path)
     args = parser.parse_args()

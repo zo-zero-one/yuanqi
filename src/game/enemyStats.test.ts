@@ -63,6 +63,62 @@ test('piercing core crosses the nightmare shrine wolf threshold on the third ord
   expect(s.mastery.procs).toBe(1)
 })
 
+function rangedDuel(kind:'hex'|'moth',mode:Mode,stage:number,relic='flint') {
+  const s=createRun(mode,21)
+  if(stage===1) {
+    s.phase='reward';s.choices=[relic]
+    chooseRelic(s,relic,kind==='hex'?'classic':'nest')
+  }
+  const enemy=s.enemies.find(e=>e.kind===kind)!
+  s.enemies=[enemy];s.warnings=[];delete s.escort
+  s.landmark=null
+  Object.assign(enemy,{x:0,z:0,cooldown:0,stun:0})
+  Object.assign(s.player,{x:0,z:4,invul:0})
+  return {s,enemy}
+}
+
+for(const mode of ['hunt','nightmare'] as const) {
+  const samples=mode==='hunt' ? [
+    {kind:'hex',stage:0,hp:72,hit:13,lethal:8,arrows:3},
+    {kind:'moth',stage:0,hp:61,hit:15,lethal:7,arrows:3},
+    {kind:'hex',stage:1,hp:88,hit:17,lethal:7,arrows:4,core:3},
+    {kind:'moth',stage:1,hp:82,hit:18,lethal:7,arrows:3,core:3},
+  ] as const : [
+    {kind:'hex',stage:0,hp:95,hit:19,lethal:6,arrows:4},
+    {kind:'moth',stage:0,hp:81,hit:22,lethal:5,arrows:3},
+    {kind:'hex',stage:1,hp:116,hit:25,lethal:5,arrows:5,core:4},
+    {kind:'moth',stage:1,hp:108,hit:26,lethal:5,arrows:4,core:4},
+  ] as const
+  for(const sample of samples) {
+    const {kind,stage,hp,hit,lethal,arrows}=sample
+    test(`${mode} stage ${stage} ${kind}: spawn, fire-bow kill and repeated unmitigated hits`,()=>{
+      const {s,enemy}=rangedDuel(kind,mode,stage)
+      expect([enemy.hp,enemy.maxHp]).toEqual([hp,hp])
+      expect(ordinaryArrows(s,enemy)).toBe(arrows)
+      if('core' in sample) {
+        const core=rangedDuel(kind,mode,stage,'thread')
+        expect(ordinaryArrows(core.s,core.enemy)).toBe(sample.core)
+      }
+
+      const duel=rangedDuel(kind,mode,stage).s
+      const full=stage===0?100:115
+      step(duel,blankInput(),FIXED_STEP)
+      expect(duel.warnings[0]?.pattern).toBe(kind==='hex'?'volley':'pollen')
+      if(kind==='hex') {
+        for(let n=0;n<60 && !duel.shots.some(sh=>sh.hostile);n++)step(duel,blankInput(),FIXED_STEP)
+        expect(duel.shots.some(sh=>sh.hostile)).toBe(true)
+      }
+      expect(duel.player.hp).toBe(full)
+      for(let hits=1;hits<=lethal;hits++) {
+        const before=duel.player.hp
+        for(let n=0;n<300 && duel.player.hp===before;n++)step(duel,blankInput(),FIXED_STEP)
+        expect(duel.player.hp).toBe(Math.max(0,full-hits*hit))
+      }
+      expect(duel.phase).toBe('lost')
+    })
+  }
+}
+
 function finale(mode:Mode,ferry:boolean) {
   const s=createRun(mode,21)
   s.kit.owned.push('antler')

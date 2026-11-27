@@ -1,5 +1,5 @@
 import { primaryDamage, weaponDamage } from './relicGrowth'
-import { enemyHealth, enemyHit, finalBossStats, regionalStats } from './enemyStats'
+import { enemyHealth, enemyHit, finalBossStats, regionalStats, type RegionalFoe } from './enemyStats'
 import { routeOpponents, type OpponentPreview } from './routes'
 import { skillFor, weaponName } from './forms'
 import { directDamage, skillSegments } from './runGrowth'
@@ -9,13 +9,21 @@ import type { BowSkill, ElementId, FrameId, Mode, WheelSkill } from './types'
 type Props = { embers:number; focus:Focus; onTrain:(focus:Focus)=>void; frame:FrameId; element:ElementId; bowSkill:BowSkill; wheelSkill:WheelSkill; mode:Mode }
 const format=(n:number)=>Number(n.toFixed(2)).toString()
 
+function regionalRow(name:string,kind:RegionalFoe,stage:number,move:string,elite=false) {
+  return {name,kind,stage,move,elite,damage:regionalStats(kind,stage,elite).damage}
+}
+
 function EnemyTable({mode}:{mode:Mode}) {
   const rows:(OpponentPreview & {stage:number})[]=[
-    {name:'雾松影狼',kind:'hound',stage:0,move:'冲锋',damage:regionalStats('hound',0).damage},
-    {name:'第二区影狼',kind:'hound',stage:1,move:'冲锋',damage:regionalStats('hound',1).damage},
-    {name:'第二区织星司',kind:'weaver',stage:1,move:'裁线',damage:regionalStats('weaver',1).damage},
-    {name:'第二区岩卫',kind:'brute',stage:1,move:'重砸',damage:regionalStats('brute',1).damage},
-    {name:'祭坛精英盾卫',kind:'brute',stage:1,move:'重砸',damage:regionalStats('brute',1,true).damage,elite:true},
+    regionalRow('雾松影狼','hound',0,'冲锋'),
+    regionalRow('雾松咒灵','hex',0,'咒灵弹'),
+    regionalRow('雾松棘铃蛾','moth',0,'粉环'),
+    regionalRow('第二区影狼','hound',1,'冲锋'),
+    regionalRow('祭坛咒灵','hex',1,'咒灵弹'),
+    regionalRow('巢穴棘铃蛾','moth',1,'粉环'),
+    regionalRow('第二区织星司','weaver',1,'裁线'),
+    regionalRow('第二区岩卫','brute',1,'重砸'),
+    regionalRow('祭坛精英盾卫','brute',1,'重砸',true),
     ...[...routeOpponents.nest,...routeOpponents.vault].map(foe=>({...foe,stage:1})),
     {name:'霜冠鹿王',kind:'stag',stage:2,move:'冲锋',damage:finalBossStats.stag.charge},
     {name:'渡火鸦',kind:'raven',stage:2,move:'掠袭',damage:finalBossStats.raven.rush},

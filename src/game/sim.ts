@@ -288,7 +288,7 @@ function act(s:State,e:Entity,d:number,p:V) {
   }
   if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,regionalStats(e.kind,s.stage).damage);e.cooldown=1.6 }
   else if(e.kind==='brute') { if(d>3.5)return;warn(s,e,'disc','slam',e,3.45,0,.92,regionalStats(e.kind,s.stage,e.elite).damage);e.cooldown=2.25 }
-  else if(e.kind==='hex') { if(d>12)return;warn(s,e,'lane','volley',e,.36,13,.82,13);e.cooldown=2.85 }
+  else if(e.kind==='hex') { if(d>12)return;warn(s,e,'lane','volley',e,.36,13,.82,regionalStats(e.kind,s.stage).damage);e.cooldown=2.85 }
   else if(e.kind==='moth'||e.kind==='weaver'){
     const c=frontierCast(e,p,d,s.stage);if(!c)return
     const pair=s.escort
