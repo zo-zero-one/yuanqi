@@ -1,3 +1,4 @@
+import { clearLane, markLane, type HookLock } from './tidehook'
 import type { Entity, State, V } from './types'
 
 export const FERRY = {
@@ -5,13 +6,18 @@ export const FERRY = {
   line: '看芦絮认落点，侧移避开渡火鸦的飞路。',
 } as const
 export const RAVEN = { wind: .9, secondWind: .75, flight: .5, recover: 1.5, fan: .8, walk: .65, width: .95 }
-export type FerryCue = 'ravenWind'|'ravenRush'|'ravenLand'|'ravenFan'|'decoyCall'
+export type FerryCue = 'ravenWind'|'ravenRush'|'ravenLand'|'ravenFan'|'decoyCall'|'postBreak'|'hookStrike'
 export function ferryCue(s:State,at:V,cue:FerryCue) {
   s.fx.push({id:++s.serial,kind:'blast',x:at.x,z:at.z,size:1,age:0,life:.36,ferryCue:cue})
 }
+export type MooringPost = V & { broken: boolean }
+export function mooringPosts(): MooringPost[] {
+  return [{ x: 3.4, z: 3, broken: false }, { x: -4.8, z: -1.5, broken: false }]
+}
+export const SNAG_RECOVERY = 2.65
 export type RavenPhase = 'wind' | 'fly' | 'perch' | 'fan' | 'walk'
 export type RavenMove = {
-  phase: RavenPhase; left: number; from: V; to: V; double: boolean; second: boolean; touched: boolean
+  phase: RavenPhase; left: number; from: V; to: V; double: boolean; second: boolean; touched: boolean; fouled?: true; hookLock?: HookLock
 }
 export const ravenTells: Record<RavenPhase, string> = {
   wind: '伏翼锁向 · 横走出带', fly: '贴地掠袭 · 穿过鸦尾',
@@ -40,20 +46,21 @@ function lock(s:State,e:Entity,double:boolean,second:boolean):RavenMove {
   const from = position(e), to = ravenLanding(from,s.player)
   e.angle = Math.atan2(to.x-from.x,to.z-from.z)
   return { phase:'wind', left:(second?RAVEN.secondWind:RAVEN.wind)*(s.mode==='nightmare'?.85:1),
-    from,to,double,second,touched:false }
+    from,to,double,second,touched:false, ...(s.kit.active==='tidehook'?{hookLock:markLane(s,from,to,RAVEN.width)}:{}) }
 }
 function perch(m:RavenMove) { m.phase='perch'; m.left=RAVEN.recover }
 export function interruptRaven(m:RavenMove) {
+  delete m.hookLock
   if (m.phase==='wind'||m.phase==='fan') perch(m)
   else if (m.phase==='fly') m.double=false
   else if (m.phase==='perch') m.left=Math.max(m.left,.45)
 }
 // Closest approach during this fixed step with both bodies in motion.
-function crossesBird(a:V,b:V,prev:V,hunter:V) {
+function crossesBird(a:V,b:V,prev:V,hunter:V, padding=.25) {
   const x=a.x-prev.x, z=a.z-prev.z
   const dx=b.x-hunter.x-x, dz=b.z-hunter.z-z
   const u=Math.max(0,Math.min(1,-(x*dx+z*dz)/(dx*dx+dz*dz||1)))
-  return Math.hypot(x+u*dx,z+u*dz)<=RAVEN.width+.25
+  return Math.hypot(x+u*dx,z+u*dz)<=RAVEN.width+padding
 }
 export function moveRaven(s:State,e:Entity,prev:V,dt:number,hit:()=>void,feather:(angle:number)=>void) {
   const m=s.raven
@@ -62,6 +69,13 @@ export function moveRaven(s:State,e:Entity,prev:V,dt:number,hit:()=>void,feather
   if (m.phase==='fly') {
     const a=position(e), u=1-m.left/RAVEN.flight
     e.x=m.from.x+(m.to.x-m.from.x)*u; e.z=m.from.z+(m.to.z-m.from.z)*u
+    for (const post of s.moorings ?? []) {
+      if (!post.broken && crossesBird(a,e,post,post,.32)) {
+        post.broken = true
+        m.fouled = true
+        ferryCue(s,post,'postBreak')
+      }
+    }
     if (!m.touched && crossesBird(a,e,prev,s.player)) { m.touched=true; hit() }
     if (s.phase!=='fight') return
   } else if (m.phase==='walk') {
@@ -72,8 +86,9 @@ export function moveRaven(s:State,e:Entity,prev:V,dt:number,hit:()=>void,feather
   switch (m.phase) {
     case 'wind': ferryCue(s,e,'ravenRush'); m.phase='fly'; m.left=RAVEN.flight; break
     case 'fly':
-      if (m.double && !m.second) s.raven=lock(s,e,true,true)
-      else { perch(m); ferryCue(s,e,'ravenLand') }
+      if (!m.touched && m.hookLock) clearLane(s,m.hookLock,m.from,m.to,RAVEN.width,e.id)
+      if (m.double && !m.second && !m.fouled) s.raven=lock(s,e,true,true)
+      else { perch(m); if (m.fouled) m.left=SNAG_RECOVERY; ferryCue(s,e,'ravenLand') }
       break
     case 'perch':
       m.phase='fan'; m.left=RAVEN.fan*(s.mode==='nightmare'?.85:1)

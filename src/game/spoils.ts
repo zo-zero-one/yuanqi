@@ -1,10 +1,12 @@
 import type { AntlerState } from './antler'
 import { LIMIT, type Effect, type Entity, type Shot, type State, type V } from './types'
 
-export type SpoilId = 'plume' | 'shell' | 'lens' | 'facetguard' | 'antler' | 'whistle'
+export type SpoilId = 'plume' | 'shell' | 'lens' | 'facetguard' | 'antler' | 'whistle' | 'tidehook'
+export type FinaleItem = 'antler' | 'whistle' | 'tidehook'
 export type SpoilRoute = 'nest' | 'vault'
 export const TROPHIES: Record<SpoilRoute, readonly SpoilId[]> = { nest: ['plume', 'shell'], vault: ['lens', 'facetguard'] }
 export const SPOILS: Record<SpoilId, { name: string; rule: string; source: string }> = {
+  tidehook: { name:'回潮钩', source:'渡火鸦 · 再胜', rule:'步行横移躲开影狼或鹿王的冲锋、掠翅俯冲或渡火鸦掠袭。两秒内出手并用主击命中原敌，追加 24 伤害。' },
   whistle: { name:'余羽哨', source:'渡火鸦 · 首胜', rule:'完美闪避在起跳处留下灰羽诱饵，引开附近一名正在追击的影狼或普通岩卫，最多持续 2 秒。' },
   antler: { name: '霜角扣', source: '霜冠鹿王 · 首胜', rule: '蓄满松手命中，在敌人身侧打落一枚霜角。3 秒内靠近拾起，再点一次主击就打出重击。' },
   plume: { name: '蜕羽披扣', source: '琥珀巢母 · 首胜', rule: '完美闪避后 4 秒内震荡，飞羽扫过震荡圈外 2.8 米，对外圈敌人造成 30 伤害。' },
@@ -21,6 +23,7 @@ export type SpoilsSave = { owned: SpoilId[]; active: SpoilId | null; clears: Rec
 export type SpoilsState = SpoilsSave & {
   serial: number; last: SpoilId | null; award: { route: SpoilRoute; newlyGranted: SpoilId | null } | null
   decoy?: import('./whistle').Decoy
+  opening?: import('./tidehook').HookOpening
   frostWeaves?: number
   antler?: AntlerState
   uses: Partial<Record<SpoilId, number>>
@@ -49,7 +52,7 @@ export function recordSpoilUse(kit: SpoilsState, id: SpoilId) {
   kit.uses[id] = (kit.uses[id] ?? 0) + 1
   kit.procs++
 }
-export function clearSpoilTemps(s: Battle) { delete s.kit.antler; delete s.kit.decoy; s.kit.ready = 0; s.kit.revision++ }
+export function clearSpoilTemps(s: Battle) { delete s.kit.antler; delete s.kit.decoy; delete s.kit.opening; s.kit.ready = 0; s.kit.revision++ }
 export function wearSpoil(s: Battle, id: SpoilId | null): boolean {
   if ((s.phase !== 'fight' && s.phase !== 'reward') || (id !== null && !s.kit.owned.includes(id))) return false
   if (s.kit.active !== id) {
@@ -79,7 +82,7 @@ export function awardSpoil(s: Battle, route: SpoilRoute): void {
 }
 
 const distance = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z)
-function cue(s: Battle, forkCue: Exclude<SpoilId, 'antler'|'whistle'>, p: V, size: number, extras: { inner?: number; to?: V; angle?: number; reach?: number } = {}) {
+function cue(s: Battle, forkCue: Exclude<SpoilId, FinaleItem>, p: V, size: number, extras: { inner?: number; to?: V; angle?: number; reach?: number } = {}) {
   const f: Effect = { id: ++s.serial, kind: 'blast', forkCue, x: p.x, z: p.z, size, age: 0, life: .42, ...extras }
   s.fx.push(f)
 }
@@ -94,7 +97,7 @@ export function spoilPerfect(s: Battle) {
 export function spoilNova(s: Battle, hit: Hit) {
   if (s.phase !== 'fight') return
   const k = s.kit, p = s.player, id = k.active
-  if (id === null || id === 'lens' || id === 'antler' || id === 'whistle') return
+  if (id === null || id === 'lens' || id === 'antler' || id === 'whistle' || id === 'tidehook') return
   const base = s.relics.includes('sun') ? 6.4 : 4.6
   if (id === 'shell') {
     if (!k.ready && s.enemies.some(e => e.hp > 0 && distance(p, e) < base + e.radius)) {

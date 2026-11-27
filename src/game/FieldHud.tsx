@@ -4,6 +4,8 @@ import { ARMAMENTS } from './arsenal'
 import { weaponName } from './forms'
 import { FIELD } from './field'
 import { routeGround } from './routes'
+import { claspHint } from './prismClasp'
+import { prismRails, orderResult } from './prismOrder'
 import { LANDMARKS } from './landmarks'
 import type { State } from './types'
 import './field-hud.css'
@@ -27,7 +29,12 @@ export function fieldSnapshot(s:State){
     range:s.cart?Math.round(Math.hypot(s.cart.x-s.player.x,s.cart.z-s.player.z)):0,
     leg:(s.cart?.distance??0)<CART_LENGTH/2?1:2,
   } : null
-  return {cart,mirror,tell,terrain,device,frame:s.frame,element:s.element,procs:s.mastery.procs,breaks:s.mastery.breaks,beacons:s.mastery.beacons,charge:s.arcReady,surge:s.surge,guard:guard?guard.guard:null,
+  const o=s.prismOrder
+  const prism=o && m && s.stage===1 && s.wave===2 ? {
+    rail:o.rail, phase:o.phase, result:orderResult(o), dir:heading(m.x-s.player.x,m.z-s.player.z),
+    range:Math.round(Math.hypot(m.x-s.player.x,m.z-s.player.z)), primed:m.phase==='primed',
+  } : null
+  return {clasp:claspHint(s),claspUses:s.prismClasp?.uses,prism,cart,mirror,tell,terrain,device,frame:s.frame,element:s.element,procs:s.mastery.procs,breaks:s.mastery.breaks,beacons:s.mastery.beacons,charge:s.arcReady,surge:s.surge,guard:guard?guard.guard:null,
     lamp:b?{lit:b.lit,progress:Math.round(b.progress*100),near:distance<=b.radius,dir:heading(dx,dz)}:null}
 }
 export type Tactics=ReturnType<typeof fieldSnapshot>
@@ -37,6 +44,16 @@ function DeviceNote({m}:{m:NonNullable<Tactics['device']>}){
   return <div className="ew-device-line" data-landmark={m.kind} data-phase={m.phase} data-source={m.source??undefined}><Icon aria-hidden="true"/><b>{LANDMARKS[m.kind].name}{m.phase==='ready'&&` · ${m.dir}`}</b><small>{m.phase==='ready'?(bloom?'闪避穿花':'震荡敲响'):m.phase==='primed'?(m.source==='enemy'?'借敌招 · 蓄势':'已触发 · 蓄势'):m.source==='enemy'?'借招已释放':'本波已用'}</small></div>
 }
 export function FieldNotes({f}:{f:Tactics}){const b=f.lamp,m=f.mirror,c=f.cart
+  if (f.clasp) return <div className="ew-tactics" data-clasp-uses={f.claspUses}>
+    <div className="ew-device-line"><Diamond aria-hidden="true"/><b>折星扣</b><small>回转 {f.claspUses} 次</small></div>
+    <div className="ew-mirror-hint">{f.clasp}</div>
+  </div>
+  const prism=f.prism
+  if (prism) return <div className="ew-tactics" data-prism-order={prism.phase} data-rail={prism.rail??'none'}>
+    <div className="ew-device-line"><Diamond/><b>{prism.phase==='fired'?prism.result:'转棱截阵'}</b>
+      <small>{prism.phase==='fired'?'本波已用':prism.rail?prismRails[prism.rail].name:'待选轨'}</small></div>
+    {prism.phase==='aim'&&<div className="ew-mirror-hint">{prism.primed?'星轨蓄势':prism.rail?'近棱震荡放轨':'西座横轨 · 东座斜轨'}　·　棱镜{prism.dir} {prism.range} 米</div>}
+  </div>
   if (c && c.shell!==undefined) return <div className="ew-tactics" data-cart={c.status} data-moving={c.moving} data-shell={c.shell} data-progress={c.progress} data-defense={c.defense?.kind}>
     <div className="ew-device-line"><Flower2 aria-hidden="true"/><b>{c.status==='active'?(c.moving?'萤车随行':'萤车 · '+c.dir+' '+c.range+'米'):c.status==='accepted'?'护送萤车':cartResults[c.status]}</b><small>车壳 {c.shell}/2</small></div>
     <div className="ew-mirror-hint">{c.status==='active' ? (c.defense?.kind==='intercept'?'俯冲已截停':c.defense?.kind==='miss'?'掠翅擦过车侧':'清场前送达') : '继续狩猎'}　·　林道 {c.leg}/2 · {c.progress}%</div>

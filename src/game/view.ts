@@ -1,13 +1,13 @@
 import * as T from 'three'
 import { itemArt, sculpt, TAU, type Model } from './art'
-import { ferryLandscape } from './ferryArt'
+import { ferryLandscape, mooringShape } from './ferryArt'
 import { RAVEN } from './ferry'
 import { scenery } from './environment'
 import { fieldShape, KIT_INK, WHEEL_MESH, type FieldShape, type SilkMesh } from './fieldArt'
 import { chargeMarks, flightMarks, formMarks, paintForm, type FormBrush } from './formMotion'
 import { FIELD } from './field'
 import { paintFrontier } from './frontierArt'
-import { paintLandmark, paintDischarge } from './landmarkArt'
+import { paintPrismRails, paintLandmark, paintDischarge } from './landmarkArt'
 import { bellShape, paintBellFloor, paintBellSeed, paintWornBell, paintBellCue, type BellBrush, type BellShape } from './bellArt'
 import { paintArt } from './artMotion'
 import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, paintShuttleCue, type ShuttleBrush, type ShuttleShape } from './shuttleArt'
@@ -93,6 +93,19 @@ export class WorldView {
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
+  private mooringMeshes?: [Batch,Batch]
+  private drawMoorings(posts: NonNullable<State['moorings']>) {
+    if (!this.mooringMeshes) {
+      const mat = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+      this.materials.push(mat)
+      this.mooringMeshes = [new Batch(this.scene,mooringShape(false),mat,2),new Batch(this.scene,mooringShape(true),mat,2)]
+      this.batches.push(...this.mooringMeshes)
+    }
+    for (const post of posts) {
+      this.mooringMeshes[post.broken ? 1 : 0].put(frame(post.x,0,post.z,1,1,1))
+      this.shadow(post.x,post.z,.9,.7,0,.4)
+    }
+  }
   private antlerShard: Batch
   private trophies:Record<SpoilId,Batch>
   private kiln?:Record<KilnShape,Batch>
@@ -238,7 +251,8 @@ export class WorldView {
       pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
       for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='raven'){
-        const move=s.raven
+        if (s.moorings) this.drawMoorings(s.moorings)
+    const move=s.raven
         const fold=move?.phase==='fly'?.06:move?.phase==='wind'?(move.second?(i===1?.12:.88):.70):move?.phase==='fan'&&i===1?.15:1.02
         this.part(body[i],hit,-d*.40,1.28,0,0,d*fold*.78,-d*fold*.70)
       }else if(k==='skate'||k==='matron')this.part(body[i],hit,0,k==='matron'?1.52:.91,0,0,0,d*(wind?.68:this.motion?.32*Math.sin(phase*2.3):.14));else if(k==='orrery')this.part(body[i],hit,0,1.7,0,offAxis?d*.92:wind?d*.46:.13,offAxis?d*.48:this.motion?phase*.28*d:0,offAxis?d*.61:d*.2,offAxis?d*.22:0,offAxis?-.24:0);else if(k==='cantor')this.part(body[i],hit,0,.99,0,wind?-.32:0,0,d*.13);else if(k==='moth')this.part(body[i],hit,-d*.12,1.07,.02,0,0,d*(wind?.60:this.motion?.40*Math.sin(phase*3):.1));else if(k==='weaver')this.part(body[i],hit,-d*.30,.87,0,wind?-.16:0,0,d*(wind?.27:.05));else if(k==='hex')this.part(body[i],hit,d*-.32,py,0,Math.sin(phase)*.09-(wind?.47:0),0,d*(.10+.1*Math.cos(phase)));else this.part(body[i],hit,0,py,0,d*gait*(k==='hound'?.46:.34))}
@@ -298,6 +312,7 @@ export class WorldView {
     if(f.mirrorCue){paintBreak(this.mirrorBrush,f,this.motion);return}
     if(f.lootModel){const w=f.lootModel,py=this.motion?.54+1.05*Math.sin(Math.min(1,u*1.5)*Math.PI*.5):1.29;this.trophies[w].put(frame(x,py,z,1.12,1.12,1.12,this.motion?u*.9:.32));this.glow(x,py,z,2.6,'#ffdb94',a*.69);return}
     if(f.ferryCue){
+      if (f.ferryCue==='hookStrike') this.ring(x,z,.9+u*.4,'#91e4db',a)
       if(f.ferryCue==='ravenLand')for(let j=0;j<6;j++){
         const a=j*TAU/6,d=.29+(this.motion?f.age*2:.12)
         this.forkBrush.stamp('plumage',f.x+Math.sin(a)*d,.14,f.z+Math.cos(a)*d,.22,.14,.36,a,.8,0,'#d8c7a4',1-f.age/f.life)
@@ -371,14 +386,20 @@ export class WorldView {
       this.glow(piece.x,.22,piece.z,1.52,'#abe1d6',piece.life<.7?.30:.46)
     }
     paintShuttleField(this.shuttleBrush,s.shuttle,this.motion)
+    if(s.prismOrder && s.stage===1 && s.wave===2 && s.landmark) paintPrismRails(this.brush,s.landmark,s.prismOrder)
     if(s.landmark)paintLandmark(this.brush,s.landmark,s.elapsed,this.motion)
     this.lamp(s);this.player(s,dt);this.enemy(s,dt);if(s.art.cast)paintArt(this.brush,s.art.cast,this.motion)
+    if (s.kit.opening) {
+      const marked=s.enemies.find(e=>e.id===s.kit.opening!.enemy)
+      if (marked) this.glow(marked.x,.14,marked.z,1.8,'#87dfda',.55)
+    }
     const decoy=s.kit.decoy
     if(decoy){
       const scale=Math.min(1,decoy.left*5)*.52, parts=this.actors.raven
       for(const part of parts)part.put(frame(decoy.x,.02,decoy.z,scale,scale,scale,-.55),'#b5c3bd')
       this.shadow(decoy.x,decoy.z,1.24,.89,-.55)
     }
+    if (s.moorings) this.drawMoorings(s.moorings)
     const move=s.raven
     if (move && (move.phase==='wind'||move.phase==='fly')) {
       const start=move.phase==='fly'?s.enemies.find(e=>e.kind==='raven')??move.from:move.from

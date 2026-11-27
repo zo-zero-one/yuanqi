@@ -1,8 +1,8 @@
 import { Brush, type Pt } from './art'
 import type { SpoilId } from './spoils'
 
-export const trophyIds: SpoilId[] = ['plume','shell','lens','facetguard','antler','whistle']
-export const trophyMount:Record<SpoilId,[number,number,number,number]>={whistle:[.34,.85,.18,.61],plume:[-.31,1.07,-.15,.46],shell:[0,.88,.23,.62],lens:[.13,1.49,.28,.36],facetguard:[.34,1.05,.01,.59],antler:[.39,.96,.44,.52]}
+export const trophyIds: SpoilId[] = ['plume','shell','lens','facetguard','antler','whistle','tidehook']
+export const trophyMount:Record<SpoilId,[number,number,number,number]>={tidehook:[-.36,.86,.15,.73],whistle:[.34,.85,.18,.61],plume:[-.31,1.07,-.15,.46],shell:[0,.88,.23,.62],lens:[.13,1.49,.28,.36],facetguard:[.34,1.05,.01,.59],antler:[.39,.96,.44,.52]}
 const brass='#b2834d',rim='#f5cd79',jade='#579a85',dark='#31474a',silver='#b6cbd9',indigo='#49445e',amethyst='#9f8ed3',ice='#c6eff5'
 function antlerBranch(b: Brush) {
   const root: Pt = [-.1,-.10,.10], joint: Pt = [.02,.22,.06], bend: Pt = [.28,.45,.02]
@@ -21,7 +21,16 @@ export function antlerShardShape() {
   return b.bake()
 }
 export function trophyShape(id:SpoilId){const b=new Brush(),gem=(p:Pt,s:Pt,c:string,rot:Pt=[0,0,0])=>b.solid('gem',p,s,c,rot)
-  if (id === 'whistle') {
+  if (id === 'tidehook') {
+    const curve: Pt[] = [[-.13,.54,0],[-.20,.20,0],[-.28,-.19,.02],[-.17,-.46,.06],[.10,-.53,.08],[.34,-.36,.12],[.32,-.12,.18],[.20,.03,.20]]
+    for (let i=1;i<curve.length;i++)
+      b.stick(curve[i-1],curve[i],i===1?.10:.09,i===curve.length-1?.012:.09,i%2?'#89b8b0':silver,8)
+    const eye=(a:number):Pt=>[-.10+.17*Math.cos(a),.65+.13*Math.sin(a),.03]
+    for(let i=0;i<12;i++) b.stick(eye(i*Math.PI/6),eye((i+1)*Math.PI/6),.038,.038,brass,7)
+    for(let i=0;i<4;i++) b.stick([-.22+i*.008,.23+i*.06,.06],[-.07+i*.008,.27+i*.06,.09],.038,.031,rim,6)
+    b.stick([-.23,.31,.05],[-.43,-.05,.10],.036,.022,'#b98954',6)
+    gem([-.44,-.10,.12],[.08,.11,.055],jade)
+  } else if (id === 'whistle') {
     b.stick([-.22,-.44,0],[.22,.48,.04],.15,.10,'#ddbe98',9)
     b.stick([-.16,-.30,0],[-.12,-.21,0],.173,.17,brass,9)
     for(let j=0;j<2;j++) gem([-.09+.08*j,-.15+.17*j,.13],[.053,.061,.019],dark)

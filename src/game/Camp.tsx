@@ -11,7 +11,7 @@ import { Armory, GearCabinets } from './Armory'
 import { spoilsVault, SPOILS_KEY } from './spoilsVault'
 import { HuntProfile, hunts } from './TrophyCabinet'
 import { FORKS, routeStage } from './routes'
-import type { SpoilRoute } from './spoils'
+import type { FinaleItem, SpoilRoute } from './spoils'
 import { huntLabel } from './logbook'
 import { currentTarget, huntTarget, HUNT_KEY, itemName, targetSource, type HuntItem, type HuntTarget } from './huntTarget'
 import { CHARM_KEY } from './charmVault'
@@ -63,13 +63,14 @@ export default function Camp() {
   useEffect(() => {
     if (book.courtWon) spoilsVault.grantFinale('antler')
     if (book.ferryWon) spoilsVault.grantFinale('whistle')
+    if (book.ferryWins>=2) spoilsVault.grantFinale('tidehook')
     setTarget(currentTarget())
     const changed = (e: StorageEvent) => {
       if (e.key === null || [HUNT_KEY, CHARM_KEY, SPOILS_KEY].includes(e.key)) setTarget(currentTarget())
     }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
-  }, [book.courtWon,book.ferryWon])
+  }, [book.courtWon,book.ferryWon,book.ferryWins])
   useEffect(()=>{muteSound(muted)},[muted])
   useEffect(()=>{const change=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change)},[])
   useEffect(()=>{const d=dialog.current;if(!d)return;if(panel!==null&&!d.open)d.showModal();if(panel===null&&d.open)d.close()},[panel])
@@ -84,12 +85,12 @@ export default function Camp() {
     sound('select');setPanel(null)
   }
   function start(){unlockSound();sound('select');setPanel(null);setPlay(true)}
-  function finish(s:State){const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)
-    if (s.phase !== 'won') return false
-    const prize=s.ferry?'whistle':'antler'
+  function finish(s:State): FinaleItem | null {const next=addEntry(bookRef.current,s);bookRef.current=next;setBook(next)
+    if (s.phase !== 'won') return null
+    const prize=s.ferry?(next.ferryWins>=2?'tidehook':'whistle'):'antler'
     const fresh = !spoilsVault.read().owned.includes(prize)
     spoilsVault.grantFinale(prize)
-    return fresh
+    return fresh ? prize : null
   }
   async function zoom(){cue();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setNotice('当前预览不允许全屏，可在独立预览窗口中使用。')}}
   if(play)return <Suspense fallback={<div className="ew-loading"><Sigil/><h1>正在进入雾松哨境</h1><span>ENTERING THE FRONTIER</span></div>}><Play target={target} onFound={found} mode={mode} element={element} frame={frame} bowSkill={bowSkill} wheelSkill={wheelSkill} muted={muted} onMute={toggleMute} onFinish={finish} onExit={destination=>{setPlay(false);setPanel(destination ?? null)}}/></Suspense>
@@ -116,7 +117,7 @@ export default function Camp() {
       {panel==='journal'&&<><Eyebrow>EXPEDITION LOG</Eyebrow><h2 id="ew-dialog-title">远征记录</h2><div className="ew-stats">{[[Flag,'出征',book.runs],[Trophy,'胜利',book.wins],[Clock3,'最快通关',book.fastest?duration(book.fastest):'—']].map(([I,label,value])=>{const Icon=I as typeof Flag;return <div key={String(label)}><Icon/><strong>{String(value)}</strong><small>{String(label)}</small></div>})}</div>{!book.entries.length?<div className="ew-empty"><History/><h3>第一页，留给你的远征。</h3><p>完成一次狩猎后，胜负、用时和战果会记在这里。</p><button className="ew-link-btn" onClick={start}>踏入雾松哨境 <ArrowRight size={16}/></button></div>:<div className="ew-log">{book.entries.map((r,i)=><div key={r.date+'-'+i}><span className={r.won?'won':'lost'}>{r.won?<Trophy size={16}/>:<Flag size={16}/>}</span><span><strong>{r.won?'狩猎成功':'远征失利'} · {routeStage(r.stage,r.hunt?.route,r.ferry).name}</strong><small>{new Date(r.date).toLocaleDateString('zh-CN')}　{modeTitle(r.mode)}</small><small className="ew-journal-kit">{entryWeapon(r)}{r.hunt&&` · ${huntLabel(r.hunt)}`}{r.mastery&&` · 反应 ${r.mastery.procs} / 点灯 ${r.mastery.beacons} / 破盾 ${r.mastery.breaks}`}{r.arts!==undefined&&` / 终式 ${r.arts}`}</small></span><span>{r.kills} 击败<br/><small>{duration(r.time)}</small></span></div>)}</div>}</>}
       {panel==='mode'&&<><Eyebrow>EXPEDITION CONTRACT</Eyebrow><h2 id="ew-dialog-title">选择狩猎难度</h2><p className="ew-lead">同一条远征路线，两种应战节奏。</p><div className="ew-modes">{(['hunt','nightmare'] as const).map(m=><button key={m} onClick={()=>{setMode(m);savePref('mode',m);open(null)}} className={mode===m?'selected':''}>{m==='hunt'?<Shield/>:<Moon/>}<span><small>{m==='hunt'?'THE HUNT':'NIGHTMARE'}</small><strong>{modeTitle(m)}</strong><p>{m==='hunt'?'标准敌人强度与预警时间，适合首次出征。':'敌人更坚韧、伤害更高，留给闪避的时间更短。'}</p></span>{mode===m?<Check size={18}/>:<ChevronRight size={16}/>}</button>)}</div></>}
       {panel==='atlas'&&<><Eyebrow>FRONTIER ATLAS</Eyebrow><h2 id="ew-dialog-title">苍青边境图鉴</h2><p className="ew-lead">雾松之后可走经典祭坛，也可为想要的装备改道。鹿王首胜后，第二次择物时也可改去灰烬渡口。</p><div className="ew-index">{STAGES.map((st,i)=><button key={st.en} onClick={()=>open(i)}><img src={`/art/chapter-${i+1}.webp`} alt=""/><span><small>CHAPTER 0{i+1}</small><strong>{st.name}</strong></span><ChevronRight size={18}/></button>)}<button onClick={()=>open('ferry')}><img src="/art/ash-ferry.webp" alt=""/><span><small>CHAPTER 03 · 首胜后开放</small><strong>灰烬渡口</strong></span><ChevronRight size={18}/></button>{hunts.map(r=><button key={r} onClick={()=>open(r)}><img src={`/art/route-${r}.webp`} alt=""/><span><small>CHAPTER 02 · 分岔领地</small><strong>{FORKS[r].name}</strong></span><ChevronRight size={18}/></button>)}</div></>}
-      {panel==='ferry'&&<><img className="ew-fork-panorama" src="/art/ash-ferry.webp" alt="暮色渡口，红斗篷猎人迎向贴着木板掠过的渡火鸦"/><h2 id="ew-dialog-title">灰烬渡口</h2><p className="ew-lead">鹿王首胜后，在第二处择物时选渡口。看伏翼认飞路，双爪抓木时还击。半血后留意单爪点地的第二掠。</p><p>渡火鸦首胜 · 余羽哨。完闪留下诱饵，引开附近一名追兵。</p><button className="ew-link-btn" onClick={()=>open('atlas')}>返回图鉴</button></>}
+      {panel==='ferry'&&<><img className="ew-fork-panorama" src="/art/ash-ferry.webp" alt="暮色渡口，红斗篷猎人迎向贴着木板掠过的渡火鸦"/><h2 id="ew-dialog-title">灰烬渡口</h2><p className="ew-lead">鹿王首胜后，在第二处择物时选渡口。看伏翼认飞路，双爪抓木时还击。半血后留意单爪点地的第二掠。</p><p>渡火鸦首胜 · 余羽哨。完闪留下诱饵，引开附近一名追兵。再胜获回潮钩，步行让过冲线后回身追击；复猎可接断缆委托。</p><button className="ew-link-btn" onClick={()=>open('atlas')}>返回图鉴</button></>}
       {(panel==='nest'||panel==='vault')&&<><HuntProfile route={panel}/><button className="ew-link-btn" onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button></>}
       {typeof panel==='number'&&region&&<><div className="ew-region-art" style={{backgroundImage:`url('/art/chapter-${panel+1}.webp')`}}/><div className="ew-region-body"><Eyebrow>CHAPTER 0{panel+1} / {STAGES[panel].en}</Eyebrow><h2 id="ew-dialog-title">{STAGES[panel].name}</h2><p className="ew-lead">{region.bio}</p><div className="ew-dossier"><span><Swords/>区域威胁</span><p>{region.threat}</p><span><Compass/>猎人笔记</span><p>{region.tactic}</p>{panel===2&&<><span>首胜战利品</span><p>霜角扣。蓄满命中打落霜角，绕侧拾起，下一次点射或掷环就是重击。</p></>}</div><div className="ew-region-nav"><button onClick={()=>open('atlas')}><Map size={15}/>返回图鉴</button><button onClick={()=>open((panel+1)%3)}>下一区域 <ArrowRight size={15}/></button></div></div></>}
     </div></dialog>
