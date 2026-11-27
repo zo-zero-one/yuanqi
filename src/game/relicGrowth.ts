@@ -15,6 +15,8 @@ export function primaryDamage(frame:FrameId, damage:number) {
   return damage * (frame==='wheel' ? FORM_RULES.wheelDamage : 1)
 }
 
+export const sideArrowDamage=(damage:number)=>damage*.55
+
 export function shotCooldown(frame:FrameId, element:ElementId, flint:boolean) {
   return ARMAMENTS[element].interval * (frame==='wheel' ? 1.2 : 1) * (flint ? .70 : 1)
 }
@@ -26,6 +28,11 @@ export function departureHealth(player:Health, relic:string):Health {
 }
 
 export function relicPreview(s:State, relic:string) {
+  if (relic==='twin') {
+    const base=weaponDamage(s.element,s.training,s.relics.includes('thread'))
+    const side=sideArrowDamage(base)
+    return {kind:'spread' as const,side,all:primaryDamage(s.frame,base)+2*side}
+  }
   if (relic==='flint') {
     // Departure clears beacon haste. A held attack fires on the first ready simulation step.
     const interval=(flint:boolean)=>Math.ceil(shotCooldown(s.frame,s.element,flint)/FIXED_STEP)*FIXED_STEP

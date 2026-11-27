@@ -6,7 +6,7 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**择物成长预览。** 雾松清场后，贯星弩芯卡会显示当前武器领取前后的普通主箭或去程环刃伤害。常青心木卡会显示当前生命与上限、进入下一区时的生命与上限，以及实际计入的换区补给。两件遗物若在第二次择物出现，也会按当时的配装和生命计算。[规则与战斗画面](docs/modules/hunter-training.md#择物时的成长预览)
+**择物成长预览。** 雾松清场后，可以比较四件遗物的实际收益。贯星弩芯显示普通主击伤害，燧火机簧显示按住普攻时两次出手的间隔。双生箭羽列出每支侧箭的伤害，以及贴近敌人让主击与两侧箭全中的直击总伤害。常青心木显示入场生命与上限、实际换区补给。第二次择物也会按当时的配装重新计算。[规则与战斗画面](docs/modules/hunter-training.md#择物时的成长预览)
 
 **梦魇祭坛 · 盾卫护阵。** 选梦魇难度，雾松后走沉星祭坛。先看哪侧影狼伏低、脚下亮起扑线。蓄住射击，等十字锁在脚下，从另一侧斜绕盾卫。后排露出后，满蓄松手能打断织星司的第一道裁线。被首扑打中会断蓄，继续按住还有机会重新蓄满。也可在近处震荡破盾，留一次闪避穿出十字。[左右首扑与同路对照](docs/modules/encounters.md#左右翼首扑)
 
@@ -133,7 +133,7 @@ python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
 - `python3 scripts/browser_shield_escort.py` 从营地进入梦魇祭坛，验证猎弩正面接招、近身破盾和模拟触屏环刃侧绕。加 `--cases flank blocked` 可单跑左右首扑对照，两局用同一把火弩和贯星弩芯，向右前走相同步数后松手。
-- `python3 scripts/browser_relic_growth.py` 在雾松读取两件遗物的预览，验证心木入场回复、猎弩和模拟触屏环刃的普通主击，以及首次结算升阶后的弩芯预览。加 `--shots 目录` 可保存影狼受击和鹿王血条画面。
+- `python3 scripts/browser_relic_growth.py` 从营地验证四件遗物的预览、双武器普通主击和升阶。加 `--cases flint control twin` 可单跑火弩连射与箭羽远近对照；加 `--shots 目录` 可保存择物卡和命中画面。
 - `python3 scripts/browser_hunt_links.py` 从营地进入鹿王庭，用键盘猎弩核对追斩伤害，用模拟触屏环刃核对回身刷新闪避及武技专精的冷却返还。
 - `python3 scripts/browser_turn_prism.py` 从营地完成祭坛委托与王庭追击。默认以猎弩跑截狼、断咏、挥空和普通路线，加 `--mobile --frame wheel --cases caster` 可用模拟触屏验证环刃断咏及终战回转。两次择物与关键操作使用对应输入，过场战斗用键盘驱动。
 - `browser_smoke.py`：验证键鼠、双指摇杆＋射击、横竖屏、失焦暂停、失败重试、静态资源及本地记录。

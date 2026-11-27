@@ -29,7 +29,7 @@ import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoi
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
 import { startingHealth, trainedDamage, type Training } from './training'
-import { departureHealth, EVERGREEN_HEALTH, primaryDamage, shotCooldown, weaponDamage } from './relicGrowth'
+import { departureHealth, EVERGREEN_HEALTH, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
 import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
 import { selectRail } from './prismOrder'
@@ -41,7 +41,7 @@ export const RELICS: Record<string, Relic> = {
   huskheart:{name:'蜜囊',en:'HONEYCOMB',desc:'入手时获得一层蜜壳；蓄满松手的主击命中也能补壳。下一次实际受伤最多减免 10 点，不叠层。',icon:'heart'},
   reweave:{name:'续织',en:'STAR KNOT',desc:'星线首次被敌人越过时记下交点。线自然消散后，交点成为下一条线的第一个钉点。需佩星织梭。',icon:'pierce'},
   mirrorstep:{name:'镜步',en:'MIRRORSTEP',desc:'完美闪避时使武技冷却归零。可以先打出烬返主击，再施放普通武技。',icon:'dash'},
-  twin: { name: '双生箭羽', en: 'TWIN FLETCHING', desc: '每次射击额外发射两支侧箭，各造成 55% 伤害。贴近敌人可让三箭同时命中。', icon: 'split' },
+  twin: { name: '双生箭羽', en: 'TWIN FLETCHING', desc: '出手时向两侧各射出一箭。贴近同一敌人，可让侧箭与主击一同命中。', icon: 'split' },
   thread: { name: '贯星弩芯', en: 'STARTHREADER', desc: '武器直击伤害提高 25%，出手时可多贯穿一个目标。', icon: 'pierce' },
   flint: { name: '燧火机簧', en: 'FLINTSPRING', desc: '射击冷却缩短 30%。按住射击即可连续出手。', icon: 'rapid' },
   sun: { name: '小小太阳', en: 'POCKET SUN', desc: '余火震荡半径从 4.6 扩至 6.4，伤害提高 50%。', icon: 'nova' },
@@ -168,7 +168,7 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   if(flourish){main.flourish=flourish;formSignal(s)(flourish,p,flourish==='release'?1.7:1.3,p.angle)}
   if(flourish==='release')spoilRelease(s,main)
   p.riposte=0
-  if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
+  if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,sideArrowDamage(damage),false,pierce)
   effect(s,'muzzle',p,.65,undefined,.13).angle=p.angle
   p.cd=shotCooldown(s.frame,s.element,has(s,'flint'))*(s.surge>0?FIELD.cadence:1)
 }

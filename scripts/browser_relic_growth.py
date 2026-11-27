@@ -1,4 +1,4 @@
-"""Check the two relic forecasts against ordinary production inputs and the displayed health meters."""
+"""Check relic forecasts against ordinary production inputs and the displayed health meters."""
 import argparse
 import math
 from pathlib import Path
@@ -8,6 +8,53 @@ from browser_hunt_links import advance
 from browser_mirrors import Controls
 from browser_moorings import begin
 from browser_smoke import load, take
+
+
+def verify_volley(page, context, case, shots):
+    cards = page.locator('.ew-field-card')
+    drive = Controls(page, context, False)
+    if case == 'twin':
+        choice = cards.filter(has_text='双生箭羽')
+        expect(choice).to_contain_text('普通主箭与两侧箭全中 44.1')
+    else:
+        spring = cards.filter(has_text='燧火机簧')
+        expect(spring).to_contain_text('300 → 217 毫秒')
+        choice = spring if case == 'flint' else cards.filter(has_text='小小太阳')
+    choice.scroll_into_view_if_needed()
+    take(page, shots, case+'-offer')
+    choice.click()
+    advance(page, 'reward')
+    # Keep the bow's damage and cadence identical to its first reward loadout.
+    neutral = cards.filter(has_text='狐影披扣').or_(cards.filter(has_text='常青心木')).or_(cards.filter(has_text='小小太阳'))
+    neutral.first.click()
+    boss = page.get_by_role('meter', name='霜冠鹿王生命')
+    expect(boss).to_have_attribute('aria-valuenow', '1518')
+    drive.tick(3)
+
+    def burst(frames, settle):
+        drive.play(0, 0, True)
+        drive.tick(frames)
+        drive.reset()
+        drive.tick(settle)
+
+    if case == 'twin':
+        burst(3, 31)
+        expect(boss).to_have_attribute('aria-valuenow', '1497')
+        take(page, shots, 'twin-far')
+        drive.play(0, -1, False)
+        drive.tick(32)
+        drive.reset()
+        burst(3, 20)
+        expect(boss).to_have_attribute('aria-valuenow', '1453')
+        take(page, shots, 'twin-near')
+        print('鹿王，远射 1518 → 1497，靠近再射 1497 → 1453', flush=True)
+    else:
+        burst(16, 32)
+        after = '1476' if case == 'flint' else '1497'
+        expect(boss).to_have_attribute('aria-valuenow', after)
+        take(page, shots, case+'-burst')
+        print(f'{case}，按住 16 步，鹿王 1518 → {after}', flush=True)
+    advance(page, 'won')
 
 
 def run_case(page, context, case, shots):
@@ -21,8 +68,11 @@ def run_case(page, context, case, shots):
         pick(page.get_by_role('button', name='猎装工坊'))
         pick(page.locator('[data-frame-choice=wheel]'))
         pick(page.locator('.ew-forge-equip'))
-    begin(page, 2147483648)
+    begin(page, 0 if case in ('flint','control') else 2147483648)
     advance(page, 'reward')
+    if case in ('flint','control','twin'):
+        verify_volley(page, context, case, shots)
+        return
 
     cards = page.locator('.ew-field-card')
     expect(cards).to_have_count(3)
@@ -39,7 +89,10 @@ def run_case(page, context, case, shots):
     expect(root).to_contain_text(f'其中换区补给 +{supply}')
     if case == 'root':
         assert hp < cap
-    expect(cards.filter(has_text='双生箭羽').locator('.ew-relic-change')).to_have_count(0)
+    twin = cards.filter(has_text='双生箭羽')
+    expect(twin).to_contain_text('单支侧箭伤害')
+    expect(twin).to_contain_text('11.55')
+    expect(twin).to_contain_text('去程环刃与两侧箭全中 41.16' if touch else '普通主箭与两侧箭全中 44.1')
     option = root if case == 'root' else core
     option.scroll_into_view_if_needed()
     assert option.evaluate('el=>el.scrollWidth<=el.clientWidth')
@@ -109,7 +162,8 @@ def run_case(page, context, case, shots):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--cases', nargs='+', choices=['bow','wheel','root'], default=['bow','wheel','root'])
+    cases = ['bow','wheel','root','flint','control','twin']
+    parser.add_argument('--cases', nargs='+', choices=cases, default=cases)
     parser.add_argument('--shots', type=Path)
     args = parser.parse_args()
     with sync_playwright() as pw:

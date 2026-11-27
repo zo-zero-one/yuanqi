@@ -451,6 +451,10 @@ function RewardCard({choice,frame,index,onChoose}:{
         <span>普通连射间隔</span>
         <b>{Math.round(preview.before*1000)} → {Math.round(preview.after*1000)} 毫秒</b>
       </span>}
+      {preview?.kind==='spread' && <span className="ew-relic-change">
+        <span>单支侧箭伤害</span><b>{damageNumber.format(preview.side)}</b>
+        <small>{frame==='bow'?'普通主箭':'去程环刃'}与两侧箭全中 {damageNumber.format(preview.all)}</small>
+      </span>}
       {preview?.kind==='health' && <span className="ew-relic-change">
         <span>入场生命</span>
         <b>{preview.before.hp}/{preview.before.maxHp} → {preview.after.hp}/{preview.after.maxHp}</b>

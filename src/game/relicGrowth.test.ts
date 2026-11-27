@@ -79,3 +79,24 @@ test('flintspring shows the actual gap between consecutive held shots after leav
         expect((fired[i]-fired[i-1])/60).toBeCloseTo(relic==='flint'?preview.after:preview.before,9)
     }
 })
+
+test('one ordinary shot hits the stag with just the primary at range and both side arrows up close',()=>{
+  for (const frame of ['bow','wheel'] as const) for (const element of ['cinder','rime','arc'] as const)
+    for (const focus of ['weapon','technique'] as const) for (const threaded of [false,true]) for (const near of [false,true]) {
+      const s=mistpineReward(frame,element,{rank:2,focus})
+      chooseRelic(s,threaded?'thread':'root')
+      s.phase='reward';s.choices=['twin','flint','fox']
+      const preview=relicPreview(s,'twin')
+      if (preview?.kind!=='spread') throw new Error('Missing side arrow preview')
+      chooseRelic(s,'twin')
+      const stag=s.enemies[0]
+      expect(stag.kind).toBe('stag')
+      if (near) s.player.z=stag.z+3
+      for (let n=0;n<28;n++) step(s,{...blankInput(),pressed:n===0,fire:n===0,aim:stag},1/60)
+      const hits=s.fx.filter(f=>f.kind==='hit' && f.contact?.target===stag.id)
+      expect(hits).toHaveLength(near?3:1)
+      expect(stag.maxHp-stag.hp).toBeCloseTo(near?preview.all:preview.all-2*preview.side,9)
+      const base={cinder:21,rime:32,arc:14}[element]*(focus==='weapon'?1.1:1)*(threaded?1.25:1)
+      expect(preview.side).toBeCloseTo(base*.55,9)
+    }
+})
