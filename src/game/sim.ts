@@ -1,3 +1,4 @@
+import { FROST_HUNT, inFrostVolley, liveShade, releaseFrostVolley, shadeFoothold, type FrostVolley } from './frostHunt'
 import { abandonHook, clearLane, hookDamage, markLane } from './tidehook'
 import { ferryCue, mooringPosts } from './ferry'
 import { leaveDecoy, followDecoy } from './whistle'
@@ -60,7 +61,7 @@ const rooms: Foe[][][] = [
   [['brute','weaver','hound','hound','hex'],['hex','brute','hound','weaver','hound'],['brute','hound','weaver','brute','hound','hex']],
   [['stag']],
 ]
-const radius: Record<Foe,number> = { raven:1.05,skate:.56,cantor:.58,matron:1.18,orrery:1.13,hound: .52, hex: .57, brute: .84, stag: 1.17, moth: .57, weaver: .62 }
+const radius: Record<Foe,number> = { frostShade:.72,raven:1.05,skate:.56,cantor:.58,matron:1.18,orrery:1.13,hound: .52, hex: .57, brute: .84, stag: 1.17, moth: .57, weaver: .62 }
 const clamp = (n:number) => Math.max(-LIMIT, Math.min(LIMIT,n))
 const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
 const id = (s:State) => ++s.serial
@@ -203,8 +204,16 @@ function applyEnemyHit(s:State,e:Entity,damage:number,interrupt=false,angle=Math
   if(s.link?.mark?.target===e.id) delete s.link.mark
   if(s.kit.opening?.enemy===e.id) delete s.kit.opening
   if (e.kind==='raven') { delete s.raven; s.shots=s.shots.filter(shot=>!shot.ravenFeather) }
-  s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
   s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);effect(s,'kill',e,e.radius*1.7,undefined,.55)
+  if(e.kind==='frostShade')return
+  if(e.kind==='stag'){
+    const shade=liveShade(s)
+    if(shade)shade.hp=0
+    s.warnings=[]
+    // A projectile already queued in this step cannot outlive the court victory.
+    for(const sh of s.shots)if(sh.hostile)sh.ttl=0
+  }
+  s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
   if(e.kind==='matron'&&s.stage===1&&s.route==='nest')awardSpoil(s,'nest');if(e.kind==='orrery'&&s.stage===1&&s.route==='vault')awardSpoil(s,'vault')
   if(e.reinforcement){s.aidKills++;return}
   dropBell(s,e);dropShuttle(s,e)
@@ -240,7 +249,8 @@ function hurtPlayer(s:State,amount:number,breakDraw=false) {
   }
   if(p.hp===0){s.phase='lost';delete s.escort;delete s.raven;delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
-export function inside(w:Pick<Warning,'shape'|'x'|'z'|'radius'|'inner'|'length'|'dx'|'dz'>,p:V,pad=0) {
+export function inside(w:Pick<Warning,'shape'|'x'|'z'|'radius'|'inner'|'length'|'dx'|'dz'|'frostVolley'>,p:V,pad=0) {
+  if(w.frostVolley)return inFrostVolley(w,w.frostVolley,p,pad)
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
   if(w.shape==='ring'){const d=dist(w,p);return d>=(w.inner??0)-pad&&d<=w.radius+pad}
   if(w.shape==='disc')return dist(w,p)<=w.radius+pad
@@ -280,6 +290,24 @@ function callRoostGuard(s:State,ring:Warning,wind:number) {
   guard.target={x:end.x,z:end.z}
   guard.cooldown=flight.total+2.1
   ring.roost={lane:flight.id,opening}
+}
+function castCourtVolley(s:State,stag:Entity,p:V) {
+  const cast=(owner:Entity,volley:FrostVolley,wind:number,damage:number)=>{
+    owner.angle=Math.atan2(p.x-owner.x,p.z-owner.z)
+    warn(s,owner,'lane','volley',owner,FROST_HUNT.radius,FROST_HUNT.range,wind,damage).frostVolley=volley
+  }
+  cast(stag,'crown',.9,finalBossStats.stag.volley)
+  if(s.stage!==2 || s.ferry || stag.hp>stag.maxHp*.5)return
+  let shade=liveShade(s)
+  if(s.frostShadeId===undefined){
+    const at=shadeFoothold(stag,stag.angle)
+    shade=spawn(s,'frostShade',at.x,at.z)
+    shade.stun=0
+    s.frostShadeId=shade.id
+    const birth=effect(s,'blast',stag,1,undefined,.48)
+    birth.frostBirth=true;birth.to=at
+  }
+  if(shade && shade.stun<=0 && shade.wind<=0)cast(shade,'shade',1.35,FROST_HUNT.sideDamage)
 }
 function act(s:State,e:Entity,d:number,p:V) {
   e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
@@ -321,7 +349,7 @@ function act(s:State,e:Entity,d:number,p:V) {
     else if(turn===1) {
       warn(s,e,'disc','slam',p,f?3.2:2.65,0,.95,damage.slam)
       if(f)for(const sign of [-1,1])warn(s,e,'disc','slam',{x:clamp(p.x+sign*3.3),z:clamp(p.z+sign*1.3)},2.15,0,1.22,damage.outerSlam)
-    }else{warn(s,e,'lane','volley',e,.55,18,.9,damage.volley)}
+    }else castCourtVolley(s,e,p)
     e.cooldown=f?1.85:2.45
   }
   e.turn++
@@ -333,7 +361,7 @@ function driveEnemies(s:State,dt:number,previous:V) {
       if (s.elapsed<e.prowlAt && s.kit.decoy?.target!==e.id) continue
       delete e.prowlAt
     }
-    if(e.stun>0||e.wind>0)continue
+    if(e.kind==='frostShade'||e.stun>0||e.wind>0)continue
     if (e.kind==='raven') {
       moveRaven(s,e,previous,dt,()=>hurtPlayer(s,finalBossStats.raven.rush),angle=>{
         shoot(s,e,angle,6,finalBossStats.raven.feather,true).ravenFeather=true
@@ -355,19 +383,19 @@ function driveEnemies(s:State,dt:number,previous:V) {
   for(let a=0;a<s.enemies.length;a++)for(let b=a+1;b<s.enemies.length;b++){
     const u=s.enemies[a],v=s.enemies[b],d=dist(u,v),min=(u.radius+v.radius)*.88
     if(d>=min||d<.001)continue;const f=Math.min(1,dt*9)*(min-d)/d,dx=(u.x-v.x)*f,dz=(u.z-v.z)*f
-    if(!u.wind){u.x=clamp(u.x+dx);u.z=clamp(u.z+dz)}if(!v.wind){v.x=clamp(v.x-dx);v.z=clamp(v.z-dz)}
+    if(!u.wind && u.kind!=='frostShade'){u.x=clamp(u.x+dx);u.z=clamp(u.z+dz)}if(!v.wind && v.kind!=='frostShade'){v.x=clamp(v.x-dx);v.z=clamp(v.z-dz)}
   }
 }
 function resolveWarnings(s:State,dt:number) {
   for(const w of [...s.warnings]) {
     w.time-=dt
-    if(!w.dodged&&s.player.dash>0&&w.time<.21&&inside(w,s.player,.35)){w.dodged=true;perfect(s)}
+    if(!w.frostVolley&&!w.dodged&&s.player.dash>0&&w.time<.21&&inside(w,s.player,.35)){w.dodged=true;perfect(s)}
     if(w.time>0)continue
     if(w.sealSide){if(inside(w,s.player,.25))hurtPlayer(s,w.damage);const f=effect(s,'blast',w,w.radius,undefined,.56);f.forkCue='facet';continue}
     const e=s.enemies.find(o=>o.id===w.owner&&o.hp>0);if(!e)continue
     if(w.pattern==='volley'){
-      const a=Math.atan2(w.dx,w.dz),stag=e.kind==='stag',count=stag?(e.hp<e.maxHp*.52?9:5):1
-      for(let i=0;i<count;i++) shoot(s,e,a+(i-(count-1)/2)*(stag?.205:0),stag?6.7:6.1,w.damage,true)
+      if(w.frostVolley)releaseFrostVolley(s,w,w.frostVolley)
+      else shoot(s,e,Math.atan2(w.dx,w.dz),6.1,w.damage,true)
     }else{
       if(inside(w,s.player,.25))hurtPlayer(s,w.damage,w.flankSide!==undefined)
       else if (w.hookLock) clearLane(s,w.hookLock,w,{x:w.x+w.dx*w.length,z:w.z+w.dz*w.length},w.radius,e.id)
@@ -387,7 +415,9 @@ function resolveWarnings(s:State,dt:number) {
 }
 function advanceShots(s:State,dt:number) {
   for(const sh of s.shots){
-    const caught=steerWheel(sh,s.player,dt);sh.ttl-=dt; const ox=sh.x,oz=sh.z;sh.x+=sh.vx*dt;sh.z+=sh.vz*dt
+    if(sh.ttl<=0)continue
+    const travel=sh.frostVolley?Math.min(dt,sh.ttl):dt
+    const caught=steerWheel(sh,s.player,dt);sh.ttl-=dt; const ox=sh.x,oz=sh.z;sh.x+=sh.vx*travel;sh.z+=sh.vz*travel
     const hit=(p:V,r:number)=>{ const dx=sh.x-ox,dz=sh.z-oz,t=Math.min(1,Math.max(0,((p.x-ox)*dx+(p.z-oz)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(ox+t*dx-p.x,oz+t*dz-p.z)<=r+sh.radius }
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
     else {

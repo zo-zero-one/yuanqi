@@ -1,3 +1,4 @@
+import { liveShade } from './frostHunt'
 import { MIST_FINDS, hasMistFinds } from './mistRelics'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, AudioLines, Check, ChevronsRight, Clock3, Crosshair, Flame, GitFork, Heart, MousePointer2, Pause, Play as PlayIcon, RotateCcw, Sparkles, Swords, VolumeX, Wind, Zap } from 'lucide-react'
@@ -52,6 +53,9 @@ const relicIcons = { split: GitFork, pierce: ArrowUpRight, rapid: ChevronsRight,
 
 function snapshot(s: State, screen: Screen, intro: boolean, loot: string, perfect: boolean, hurt: boolean, waiting: boolean) {
   const p = s.player, boss = s.enemies.find(e => isLord(e.kind) && e.hp>0)
+  const shade=liveShade(s)
+  const splitCrown=boss?.kind==='stag' && s.frostShadeId!==undefined
+  const shadeHealth=shade && {hp:Math.ceil(shade.hp),max:shade.maxHp,casting:s.warnings.some(w=>w.frostVolley==='shade')}
   const nightmareMatron=boss?.kind==='matron' && s.mode==='nightmare'
   const guard=nightmareMatron ? s.enemies.find(e=>e.kind==='skate' && e.hp>0) : undefined
   const wingbeat=nightmareMatron ? s.warnings.find(w=>w.pattern==='wingbeat' && w.owner===boss.id) : undefined
@@ -69,7 +73,7 @@ function snapshot(s: State, screen: Screen, intro: boolean, loot: string, perfec
   const recap = screen === 'won' || screen === 'lost' ? gearResults(s) : null
   const mistFinds=hasMistFinds(s)?MIST_FINDS.map(({id,name,x,z})=>({id,name,
     direction:heading(x-p.x,z-p.z),meters:Math.round(Math.hypot(x-p.x,z-p.z))})):null
-  return { mistFinds,mistGear:s.mistGear?.id,guardHealth:guard && {hp:Math.ceil(guard.hp),max:guard.maxHp}, wingbeatRadius:wingbeat?.radius,
+  return { splitCrown,shadeHealth,mistFinds,mistGear:s.mistGear?.id,guardHealth:guard && {hp:Math.ceil(guard.hp),max:guard.maxHp}, wingbeatRadius:wingbeat?.radius,
     recap, link:linkSnapshot(s.link,s.elapsed), focus:s.training?.focus??'weapon', pendingStyle:'drawFirst' as LinkStyle, pendingFinish:'pursuit' as LinkFinish, prismResult:s.prismOrder && orderResult(s.prismOrder), ferry:!!s.ferry, pendingFerry:false, pendingMoorings:false, brokenPosts:s.moorings?.filter(post=>post.broken).length, snagged:s.raven?.phase==='perch' && s.raven.fouled, raven:s.raven?.phase, secondPass:s.raven?.second, frostWeaves:s.kit.frostWeaves ?? 0, completed:null as HuntTarget, finalePrize:null as FinaleItem | null, antlerHint:hookHint||decoyHint||antlerHint, antlerPhase:piece?.phase, bowSkill:s.bowSkill, wheelSkill:s.wheelSkill, kiln:kilnSnapshot(s), kilnEvent:undefined as KilnFlash|undefined, route:s.route, contract:s.mirrorOrder, pendingContract:false, pending:'classic' as RouteId, owned:[...s.kit.owned], active:s.kit.active, ready:s.kit.ready, award:s.kit.award, tell, roostSide:refuge && heading(refuge.opening.x-refuge.ring.x,refuge.opening.z-refuge.ring.z), cartTarget:lock?.cartTarget, sealSide:lock?.sealSide, bell:bellSnapshot(s), shuttle:shuttleSnapshot(s), pickup:null as CharmId|null, bellBurst:false, beat:s.technique.beat, hold:s.technique.held, skillCd:s.technique.skillCd, formEvent:'' as FormFlash|'', seal: sealSnapshot(s), field: fieldSnapshot(s), reaction:'', screen, stage: s.stage, wave: s.wave, waves: s.waves, total: s.stageTotal, slain: s.stageKills, between: s.between >= 0,
     hp: Math.ceil(p.hp), maxHp: p.maxHp, dash: p.dashCd, dashMax: p.dashMax, nova: p.novaCd, novaMax: p.novaMax,
     time: clock(s.elapsed), kills: s.kills, embers: s.embers, best: s.bestCombo, combo: s.combo, perfects: s.perfects,
@@ -557,6 +561,9 @@ function PlayRun({ bankedEmbers, trainingFocus, target, onFound, mode, element, 
         <span>{h.wingbeatRadius ? <>羽潮外沿 <i/> {h.wingbeatRadius} 米</> : <>境域领主 <i/> {h.boss.en}</>}</span>
         <div><strong>{h.boss.name}</strong><small className="ew-boss-health">{h.boss.hp} / {h.boss.max}</small><b>{Math.ceil(percent(h.boss.hp, h.boss.max))}%</b></div>
         <Meter name={h.boss.name+'生命'} value={h.boss.hp} max={h.boss.max}/>
+        {h.shadeHealth ? <p className="ew-court-shade" data-shade={h.shadeHealth.casting?'casting':'ready'} role="meter" aria-label="霜影生命" aria-valuemin={0} aria-valuemax={h.shadeHealth.max} aria-valuenow={h.shadeHealth.hp}>
+          {h.shadeHealth.casting?'霜影蓄势 · 紫线侧射':'霜影'} <b>{h.shadeHealth.hp} / {h.shadeHealth.max}</b>
+        </p> : h.splitCrown && <p className="ew-court-shade" data-shade="broken">霜影已破 · 只余正面箭雨</p>}
         {h.guardHealth && <p className="ew-roost-guard" role="meter" aria-label="掠翅护卫生命" aria-valuemin={0} aria-valuemax={h.guardHealth.max} aria-valuenow={h.guardHealth.hp}>
           掠翅护卫 <b>{h.guardHealth.hp} / {h.guardHealth.max}</b>
         </p>}
