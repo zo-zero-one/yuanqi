@@ -1,4 +1,4 @@
-import { territoryStats } from './enemyStats'
+import { regionalStats, territoryStats } from './enemyStats'
 import { STAGES, type Foe, type State, type V, type Warning } from './types'
 
 import { FERRY } from './ferry'
@@ -10,6 +10,21 @@ export const FORKS = {
   nest:{name:'棘羽巢穴',en:'THE AMBER ROOST',tag:'棘羽群',line:'借蜜洼拖住掠翅，从巢母振翅的内圈反击。',boss:'琥珀巢母',loot:'蜕羽披扣 / 蜜壳心甲'},
   vault:{name:'沉星密室',en:'THE SUNKEN ORRERY',tag:'星织会',line:'占折光台蓄力，穿过沉重晶压之间的空隙。',boss:'碎曜仪主',loot:'折曜目镜 / 碎镜肩铠'},
 } as const
+export type OpponentPreview = { name:string; kind:Foe; move:string; damage:number; elite?:boolean }
+export const routeOpponents:Record<RouteId,readonly OpponentPreview[]> = {
+  classic:[
+    {name:FORKS.classic.boss,kind:'brute',move:'重砸',damage:regionalStats('brute',1,true).damage,elite:true},
+    {name:'织星司',kind:'weaver',move:'裁线',damage:regionalStats('weaver',1).damage},
+  ],
+  nest:[
+    {name:FORKS.nest.boss,kind:'matron',move:'羽潮',damage:territoryStats.matron.wingbeat},
+    {name:'棘羽掠翅',kind:'skate',move:'俯冲',damage:territoryStats.skate.swoop},
+  ],
+  vault:[
+    {name:FORKS.vault.boss,kind:'orrery',move:'双轨单侧',damage:territoryStats.orrery.press},
+    {name:'执镜侍',kind:'cantor',move:'落晶',damage:territoryStats.cantor.facet},
+  ],
+}
 export const routeStage=(stage:number,route:RouteId='classic',ferry=false)=>stage===2&&ferry?FERRY:stage===1?FORKS[route]:STAGES[stage]??STAGES[0]
 export const routeWaves:Record<'nest'|'vault',Foe[][]>={
   nest:[['skate','moth','hound','skate'],['skate','brute','moth','hound','skate'],['matron','skate']],

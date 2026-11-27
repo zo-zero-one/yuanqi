@@ -14,7 +14,11 @@ def expedition(page, ctx, case, shots):
     page.get_by_role('button', name='NIGHTMARE 梦魇狩猎', exact=False).click()
     begin(page)
     advance(page, 'reward')
+    route_stats=page.get_by_role('list', name='路线敌方强度').get_by_role('listitem')
+    page.locator('[data-fork=vault]').click()
+    expect(route_stats).to_have_text(['碎曜仪主 973 生命 · 双轨单侧 44 伤害','执镜侍 128 生命 · 落晶 26 伤害'])
     page.locator('[data-fork=nest]').click()
+    expect(route_stats).to_have_text(['琥珀巢母 842 生命 · 羽潮 38 伤害','棘羽掠翅 99 生命 · 俯冲 22 伤害'])
     expect(page.locator('.ew-fork-dossier')).to_contain_text('提前击倒掠翅')
     page.locator('.ew-field-card').filter(has_text='燧火机簧').click()
 

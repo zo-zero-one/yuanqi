@@ -1,5 +1,6 @@
 import { primaryDamage, weaponDamage } from './relicGrowth'
 import { enemyHealth, enemyHit, finalBossStats, regionalStats } from './enemyStats'
+import { routeOpponents, type OpponentPreview } from './routes'
 import { skillFor, weaponName } from './forms'
 import { directDamage, skillSegments } from './runGrowth'
 import { nextTraining, startingHealth, trainingRank, TRAINING_FOCUS, TRAINING_MARKS, type Focus } from './training'
@@ -9,19 +10,22 @@ type Props = { embers:number; focus:Focus; onTrain:(focus:Focus)=>void; frame:Fr
 const format=(n:number)=>Number(n.toFixed(2)).toString()
 
 function EnemyTable({mode}:{mode:Mode}) {
-  const rows=[
-    ['雾松影狼','冲锋','hound',0,false], ['第二区影狼','冲锋','hound',1,false],
-    ['第二区织星司','裁线','weaver',1,false], ['第二区岩卫','重砸','brute',1,false],
-    ['祭坛精英盾卫','重砸','brute',1,true], ['霜冠鹿王','冲锋','stag',2,false],
-    ['渡火鸦','掠袭','raven',2,false],
-  ] as const
+  const rows:(OpponentPreview & {stage:number})[]=[
+    {name:'雾松影狼',kind:'hound',stage:0,move:'冲锋',damage:regionalStats('hound',0).damage},
+    {name:'第二区影狼',kind:'hound',stage:1,move:'冲锋',damage:regionalStats('hound',1).damage},
+    {name:'第二区织星司',kind:'weaver',stage:1,move:'裁线',damage:regionalStats('weaver',1).damage},
+    {name:'第二区岩卫',kind:'brute',stage:1,move:'重砸',damage:regionalStats('brute',1).damage},
+    {name:'祭坛精英盾卫',kind:'brute',stage:1,move:'重砸',damage:regionalStats('brute',1,true).damage,elite:true},
+    ...[...routeOpponents.nest,...routeOpponents.vault].map(foe=>({...foe,stage:1})),
+    {name:'霜冠鹿王',kind:'stag',stage:2,move:'冲锋',damage:finalBossStats.stag.charge},
+    {name:'渡火鸦',kind:'raven',stage:2,move:'掠袭',damage:finalBossStats.raven.rush},
+  ]
   return <table className="ew-training-foes">
     <caption>{mode==='hunt'?'标准':'梦魇'}敌方强度</caption>
     <thead><tr><th scope="col">敌人</th><th scope="col">生命</th><th scope="col">招式</th><th scope="col">无减伤命中</th></tr></thead>
-    <tbody>{rows.map(([name,move,kind,stage,elite])=>{
-      const damage=kind==='stag' ? finalBossStats.stag.charge : kind==='raven' ? finalBossStats.raven.rush : regionalStats(kind,stage,elite).damage
-      return <tr key={name}><th scope="row">{name}</th><td>{enemyHealth(kind,stage,mode,elite)}</td><td>{move}</td><td>{enemyHit(damage,mode)}</td></tr>
-    })}</tbody>
+    <tbody>{rows.map(({name,move,kind,stage,elite,damage})=>
+      <tr key={name}><th scope="row">{name}</th><td>{enemyHealth(kind,stage,mode,elite)}</td><td>{move}</td><td>{enemyHit(damage,mode)}</td></tr>
+    )}</tbody>
   </table>
 }
 
