@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { createRun, chooseRelic, step } from './sim'
-import { blankInput, FIXED_STEP, type State } from './types'
+import { blankInput, FIXED_STEP, type State, type V } from './types'
 import { type BellLoadout } from './bell'
 import { wearCharm } from './shuttle'
 
@@ -19,6 +19,55 @@ function beforeRewards({route,charm}:Territory,gear:BellLoadout,other:BellLoadou
 }
 const clear=(s:State)=>step(s,blankInput(),FIXED_STEP)
 
+test('an unavailable specialty still listed on the screen cannot change gear, finish or reward',()=>{
+  for(const t of routes){
+    const s=beforeRewards(t,'stored','worn')
+    clear(s)
+    s[t.charm].owned=false
+    s.link={style:'drawFirst',uses:2,finish:'pursuit'}
+    const before=structuredClone(s)
+    expect(chooseRelic(s,t.special,{route:t.route,finish:'escape'})).toBeUndefined()
+    expect(s).toEqual(before)
+  }
+})
+
+test('claiming resound lets one perfect dodge at the stag ignite two seeds',()=>{
+  const t=routes[0], s=beforeRewards(t,'stored','worn')
+  clear(s)
+  chooseRelic(s,t.special)
+  const stag=s.enemies.find(e=>e.kind==='stag')!
+  const health=[stag.hp]
+  let dodged=false
+  for(let n=0;n<300 && s.bell.bursts<2;n++){
+    const dash=!dodged && s.warnings.some(w=>w.pattern==='charge' && w.time<.16)
+    const bursts=s.bell.bursts
+    step(s,{...blankInput(),dash,mx:dash?1:0,fire:dodged},FIXED_STEP)
+    if(dash)dodged=true
+    if(s.bell.bursts>bursts)health.push(stag.hp)
+  }
+  expect(s.perfects).toBe(1)
+  expect(health).toEqual([1150,1102,1070])
+  expect(s.bell.seed).toBeNull()
+})
+
+test('claiming reweave carries the stag crossing into the next anchor',()=>{
+  const t=routes[1], s=beforeRewards(t,'stored','worn')
+  clear(s)
+  chooseRelic(s,t.special)
+  let knot:V|undefined
+  for(let n=0;n<720;n++){
+    const angle=n*FIXED_STEP*.8
+    const dx=6.5*Math.sin(angle)-s.player.x, dz=6.5*Math.cos(angle)-s.player.z
+    const distance=Math.hypot(dx,dz)||1
+    step(s,{...blankInput(),mx:dx/distance,mz:dz/distance,fire:!knot && n%82<70,released:!knot && n%82===70},FIXED_STEP)
+    if(!knot && s.shuttle.line?.knot)knot={...s.shuttle.line.knot}
+    if(knot && !s.shuttle.line)break
+  }
+  expect(s.shuttle.crossings).toBe(1)
+  expect(s.enemies.some(e=>e.kind==='stag' && e.hp>0)).toBe(true)
+  expect(knot).toBeDefined()
+  expect(s.shuttle.anchor).toMatchObject(knot!)
+})
 for(const t of routes){
   test(t.route+' replaces only the unavailable specialty with a distinct unowned basic',()=>{
     for(const seed of [1,21,102,928,0xffffffff]){
