@@ -57,3 +57,37 @@ test('piercing core crosses the nightmare shrine wolf threshold on the third ord
   expect(enemy.hp).toBe(0)
   expect(s.mastery.procs).toBe(1)
 })
+
+function finale(mode:Mode,ferry:boolean) {
+  const s=createRun(mode,21)
+  s.kit.owned.push('antler')
+  s.phase='reward';s.choices=['flint'];chooseRelic(s,'flint')
+  s.phase='reward';s.choices=['sun'];chooseRelic(s,'sun',{route:'classic',ferry})
+  return s
+}
+
+for (const mode of ['hunt','nightmare'] as const) {
+  test(mode+': level-three fire-bow kill counts and opening boss hits match their final-area profiles',()=>{
+    for(const ferry of [false,true]) {
+      const s=finale(mode,ferry),boss=s.enemies[0]
+      const nightmare=mode==='nightmare'
+      expect(boss.kind).toBe(ferry?'raven':'stag')
+      expect(boss.maxHp).toBe(ferry?(nightmare?1267:960):(nightmare?1518:1150))
+      boss.stun=100;boss.x=0;boss.z=0
+      let fired=0
+      for(let n=0;n<1000 && boss.hp>0;n++) {
+        step(s,{...blankInput(),fire:true,aim:boss},FIXED_STEP)
+        if(s.fx.some(f=>f.kind==='muzzle' && f.age===0))fired++
+      }
+      expect(boss.hp).toBe(0)
+      expect(fired).toBe(ferry?(nightmare?41:31):(nightmare?49:38))
+
+      const duel=finale(mode,ferry)
+      expect(duel.player.hp).toBe(130)
+      for(let n=0;n<300 && duel.player.hp===130;n++)step(duel,blankInput(),FIXED_STEP)
+      const impact=130-duel.player.hp
+      expect(impact).toBe(ferry?(nightmare?35:24):(nightmare?49:34))
+      expect(Math.ceil(130/impact)).toBe(ferry?(nightmare?4:6):(nightmare?3:4))
+    }
+  })
+}

@@ -20,5 +20,8 @@
 .ew-training label span, .ew-training-marks small { color: var(--muted); font-size: .85em; }
 .ew-training-loadout { display: grid; grid-template-columns: auto 1fr; gap: .45em 1em; margin: .4em 0; }
 .ew-training-loadout dd { margin: 0; color: var(--gold); font-variant-numeric: tabular-nums; }
-.ew-training-foes { margin: 1em 0 0; padding-top: .8em; border-top: 1px solid var(--line); font-size: .85em; }
-.ew-training-foes span { white-space: nowrap; }
+.ew-training-foes { width: 100%; margin-top: 1em; border-collapse: collapse; font-size: .85em; font-variant-numeric: tabular-nums; }
+.ew-training-foes caption { text-align: left; padding-bottom: .35em; color: var(--gold); font-weight: 650; }
+.ew-training-foes :is(th,td) { padding: .28em .25em; border-top: 1px solid var(--line); text-align: right; }
+.ew-training-foes th:first-child { text-align: left; }
+.ew-training-foes tbody th { font-weight: 500; }

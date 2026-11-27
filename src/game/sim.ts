@@ -27,7 +27,7 @@ import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedA
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
-import { enemyHealth, enemyHit, regionalStats } from './enemyStats'
+import { enemyHealth, enemyHit, finalBossStats, regionalStats } from './enemyStats'
 import { startingHealth, type Training } from './training'
 import { directDamage, runLevel } from './runGrowth'
 import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
@@ -299,12 +299,13 @@ function act(s:State,e:Entity,d:number,p:V) {
     warn(s,e,c.shape,c.pattern,c,c.radius,c.length,opening?2.4:c.wind,c.damage,c.angle,c.inner);e.cooldown=BROODS[e.kind].rest
   }
   else {
+    const damage=finalBossStats.stag
     const f=e.hp/e.maxHp<.52,turn=e.turn%3
-    if(turn===0) { warn(s,e,'lane','charge',e,1.22,Math.min(d+2,15.5),f?.75:1.02,26) }
+    if(turn===0) { warn(s,e,'lane','charge',e,1.22,Math.min(d+2,15.5),f?.75:1.02,damage.charge) }
     else if(turn===1) {
-      warn(s,e,'disc','slam',p,f?3.2:2.65,0,.95,23)
-      if(f)for(const sign of [-1,1])warn(s,e,'disc','slam',{x:clamp(p.x+sign*3.3),z:clamp(p.z+sign*1.3)},2.15,0,1.22,20)
-    }else{warn(s,e,'lane','volley',e,.55,18,.9,18)}
+      warn(s,e,'disc','slam',p,f?3.2:2.65,0,.95,damage.slam)
+      if(f)for(const sign of [-1,1])warn(s,e,'disc','slam',{x:clamp(p.x+sign*3.3),z:clamp(p.z+sign*1.3)},2.15,0,1.22,damage.outerSlam)
+    }else{warn(s,e,'lane','volley',e,.55,18,.9,damage.volley)}
     e.cooldown=f?1.85:2.45
   }
   e.turn++
@@ -318,8 +319,8 @@ function driveEnemies(s:State,dt:number,previous:V) {
     }
     if(e.stun>0||e.wind>0)continue
     if (e.kind==='raven') {
-      moveRaven(s,e,previous,dt,()=>hurtPlayer(s,22),angle=>{
-        shoot(s,e,angle,6,12,true).ravenFeather=true
+      moveRaven(s,e,previous,dt,()=>hurtPlayer(s,finalBossStats.raven.rush),angle=>{
+        shoot(s,e,angle,6,finalBossStats.raven.feather,true).ravenFeather=true
       })
       continue
     }

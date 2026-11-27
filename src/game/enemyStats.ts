@@ -17,8 +17,13 @@ export function regionalStats(kind:RegionalFoe,stage:number,elite=false) {
   return kind==='brute' && elite ? shrineGuard : midlands[kind]
 }
 
+export const finalBossStats = {
+  stag:{health:1150,charge:34,slam:23,outerSlam:20,volley:18},
+  raven:{health:960,rush:24,feather:12},
+} as const
+
 const baseHealth:Record<Exclude<Foe,RegionalFoe>,number> = {
-  raven:960, skate:68, cantor:84, matron:580, orrery:640, hex:72, stag:1150, moth:61,
+  raven:finalBossStats.raven.health, skate:68, cantor:84, matron:580, orrery:640, hex:72, stag:finalBossStats.stag.health, moth:61,
 }
 
 export function enemyHealth(kind:Foe,stage:number,mode:Mode,elite=false) {

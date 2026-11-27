@@ -32,8 +32,8 @@ test('the moving body hits only on contact, once per pass; landing is safe',()=>
   ticks(s,60);expect(s.raven?.phase).toBe('wind')
   ticks(s,29);expect(s.player.hp).toBe(hp)
   ticks(s,24);expect(s.raven?.phase).toBe('fly')
-  ticks(s,10);expect(s.player.hp).toBe(hp-22)
-  ticks(s,65);expect(s.raven?.phase).toBe('perch');expect(s.player.hp).toBe(hp-22)
+  ticks(s,10);expect(s.player.hp).toBe(hp-24)
+  ticks(s,65);expect(s.raven?.phase).toBe('perch');expect(s.player.hp).toBe(hp-24)
 })
 test('a dodge crossing the moving bird counts once; a late crossing behind it is safe',()=>{
   const s=terminal(),e=s.enemies[0],hp=s.player.hp

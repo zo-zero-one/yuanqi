@@ -22,8 +22,22 @@ def play(page, context, case, shots):
             expect(preferred).to_have_count(1)
         pick(preferred if preferred.count() else cards.first)
 
+    def check_stats(mode, guard_hp, slam, stag_hit, raven_hit):
+        pick(page.get_by_role('button',name='猎人修习'))
+        table=page.get_by_role('table',name=mode+'敌方强度')
+        for name, numeric in [('祭坛精英盾卫',[guard_hp,'重砸',slam]),
+                              ('霜冠鹿王',['1518' if mode=='梦魇' else '1150','冲锋',stag_hit]),
+                              ('渡火鸦',['1267' if mode=='梦魇' else '960','掠袭',raven_hit])]:
+            row=table.get_by_role('row').filter(has=page.get_by_role('rowheader',name=name))
+            expect(row.get_by_role('cell')).to_have_text(numeric)
+        pick(page.get_by_role('button',name='关闭',exact=True))
+
+    if case=='front':
+        check_stats('标准','192','30','34','24')
     pick(page.get_by_role('button', name='标准狩猎'))
     pick(page.get_by_role('button', name='NIGHTMARE 梦魇狩猎', exact=False))
+    if case=='front':
+        check_stats('梦魇','253','44','49','35')
     if touch:
         pick(page.get_by_role('button', name='猎装工坊'))
         pick(page.locator('[data-frame-choice=wheel]'))
@@ -106,6 +120,15 @@ def play(page, context, case, shots):
         expect(panel).to_have_count(0)
     advance(page, 'reward')
     claim()
+    if case=='front':
+        expect(page.get_by_role('meter',name='霜冠鹿王生命')).to_have_attribute('aria-valuenow','1518')
+        start=int(hunter.get_attribute('aria-valuenow'))
+        for _ in range(45):
+            drive.tick(6)
+            if int(hunter.get_attribute('aria-valuenow')) != start:
+                break
+        expect(hunter).to_have_attribute('aria-valuenow',str(start-49))
+        print(f'鹿王冲锋，生命 {start} → {start-49}',flush=True)
     advance(page, 'won')
 
 

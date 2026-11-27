@@ -1,5 +1,5 @@
 import { primaryDamage, weaponDamage } from './relicGrowth'
-import { enemyHealth } from './enemyStats'
+import { enemyHealth, enemyHit, finalBossStats, regionalStats } from './enemyStats'
 import { skillFor, weaponName } from './forms'
 import { directDamage, skillSegments } from './runGrowth'
 import { nextTraining, startingHealth, trainingRank, TRAINING_FOCUS, TRAINING_MARKS, type Focus } from './training'
@@ -7,6 +7,23 @@ import type { BowSkill, ElementId, FrameId, Mode, WheelSkill } from './types'
 
 type Props = { embers:number; focus:Focus; onTrain:(focus:Focus)=>void; frame:FrameId; element:ElementId; bowSkill:BowSkill; wheelSkill:WheelSkill; mode:Mode }
 const format=(n:number)=>Number(n.toFixed(2)).toString()
+
+function EnemyTable({mode}:{mode:Mode}) {
+  const rows=[
+    ['雾松影狼','冲锋','hound',0,false], ['第二区影狼','冲锋','hound',1,false],
+    ['第二区织星司','裁线','weaver',1,false], ['第二区岩卫','重砸','brute',1,false],
+    ['祭坛精英盾卫','重砸','brute',1,true], ['霜冠鹿王','冲锋','stag',2,false],
+    ['渡火鸦','掠袭','raven',2,false],
+  ] as const
+  return <table className="ew-training-foes">
+    <caption>{mode==='hunt'?'标准':'梦魇'}敌方强度</caption>
+    <thead><tr><th scope="col">敌人</th><th scope="col">生命</th><th scope="col">招式</th><th scope="col">无减伤命中</th></tr></thead>
+    <tbody>{rows.map(([name,move,kind,stage,elite])=>{
+      const damage=kind==='stag' ? finalBossStats.stag.charge : kind==='raven' ? finalBossStats.raven.rush : regionalStats(kind,stage,elite).damage
+      return <tr key={name}><th scope="row">{name}</th><td>{enemyHealth(kind,stage,mode,elite)}</td><td>{move}</td><td>{enemyHit(damage,mode)}</td></tr>
+    })}</tbody>
+  </table>
+}
 
 export function TrainingPanel({embers,focus,onTrain,frame,element,bowSkill,wheelSkill,mode}:Props) {
   const rank=trainingRank(embers), training={rank,focus}
@@ -28,6 +45,6 @@ export function TrainingPanel({embers,focus,onTrain,frame,element,bowSkill,wheel
       <dt>{technique.skill}</dt><dd>{move}</dd>
     </dl>
     <p className="ew-lead">出征前可自由换修。兵刃强化箭与环刃，武技强化 Q 的直接命中。雾松清场后，两种专精分别让联携追加伤害或缩短武技冷却。余烬在胜利或失利时结算，主动回营会放弃本趟所得。</p>
-    <p className="ew-training-foes">{mode==='hunt'?'标准':'梦魇'}敌方生命　<span>雾松影狼 {enemyHealth('hound',0,mode)}</span> · <span>祭坛盾卫 {enemyHealth('brute',1,mode,true)}</span> · <span>鹿王 {enemyHealth('stag',2,mode)}</span></p>
+    <EnemyTable mode={mode}/>
   </section>
 }
