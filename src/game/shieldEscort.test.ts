@@ -134,8 +134,8 @@ test('same fire bow and flintspring, first 3.6 seconds: first casualty, first cr
       damage+=Math.max(0,hp-s.player.hp)
       first??=live.find(e=>e.hp===0)?.kind
     }
-    expect([first,s.escort?.phase,damage]).toEqual(plan==='front'?['hound','released',25]:
-      plan==='flank'?['weaver','cut',19]:['brute','released',0])
+    expect([first,s.escort?.phase,damage]).toEqual(plan==='front'?['hound','released',29]:
+      plan==='flank'?['weaver','cut',22]:['brute','released',0])
   }
 })
 
@@ -172,7 +172,7 @@ test('killing the shield before the ritual restores a solo cast, and a late heav
   late.shots.push({id:++late.serial,x:target.x,z:target.z,vx:1,vz:0,damage:9,radius:.24,
     touched:[],ttl:1,pierce:0,hostile:false,primary:true,flourish:'release'})
   ticks(late,1)
-  expect(late.player.maxHp-late.player.hp).toBe(25);expect(target.hp).toBe(target.maxHp-9)
+  expect(late.player.maxHp-late.player.hp).toBe(29);expect(target.hp).toBe(target.maxHp-9)
   expect(late.escort?.phase).toBe('released')
 })
 
@@ -212,11 +212,11 @@ test('same diagonal on mirrored openings: real pounce damage breaks a held relea
       if (impact) {
         expect(impact.x).toBeCloseTo(runSide*2.73,1)
         expect(impact.z).toBeCloseTo(-.73,1)
-        expect(impact.value).toBe(19)
+        expect(impact.value).toBe(22)
       }
       ticks(s,1,{released:true});ticks(s,67)
       expect(s.escort?.phase).toBe(contested?'released':'cut')
-      expect(hunter.maxHp-hunter.hp).toBe(contested?19:0)
+      expect(hunter.maxHp-hunter.hp).toBe(contested?22:0)
     }
   }
 })

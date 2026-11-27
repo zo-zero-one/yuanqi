@@ -15,7 +15,7 @@ test('the pollen ring has two safe sides and hits only once in the band',()=>{
   for(const [z,damaged] of [[0,false],[2,false],[3.5,true],[5.5,false]] as const){const {s,w}=duel('moth');expect(w.shape).toBe('ring');expect(inside(w,{x:0,z},.25)).toBe(damaged);s.player.z=z;tick(s,75);expect(s.player.hp).toBe(damaged?85:100);expect(s.fx.filter(f=>f.frontierCue==='pollen')).toHaveLength(1)}
 })
 test('the lattice locks at cast time, has diagonal exits and does not hit twice at its intersection',()=>{
-  for(const [x,z,damaged] of [[0,4,true],[3,4,true],[0,7,true],[2,6,false],[0,10,false]] as const){const {s,w}=duel('weaver');expect([w.shape,w.x,w.z]).toEqual(['cross',0,4]);Object.assign(s.player,{x,z});expect(inside(w,s.player,.25)).toBe(damaged);tick(s,75);expect(s.player.maxHp-s.player.hp).toBe(damaged?17:0);expect(s.fx.filter(f=>f.frontierCue==='lattice')).toHaveLength(1)}
+  for(const [x,z,damaged] of [[0,4,true],[3,4,true],[0,7,true],[2,6,false],[0,10,false]] as const){const {s,w}=duel('weaver');expect([w.shape,w.x,w.z]).toEqual(['cross',0,4]);Object.assign(s.player,{x,z});expect(inside(w,s.player,.25)).toBe(damaged);tick(s,75);expect(s.player.maxHp-s.player.hp).toBe(damaged?20:0);expect(s.fx.filter(f=>f.frontierCue==='lattice')).toHaveLength(1)}
 })
 test('both casts respect interrupt, owner death, dash counter and nightmare timing',()=>{
   for(const k of ['moth','weaver'] as const){const {s}=duel(k);step(s,{...blankInput(),nova:true},dt);expect(s.warnings).toHaveLength(0);tick(s,80);expect(s.player.hp).toBe(s.player.maxHp)

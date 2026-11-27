@@ -4,7 +4,7 @@ import { chooseRelic, createRun, step } from './sim'
 import { blankInput, type BowSkill, type FrameId, type Input, type State, type WheelSkill } from './types'
 import { levelPreview } from './relicGrowth'
 import { runLevel } from './runGrowth'
-import { enemyHealth } from './enemyHealth'
+import { enemyHealth } from './enemyStats'
 import { nextTraining, type Focus, startingHealth, trainingRank } from './training'
 
 test('settled ember thresholds set both starting HP values and cap at rank three',()=>{
@@ -93,7 +93,7 @@ test('weapon and Q training do not increase nova or hunter art damage',()=>{
 })
 test('regional and nightmare stats stay independent of the hunter rank',()=>{
   expect(enemyHealth('hound',0,'hunt')).toBe(58)
-  expect(enemyHealth('hound',1,'hunt')).toBe(64)
+  expect(enemyHealth('hound',1,'hunt')).toBe(72)
   expect(enemyHealth('brute',1,'hunt')).toBe(160)
   expect(enemyHealth('stag',2,'hunt')).toBe(1150)
   expect(enemyHealth('stag',2,'nightmare')).toBe(1518)

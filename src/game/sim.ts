@@ -27,7 +27,7 @@ import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedA
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
-import { enemyHealth } from './enemyHealth'
+import { enemyHealth, enemyHit, regionalStats } from './enemyStats'
 import { startingHealth, type Training } from './training'
 import { directDamage, runLevel } from './runGrowth'
 import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
@@ -70,7 +70,7 @@ const formSignal=(s:State)=>(cue:FormCue,at:V,size:number,angle?:number)=>{const
 const emitter=(s:State):Signal=>(cue,at,size,to)=>signal(s,cue,at,size,to)
 const sum = (i:number) => rooms[i].reduce((a,w)=>a+w.length,0)
 function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
-  const maxHp = enemyHealth(kind,s.stage,s.mode)
+  const maxHp = enemyHealth(kind,s.stage,s.mode,elite)
   const e: Entity = { id:id(s),kind,x,z,heat:0,chill:0,elite,guard:0,guardAngle:Math.atan2(s.player.x-x,s.player.z-z),hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6);return e
 }
@@ -102,7 +102,7 @@ function wave(s:State) {
     const lead=spawn(s,'hound',side*3,-5.4)
     const reserve=spawn(s,'hound',-side*8.4,-6.5)
     lead.angle=0
-    const pounce=warn(s,lead,'lane','charge',lead,.70,7.25,2.32,13,lead.angle)
+    const pounce=warn(s,lead,'lane','charge',lead,.70,7.25,2.32,regionalStats('hound',s.stage).damage,lead.angle)
     pounce.flankSide=side
     lead.cooldown=pounce.total+1.6
     reserve.prowlAt=s.elapsed+pounce.total+.3
@@ -216,7 +216,7 @@ function hurtPlayer(s:State,amount:number,breakDraw=false) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
   abandonHook(s)
-  const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0
+  const damage=enemyHit(spoilHurt(s,amount),s.mode);p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0
   const hit=effect(s,'hurt',p,1.3,damage,.48)
   if (breakDraw && damage>0 && p.hp>0 && s.technique.held>0) {
     s.technique.held=0
@@ -286,11 +286,11 @@ function act(s:State,e:Entity,d:number,p:V) {
     }
     e.cooldown=(e.kind==='matron'||e.kind==='orrery')?(e.hp/e.maxHp<.52?1.86:2.52):e.kind==='skate'?2.1:2.7;e.turn++;return
   }
-  if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,13);e.cooldown=1.6 }
-  else if(e.kind==='brute') { if(d>3.5)return;warn(s,e,'disc','slam',e,3.45,0,.92,24);e.cooldown=2.25 }
+  if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,regionalStats(e.kind,s.stage).damage);e.cooldown=1.6 }
+  else if(e.kind==='brute') { if(d>3.5)return;warn(s,e,'disc','slam',e,3.45,0,.92,regionalStats(e.kind,s.stage,e.elite).damage);e.cooldown=2.25 }
   else if(e.kind==='hex') { if(d>12)return;warn(s,e,'lane','volley',e,.36,13,.82,13);e.cooldown=2.85 }
   else if(e.kind==='moth'||e.kind==='weaver'){
-    const c=frontierCast(e,p,d);if(!c)return
+    const c=frontierCast(e,p,d,s.stage);if(!c)return
     const pair=s.escort
     const pairedCast=pair?.phase==='forming' && pair.caster===e.id
     const opening=pairedCast && s.enemies.some(guard=>guard.id===pair.guard && guard.hp>0)

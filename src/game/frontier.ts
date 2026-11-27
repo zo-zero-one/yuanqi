@@ -1,3 +1,4 @@
+import { regionalStats } from './enemyStats'
 import type { Entity, V } from './types'
 
 export const BROODS = {
@@ -10,13 +11,13 @@ export function inCross(at:V, p:V, dx:number, dz:number, half:number, width:numb
   return Math.min(along,across)<=width+pad && Math.max(along,across)<=half+pad
 }
 
-export function frontierCast(e:Entity,p:V,d:number) {
+export function frontierCast(e:Entity,p:V,d:number,stage:number) {
   if(e.kind==='moth'&&d<=BROODS.moth.radius){
     const c=BROODS.moth
     return {x:e.x,z:e.z,shape:'ring' as const,pattern:'pollen' as const,inner:c.inner,radius:c.radius,length:0,wind:c.wind,damage:15,angle:0}
   }
   if(e.kind==='weaver'&&d<=12){
     const c=BROODS.weaver
-    return {x:p.x,z:p.z,shape:'cross' as const,pattern:'lattice' as const,inner:undefined,radius:c.radius,length:c.arm*2,wind:c.wind,damage:17,angle:0}
+    return {x:p.x,z:p.z,shape:'cross' as const,pattern:'lattice' as const,inner:undefined,radius:c.radius,length:c.arm*2,wind:c.wind,damage:regionalStats(e.kind,stage).damage,angle:0}
   }
 }

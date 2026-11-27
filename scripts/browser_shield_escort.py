@@ -47,7 +47,7 @@ def play(page, context, case, shots):
         drive.play(0, -1, True)
         drive.tick(19)
     drive.play(0, 0, True)
-    drive.tick(84 - (19 if case == 'break' else 0))
+    drive.tick(84 - (22 if case == 'break' else 0))
     expect(panel).to_have_attribute('data-escort', 'casting')
     expect(panel).to_have_attribute('data-exposed', 'false')
     expect(page.locator('.ew-intro')).to_have_count(0)
@@ -60,7 +60,7 @@ def play(page, context, case, shots):
         drive.tick(52)
         expect(panel).not_to_have_attribute('data-pounce', str(side))
         if case == 'blocked':
-            expect(hunter).to_have_attribute('aria-valuenow', str(health - 19))
+            expect(hunter).to_have_attribute('aria-valuenow', str(health - 22))
             expect(page.get_by_text('首扑命中 · 蓄力中断', exact=True)).to_be_visible()
             expect(panel).to_contain_text('后排已露 · 蓄满再松手')
             expect(attack).not_to_have_attribute('data-state', 'full')
@@ -78,7 +78,7 @@ def play(page, context, case, shots):
             expect(panel).to_contain_text('满蓄断咏')
             expect(page.locator('[data-tell=lattice]')).to_have_count(0)
         if comparison:
-            expect(hunter).to_have_attribute('aria-valuenow', str(health - (19 if case == 'blocked' else 0)))
+            expect(hunter).to_have_attribute('aria-valuenow', str(health - (22 if case == 'blocked' else 0)))
     elif case == 'break':
         drive.play(0, 0, True, ('nova',))
         drive.tick(9)
@@ -93,7 +93,7 @@ def play(page, context, case, shots):
     else:
         drive.tick(128)
         expect(panel).to_have_attribute('data-escort', 'released')
-        expect(hunter).to_have_attribute('aria-valuenow', str(health - 25))
+        expect(hunter).to_have_attribute('aria-valuenow', str(health - 29))
     print(case, panel.inner_text().replace('\n', ' '), '生命', health, '→', hunter.get_attribute('aria-valuenow'), flush=True)
     take(page, shots, case+'-outcome')
     drive.reset()
