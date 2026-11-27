@@ -271,6 +271,11 @@ export class WorldView {
       this.shadow(e.x+.04,e.z+.055,e.radius*2.48,e.radius*(k==='hound'||k==='stag'?3.05:2.45),e.angle,k==='hex'?.42:.65)
       if(k==='hex')this.glow(e.x,1.54+hover,e.z,.88,'#ef9dfb',.32+(wind?.24:0));if(wind&&k!=='hex')this.glow(e.x,.77,e.z,1.65,rose,.17+.12*Math.sin(t*16)**2)
       const w=isLord(k)?1.84:k==='brute'?1.26:.96,h=.085,ratio=clamp(e.hp/Math.max(1,e.maxHp)),y=tall[k]*(k==='stag'?1.14:1.02)+hover+.13
+      if (s.escort?.phase==='casting' && s.escort.caster===e.id) {
+        for (const side of [-1,1]) {
+          this.field.shard.put(frame(e.x+side*.32,y+.43,e.z,.09,.26,.09,0,0,side*.55),'#9ee9dd')
+        }
+      }
       if (s.link?.mark?.target===e.id) {
         const x=e.x+w*.5+.28
         this.field.shard.put(frame(x,y+.1,e.z,.22,.33,.22),'#916928')

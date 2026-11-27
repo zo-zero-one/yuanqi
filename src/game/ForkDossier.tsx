@@ -13,11 +13,11 @@ export function nextPrize(route:RouteId, owned:readonly SpoilId[]) {
   return id ? `下件 · ${SPOILS[id].name}` : '已集齐 · 额外 3 余烬'
 }
 type Props = {
-  selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
+  nightmare:boolean; selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
   contract: boolean; onToggle: () => void
   target: HuntTarget; charm: CharmId | null; trophy: SpoilId | null
 }
-export function ForkDossier({selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
+export function ForkDossier({nightmare, selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
   const spec = FORKS[selected], markedRoutes = target ? targetRoutes(target) : []
   const commission = selected==='classic' ? '转棱截阵' : selected==='nest' ? '护送萤车' : '碎镜围猎'
   return <section className="ew-fork-dossier" aria-label="第二地区路线">
@@ -34,7 +34,7 @@ export function ForkDossier({selected, owned, onPick, contract, onToggle, target
       <img src={itemArt(target)} width="48" height="48" alt=""/>
       <div><strong>{itemName(target)}</strong><span>{huntingStep(target, owned)}</span><p>{pairingHint(target, charm, trophy)}</p></div>
     </aside>}
-    <p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?'绕侧击破盾誓，前往第三地区。':spec.line}</p>
+    <p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?(nightmare?'首波盾卫护阵。斜绕后满蓄打断织星司，也可近身震荡破盾。':'绕侧击破盾誓，前往第三地区。'):spec.line}</p>
     <button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}>
       <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='classic'?'第二波 · 横轨截双狼或斜轨断咏，可择折星扣':selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>
     </button>

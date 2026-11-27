@@ -155,3 +155,20 @@ test('all twelve nightmare shrine weapon, element and Q combinations can finish 
     expect([seen,s.phase,s.kills,s.relics.length]).toEqual([true,'won',26,2])
   }
 })
+
+test('killing the shield before the ritual restores a solo cast, and a late heavy hit cannot undo a landed cross',()=>{
+  const solo=shrine(),[guard,caster]=solo.enemies
+  guard.hp=1;solo.player.z=0;ticks(solo,1,{nova:true});ticks(solo,80)
+  expect(solo.escort).toBeUndefined()
+  expect(solo.warnings.find(w=>w.owner===caster.id)?.total).toBeCloseTo(1.12*.85)
+
+  const late=shrine(),target=late.enemies[1]
+  ticks(late,80)
+  const cross=late.warnings.find(w=>w.owner===target.id)!
+  cross.time=dt
+  late.shots.push({id:++late.serial,x:target.x,z:target.z,vx:1,vz:0,damage:9,radius:.24,
+    touched:[],ttl:1,pierce:0,hostile:false,primary:true,flourish:'release'})
+  ticks(late,1)
+  expect(late.player.hp).toBe(75);expect(target.hp).toBe(target.maxHp-9)
+  expect(late.escort?.phase).toBe('released')
+})
