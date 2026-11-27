@@ -1,3 +1,4 @@
+import { FROST_HUNT } from './frostHunt'
 import { primaryDamage, weaponDamage } from './relicGrowth'
 import { enemyHealth, enemyHit, finalBossStats, regionalStats, type RegionalFoe } from './enemyStats'
 import { routeOpponents, type OpponentPreview } from './routes'
@@ -26,6 +27,7 @@ function EnemyTable({mode}:{mode:Mode}) {
     regionalRow('祭坛精英盾卫','brute',1,'重砸',true),
     ...[...routeOpponents.nest,...routeOpponents.vault].map(foe=>({...foe,stage:1})),
     {name:'霜冠鹿王',kind:'stag',stage:2,move:'冲锋',damage:finalBossStats.stag.charge},
+    {name:'鹿王霜影',kind:'frostShade',stage:2,move:'侧射',damage:FROST_HUNT.sideDamage},
     {name:'渡火鸦',kind:'raven',stage:2,move:'掠袭',damage:finalBossStats.raven.rush},
   ]
   return <table className="ew-training-foes">

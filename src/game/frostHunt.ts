@@ -1,7 +1,7 @@
 import { LIMIT, type Entity, type State, type V, type Warning } from './types'
 
 export type FrostVolley = 'crown' | 'shade'
-export const FROST_HUNT = { health:130, sideDamage:14, range:20.1, speed:6.7, radius:.23, muzzle:.54 } as const
+export const FROST_HUNT = { health:130, sideDamage:14, range:6.7*4.6, speed:6.7, radius:.23, muzzle:.54 } as const
 
 // Choose the flank with more room, even when the stag is against a wall.
 export function shadeFoothold(stag:V,angle:number):V {

@@ -22,7 +22,7 @@ const Play = lazy(() => import('./Play'))
 const locations = [
   { bio:'哨灯之外，棘羽群正沿旧巡道逼近。影狼把猎人赶离原地，棘铃蛾却专打那些向外退、又退得不够远的人。', tactic:'粉环亮起时，贴近棘铃蛾的空心或退到外缘之外。想反打，就让粉环扫过爆萤花，或自己闪避穿花；开花只伤敌人。青焰灯圈仍可守两秒，换回血与六秒疾射。', threat:'棘羽群 · 棘铃蛾、影狼；游荡咒灵与岩卫', icon:Trees, rune:'I', tint:'fir' },
   { bio:'陨星砸裂了祭坛，也留下可传导星光的石轨。星织会的双梭在空中张开，盾誓岩卫守在阵前。', tactic:'织星司锁定的是你原先的位置，向斜角走出十字。让裁线穿过折星棱镜，或自己用震荡敲响，沿星轨反打。盾誓岩卫正面挡箭，可绕侧或用震荡、烬返破盾四秒。', threat:'星织会 · 织星司、盾誓岩卫；咒灵与影狼', icon:Landmark, rune:'II', tint:'star' },
-  { bio:'长冬的主人立在月光之下。它每一次低头，都让林中的古树随之弯腰。', tactic:'横移避开鹿角冲锋；生命降至约一半后，留意接连落下的冰印与扇形弹幕。', threat:'领主 · 霜冠鹿王', icon:Crown, rune:'III', tint:'ice' },
+  { bio:'长冬的主人立在月光之下。它每一次低头，都让林中的古树随之弯腰。', tactic:'横移避开冲锋和冰印。半血后，箭雨会分出霜影。击破它可封住侧射，也可集中打倒鹿王。', threat:'领主 · 霜冠鹿王', icon:Crown, rune:'III', tint:'ice' },
 ] as const
 const controls = (frame:FrameId,tech:ReturnType<typeof skillFor>,kiln:boolean) => [
   ['W A S D','移动','方向键同样可用。与兽群保持距离。'],

@@ -44,7 +44,7 @@
 .ew-play .ew-clock svg { width: 13px; height: 13px; color: var(--gold); }
 .ew-play .ew-boss { position: absolute; top: var(--top); left: 50%; transform: translateX(-50%); width: clamp(215px, 28vw, 440px); padding: 7px 15px 12px; text-align: center; background: linear-gradient(90deg,transparent,#081720ed 17% 83%,transparent); }
 .ew-play .ew-boss > span { font-size: 9px; }
-.ew-play .ew-roost-guard { display: flex; justify-content: space-between; align-items: baseline; margin: 5px 0 0; color: var(--silver); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ew-play .ew-roost-guard, .ew-play .ew-court-shade { display: flex; justify-content: space-between; align-items: baseline; margin: 5px 0 0; color: var(--silver); font-size: 11px; font-variant-numeric: tabular-nums; }
 .ew-play .ew-boss > div:not(.ew-meter) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 1px 0 4px; }
 .ew-play .ew-boss strong { font: 500 21px/1.3 var(--ink); letter-spacing: .1em; }
 .ew-play .ew-boss b { color: var(--gold); font: 600 11px/1 var(--num); }
@@ -243,3 +243,5 @@
 .ew-mist-finds [data-mist-find=twinBell] { color: #a0ecdf; }
 .ew-mist-finds [data-mist-find=rendNail], .ew-mist-held { color: #ffda9c; }
 .ew-mist-held { display: block; font-size: 10px; }
+
+.ew-play .ew-court-shade[data-shade=casting] { color: #f0bcf7; }

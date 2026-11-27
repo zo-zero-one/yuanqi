@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
 import { chooseRelic, createRun, inside, step } from './sim'
 import { frostRays, liveShade, shadeFoothold } from './frostHunt'
-import { blankInput, FIXED_STEP, LIMIT, type Entity, type Mode, type State } from './types'
+import { blankInput, FIXED_STEP, LIMIT, type ElementId, type Entity, type Mode, type State } from './types'
 
 const idle=blankInput()
 function tick(s:State,n:number) { for(let i=0;i<n;i++)step(s,idle,FIXED_STEP) }
-function court(mode:Mode='hunt') {
-  const s=createRun(mode,102,'arc')
+function court(mode:Mode='hunt',element:ElementId='arc') {
+  const s=createRun(mode,102,element)
   for(const relic of ['flint','root']) {
     s.phase='reward';s.choices=[relic];chooseRelic(s,relic)
   }
@@ -18,8 +18,8 @@ function volley(s:State,stag:Entity) {
   Object.assign(stag,{turn:2,stun:0,wind:0,cooldown:0})
   tick(s,1)
 }
-function secondHalf(mode:Mode='hunt') {
-  const {s,stag}=court(mode)
+function secondHalf(mode:Mode='hunt',element:ElementId='arc') {
+  const {s,stag}=court(mode,element)
   stag.hp=stag.maxHp/2
   volley(s,stag)
   return {s,stag,shade:liveShade(s)!}
@@ -147,4 +147,41 @@ test('the shade spawns within the court with a distinct position even along wall
     expect(Math.max(Math.abs(p.x),Math.abs(p.z))).toBeLessThan(LIMIT)
     expect(Math.hypot(p.x-x,p.z-z)).toBeGreaterThan(2.5)
   }
+})
+
+for(const mode of ['hunt','nightmare'] as const) {
+  test(mode+' full-health shade: fire bow links the stag and brings down the flank in five or six ordinary shots',()=>{
+    const {s,stag,shade}=secondHalf(mode,'cinder')
+    s.mistGear={id:'twinBell'};s.relics.push('twinBell')
+    shootAt(s,stag)
+    const before=stag.hp
+    let fired=0
+    while(shade.hp>0 && fired<8){shootAt(s,shade);fired++}
+    expect(fired).toBe(mode==='hunt'?5:6)
+    expect(shade.hp).toBe(0)
+    expect(before-stag.hp).toBeCloseTo((shade.maxHp-25.2)*.35)
+    expect(s.phase).toBe('fight')
+    expect(s.stageKills).toBe(0)
+  })
+}
+
+test('side arrows already in flight survive a shade kill, but a direct boss kill clears them even midway through collision checks',()=>{
+  const {s,stag,shade}=secondHalf()
+  Object.assign(s.player,{x:9,z:8,invul:10})
+  tick(s,82)
+  expect(s.shots.filter(sh=>sh.frostVolley==='shade')).toHaveLength(4)
+  Object.assign(s.player,{x:shade.x,z:shade.z+2})
+  shade.hp=1;shootAt(s,shade)
+  expect(shade.hp).toBe(0)
+  expect(s.shots.some(sh=>sh.frostVolley==='shade')).toBe(true)
+  const incoming=s.shots.find(sh=>sh.frostVolley==='shade')!
+  Object.assign(incoming,{x:s.player.x,z:s.player.z})
+  s.player.invul=0;s.player.hp=1
+  stag.hp=1
+  s.shots.unshift({id:++s.serial,x:stag.x,z:stag.z,vx:1,vz:0,ttl:1,hostile:false,
+    radius:.1,damage:1,pierce:0,touched:[],primary:true})
+  tick(s,1)
+  expect(s.player.hp).toBe(1)
+  expect(s.shots.some(sh=>sh.hostile)).toBe(false)
+  tick(s,40);expect(s.phase).toBe('won')
 })
