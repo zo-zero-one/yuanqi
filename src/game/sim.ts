@@ -33,10 +33,13 @@ import { directDamage, runLevel } from './runGrowth'
 import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
 import { CLASP, claspHit, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
+import { MIST, bellPartner, collectMistFind, hasMistFinds, markMistTarget, settleBell } from './mistRelics'
 import { selectRail } from './prismOrder'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
 export const RELICS: Record<string, Relic> = {
+  twinBell:{name:'双生铃',en:'TWIN BELLS',desc:'雾松首波后拾取。主击先后命中两个活敌即可连铃。随后打伤其中一只，另一只受到其实收伤害的 35%。',icon:'split'},
+  rendNail:{name:'裂甲钉',en:'RENDING NAIL',desc:'雾松首波后拾取。普通主箭或去程主轮在每个敌人身上最多留三枚钉。武技命中时一次拔出，每钉追加 9 伤害。',icon:'pierce'},
   prismClasp:{name:'折星扣',en:'PRISM CLASP',desc:`转棱截阵成功后可选。震荡打断起手后 ${CLASP.window} 秒内，蓄满松手的主箭或去程环刃命中原敌，本次震荡冷却缩短 ${CLASP.refund} 秒。每次震荡限一次。`,icon:'nova'},
   resound:{name:'复鸣',en:'AFTERCHIME',desc:'穿种引爆后留下第二枚萤种；再以主击穿过可引爆一次。不会连生。需佩棘羽铃。',icon:'split'},
   huskheart:{name:'蜜囊',en:'HONEYCOMB',desc:'入手时获得一层蜜壳；蓄满松手的主击命中也能补壳。下一次实际受伤最多减免 10 点，不叠层。',icon:'heart'},
@@ -174,6 +177,13 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   p.cd=shotCooldown(s.frame,s.element,has(s,'flint'))*(s.surge>0?FIELD.cadence:1)
 }
 function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light',source?:'plume'|'kiln') {
+  const other=tone==='guard'?undefined:bellPartner(s,e)
+  const lost=Math.min(damage,e.hp)
+  applyEnemyHit(s,e,damage,interrupt,angle,tone,source)
+  if(other && lost>0)applyEnemyHit(s,other,lost*MIST.echo)
+  if(e.hp===0 || other?.hp===0)settleBell(s)
+}
+function applyEnemyHit(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light',source?:'plume'|'kiln') {
   if(e.hp<=0)return
   e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone,...(source?{[source]:true}:{})}
   if (s.escort?.caster===e.id) {
@@ -376,7 +386,7 @@ function advanceShots(s:State,dt:number) {
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
     else {
       const from={x:ox,z:oz};let seedAt=seedContact(s,sh,from)
-      const crossed=(Number.isFinite(seedAt)||(s.link&&isReleasedPrimary(sh))||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
+      const crossed=(Number.isFinite(seedAt)||(s.mistGear?.id==='twinBell'&&sh.primary)||(s.link&&isReleasedPrimary(sh))||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
       const ignite=()=>{burstBell(s,(e,n)=>hurtEnemy(s,e,n));seedAt=Infinity}
       let stopped=false
       for(let j=0;j<(crossed??s.enemies).length;j++){
@@ -402,7 +412,7 @@ function advanceShots(s:State,dt:number) {
       const pair=s.escort
       const cut=pair?.phase==='casting' && pair.caster===e.id && isReleasedPrimary(sh)
       if (cut) pair.phase='cut'
-      hurtEnemy(s,e,sh.damage+bonus+linked,cut,heading,bonus||sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
+      hurtEnemy(s,e,sh.damage+bonus+linked,cut,heading,bonus||sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');markMistTarget(s,e,sh);if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;stopped=true;break}
       }
       if(!stopped&&Number.isFinite(seedAt))ignite()
@@ -490,11 +500,15 @@ export function step(s:State,i:Input,dt:number) {
   const loaded = s.kit.antler?.phase === 'loaded' ? s.kit.antler : null
   if (loaded && i.pressed) loaded.tap = true
   const recastKiln=!!(i.skill&&s.technique.kiln)
-  const skillHit = (e:Entity,n:number,interrupt=false,source?:'plume'|'kiln')=>
-    hurtEnemy(s,e,directDamage(n,'technique',s.training,runLevel(s.stage))+linkContact(s,e),interrupt,undefined,source==='kiln'?'light':'heavy',source)
+  const skillHit = (e:Entity,n:number,interrupt=false,source?:'plume'|'kiln')=>{
+    const nails=e.nails??0
+    if(nails)delete e.nails
+    hurtEnemy(s,e,directDamage(n,'technique',s.training,runLevel(s.stage))+linkContact(s,e)+nails*MIST.nailDamage,interrupt,undefined,source==='kiln'?'light':'heavy',source)
+  }
   const heavy=tickTechnique(s,i,dt,skillHit,formSignal(s))
   if(s.prismOrder?.phase==='aim' && s.landmark) selectRail(s.prismOrder,s.landmark,p)
   if(i.nova&&p.novaCd===0)nova(s)
+  const mistFrom=hasMistFinds(s)?{x:p.x,z:p.z}:undefined
   if(p.dash>0){const ox=p.x,oz=p.z;p.x=clamp(p.x+p.dx*18*dt);p.z=clamp(p.z+p.dz*18*dt);brushBloom(s,ox,oz)}else{
     p.x=clamp(p.x+mx*5.65*dt);p.z=clamp(p.z+mz*5.65*dt)
     if(heavy){s.technique.buffer=s.technique.beat=s.technique.window=0;attack(s,i,'release')}
@@ -506,6 +520,7 @@ export function step(s:State,i:Input,dt:number) {
         finisher && !antler ? 'finisher' : undefined, antler)
     } else if(i.aim)p.angle=Math.atan2(i.aim.x-p.x,i.aim.z-p.z);else if(p.moving&&!i.fire)p.angle=Math.atan2(mx,mz)
   }
+  if(mistFrom)collectMistFind(s,mistFrom)
   if (loaded && !i.fire && s.technique.buffer <= 0) loaded.tap = false
   if(s.technique.kiln)resolveKiln(s,dt,recastKiln,(e,n)=>skillHit(e,n,false,'kiln'))
   if(s.technique.plume)resolvePlume(s,dt,(e,n)=>skillHit(e,n,false,'plume'))

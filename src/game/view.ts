@@ -1,3 +1,4 @@
+import { MIST, MIST_FINDS, hasMistFinds } from './mistRelics'
 import * as T from 'three'
 import { itemArt, sculpt, TAU, type Model } from './art'
 import { ferryLandscape, mooringShape } from './ferryArt'
@@ -404,6 +405,26 @@ export class WorldView {
       this.shadow(s.cart.x,s.cart.z,1.97,2.1,0,.62)
     }
     if(s.mirror)for(const p of s.mirror.posts)paintPost(this.mirrorBrush,p,s.player,s.enemies.some(e=>e.id===p.guard&&e.hp>0)&&s.enemies.some(e=>e.id===s.mirror!.lord&&e.hp>0))
+    if(hasMistFinds(s))for(const {id,x,z} of MIST_FINDS) {
+      const bell=id==='twinBell',ink=bell?'#92e3d3':'#ffd394'
+      this.ring(x,z,MIST.pickup,ink,.8,.055)
+      this.glow(x,.45,z,1.4,ink,.45)
+      if(bell)for(const side of [-1,1])this.bellBrush.stamp('pendant',x+side*.25,.66,z,.86,.86,.86,0,0,side*.2,ink,1)
+      else for(const side of [-1,0,1])this.field.shard.put(frame(x+side*.2,.57,z,.12,.76,.12,0,0,-side*.22),ink)
+    }
+    const gear=s.mistGear
+    if(gear?.id==='twinBell'){
+      const one=s.enemies.find(e=>e.id===gear.first),two=s.enemies.find(e=>e.id===gear.second)
+      if(one)this.glow(one.x,1.4,one.z,.58,'#88e1d0',.78)
+      if(one && two){
+        this.glow(two.x,1.4,two.z,.58,'#88e1d0',.78)
+        const dx=two.x-one.x,dz=two.z-one.z
+        this.shapes.spark.put(frame((one.x+two.x)/2,1.4,(one.z+two.z)/2,.055,.045,Math.hypot(dx,dz),Math.atan2(dx,dz)),'#94decf')
+      }
+    }else if(gear?.id==='rendNail'){
+      for(const e of s.enemies)for(let n=0;n<(e.nails??0);n++)
+        this.field.shard.put(frame(e.x+(n-1)*.24,tall[e.kind]+.28,e.z,.08,.34,.08,0,0,-.24),'#ffd394')
+    }
     if(s.bell.floor)paintBellFloor(this.bellBrush,s.bell.floor,this.motion)
     if(s.bell.seed)paintBellSeed(this.bellBrush,s.bell.seed,this.motion)
     if(s.technique.kiln)paintKiln(this.kilnBrush,s.technique.kiln,this.motion)
