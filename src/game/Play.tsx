@@ -353,6 +353,7 @@ class PlayLoop {
       const cue=combatCue(f,s.element)
       if (cue && !(cue === 'clear' && s.phase === 'won') && s.elapsed - (this.played[cue] ?? -1) > .07) { this.played[cue] = s.elapsed; sound(cue) }
       if(f.cue){this.reaction=reactionNames[f.cue];this.reactionUntil=s.elapsed+1.25}
+      if (f.brokeDraw) { this.reaction='首扑命中 · 蓄力中断'; this.reactionUntil=s.elapsed+1.25; this.lastHud=-Infinity }
       if (f.kind === 'perfect') this.perfectUntil = s.elapsed + 1.1
       if (f.kind === 'hurt') this.hurtUntil = s.elapsed + .3
     }

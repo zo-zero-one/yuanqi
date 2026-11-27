@@ -242,13 +242,17 @@ export class WorldView {
   }
   private enemy(s:State,dt:number){const t=this.time;this.tick++
     const frostLine = openFrostLine(s)
+    const pouncing=s.warnings.find(w=>w.flankSide!==undefined)?.owner
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const contact=this.contacts.get(e.id),customHit=contact?.contact?.plume||contact?.contact?.kiln
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=customHit?0:clamp(e.flash/.12)*(k==='raven'||k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
+      const braced=e.id===pouncing
       const offAxis=k==='orrery'&&s.mirror?.lord===e.id&&s.mirror.until>s.elapsed
       const hover=k==='raven'&&s.raven?.phase==='fly'?.31:k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&!customHit&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
-      pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
+      pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02)
+      if (braced) pose.scale.set(1.16,.73,1.14)
+      pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
       for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='raven'){
         if (s.moorings) this.drawMoorings(s.moorings)
@@ -261,7 +265,7 @@ export class WorldView {
         const oneFoot=s.raven?.phase==='wind' && s.raven.second
         this.part(body[3],hit,-.33,.76,0,flight?.78:0)
         this.part(body[4],hit,.33,.76,0,flight?.78:oneFoot?1.12:0,0,0,0,oneFoot?.18:0)
-      }else if(k==='orrery')this.part(body[3],hit,0,1.73,0,offAxis?.58:0,offAxis?.24:this.motion?phase*.65:0,offAxis?-.52:0,0,offAxis?-.48:wind?.27:0);else if(k==='matron'||k==='skate'||k==='cantor')this.part(body[3],hit,0,k==='matron'?1.45:1.05,0,wind?-.21:0);else if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
+      }else if(k==='orrery')this.part(body[3],hit,0,1.73,0,offAxis?.58:0,offAxis?.24:this.motion?phase*.65:0,offAxis?-.52:0,0,offAxis?-.48:wind?.27:0);else if(k==='matron'||k==='skate'||k==='cantor')this.part(body[3],hit,0,k==='matron'?1.45:1.05,0,wind?-.21:0);else if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,braced?.58:Math.sin(phase)*.07,braced?0:Math.sin(phase*2)*.22)
       else if(k==='hex')this.part(body[3],hit,0,1.57,-.17,0,Math.sin(phase*.46)*.4,Math.sin(phase*.55)*.26)
       else if(k==='brute')this.part(body[3],hit,0,1.6,0,wind?-.77:Math.sin(phase)*.058,0,gait*.04)
       else this.part(body[3],hit,0,1.7,.62,Math.sin(phase)*.05)

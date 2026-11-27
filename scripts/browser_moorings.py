@@ -15,8 +15,8 @@ CLOCK = PILOT.replace('return window.pilot=', '''
  return window.pilot=''')
 
 
-def begin(page):
-    page.evaluate(RNG,1026550180)
+def begin(page, seed=1026550180):
+    page.evaluate(RNG,seed)
     page.get_by_role('button',name='开始远征').click()
     page.locator('[data-screen=fight]').wait_for()
     page.evaluate(CLOCK)
