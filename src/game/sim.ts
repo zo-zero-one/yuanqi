@@ -26,6 +26,7 @@ import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
+import { isLinkShot, linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
 import { startingHealth, trainedDamage, type Training } from './training'
 import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
@@ -113,7 +114,7 @@ function wave(s:State) {
 }
 export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,element:ElementId='cinder',frame:FrameId='bow',bellLoadout:BellLoadout='unseen',shuttleLoadout:BellLoadout='unseen',spoils?:SpoilsSave,bowSkill:BowSkill='starRain',wheelSkill:WheelSkill='recall',training?:Training):State {
   const health=startingHealth(training?.rank??0)
-  const s:State={...(training?.rank ? {training:{...training}} : {}),...(frame==='wheel'&&wheelSkill==='moonKiln'?{wheelSkill,kilnBook:{doubleCut:false,fullSeal:false}}:{}),bowSkill:asBowSkill(bowSkill),mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
+  const s:State={...(training ? {training:{...training}} : {}),...(frame==='wheel'&&wheelSkill==='moonKiln'?{wheelSkill,kilnBook:{doubleCut:false,fullSeal:false}}:{}),bowSkill:asBowSkill(bowSkill),mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:health,maxHp:health,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
   wave(s);return s
 }
@@ -157,6 +158,7 @@ function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.ata
   if(interrupt && e.kind==='raven' && s.raven) interruptRaven(s.raven)
   else if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
   if(e.hp>0)return
+  if(s.link?.mark?.target===e.id) delete s.link.mark
   if(s.kit.opening?.enemy===e.id) delete s.kit.opening
   if (e.kind==='raven') { delete s.raven; s.shots=s.shots.filter(shot=>!shot.ravenFeather) }
   s.kills++;s.stageKills++;s.comboTime=3.75;s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo)
@@ -296,7 +298,7 @@ function advanceShots(s:State,dt:number) {
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
     else {
       const from={x:ox,z:oz};let seedAt=seedContact(s,sh,from)
-      const crossed=(Number.isFinite(seedAt)||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
+      const crossed=(Number.isFinite(seedAt)||(s.link&&isLinkShot(sh))||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
       const ignite=()=>{burstBell(s,(e,n)=>hurtEnemy(s,e,n));seedAt=Infinity}
       let stopped=false
       for(let j=0;j<(crossed??s.enemies).length;j++){
@@ -318,7 +320,8 @@ function advanceShots(s:State,dt:number) {
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)
       const bonus=hookDamage(s,sh,e.id)
       if (bonus) ferryCue(s,e,'hookStrike')
-      hurtEnemy(s,e,sh.damage+bonus,false,heading,bonus||sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
+      const linked=s.link && isLinkShot(sh) ? linkContact(s,e,sh) : 0
+      hurtEnemy(s,e,sh.damage+bonus+linked,false,heading,bonus||sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;stopped=true;break}
       }
       if(!stopped&&Number.isFinite(seedAt))ignite()
@@ -343,7 +346,7 @@ function clear(s:State) {
     while(s.choices.length<3){const j=Math.floor(random(s)*available.length);s.choices.push(available.splice(j,1)[0])}
   }
 }
-type Departure = { route:RouteId; commission?:'prism'|'mirrors'|'cart'; ferry?:boolean; moorings?:boolean }
+type Departure = { route:RouteId; style?:LinkStyle; finish?:LinkFinish; commission?:'prism'|'mirrors'|'cart'; ferry?:boolean; moorings?:boolean }
 export function chooseRelic(s:State,k:string,destination:RouteId|Departure='classic',mirrorOrder=false, cartOrder=false, ferry=false, mooringOrder=false) {
   const route=typeof destination==='string' ? destination : destination.route
   if (typeof destination==='object') {
@@ -353,6 +356,12 @@ export function chooseRelic(s:State,k:string,destination:RouteId|Departure='clas
     mooringOrder=!!destination.moorings
   }
   if(s.phase!=='reward'||!s.choices.includes(k)||!Object.hasOwn(FORKS,route))return
+  if (typeof destination==='object') {
+    if (s.stage===0 && destination.style && Object.hasOwn(LINK_STYLES,destination.style))
+      s.link={style:destination.style,uses:0}
+    if (s.stage===1 && s.link && destination.finish && Object.hasOwn(LINK_FINISHES,destination.finish))
+      s.link.finish=destination.finish
+  }
   if(s.stage===0){s.route=route;s.mirrorOrder=route==='vault'&&mirrorOrder}
   if (s.stage===0 && route==='classic' && typeof destination==='object' && destination.commission==='prism')
     s.prismOrder={phase:'accepted',rail:null,wolves:0,interrupted:false}
@@ -373,6 +382,7 @@ export function step(s:State,i:Input,dt:number) {
   const p=s.player;s.elapsed+=dt;s.arcReady=Math.max(0,s.arcReady-dt);s.surge=Math.max(0,s.surge-dt);s.comboTime=Math.max(0,s.comboTime-dt);if(!s.comboTime)s.combo=0
   s.stagger=Math.max(0,s.stagger-dt);for(const f of s.fx)f.age+=dt;s.fx=s.fx.filter(f=>f.age<f.life)
   p.riposte=Math.max(0,p.riposte-dt);p.invul=Math.max(0,p.invul-dt);p.dashCd=Math.max(0,p.dashCd-dt);p.novaCd=Math.max(0,p.novaCd-dt);p.cd=Math.max(0,p.cd-dt)
+  if (s.link?.mark && s.link.mark.until<=s.elapsed) delete s.link.mark
   if (s.prismClasp?.opening && s.prismClasp.opening.until<=s.elapsed) delete s.prismClasp.opening
   if (s.kit.opening && s.kit.opening.until<=s.elapsed) delete s.kit.opening
   const len=Math.hypot(i.mx,i.mz),mx=i.mx/Math.max(1,len),mz=i.mz/Math.max(1,len);p.moving=len>.06
@@ -388,7 +398,7 @@ export function step(s:State,i:Input,dt:number) {
   if (loaded && i.pressed) loaded.tap = true
   const recastKiln=!!(i.skill&&s.technique.kiln)
   const skillHit = (e:Entity,n:number,interrupt=false,source?:'plume'|'kiln')=>
-    hurtEnemy(s,e,trainedDamage(n,'technique',s.training),interrupt,undefined,source==='kiln'?'light':'heavy',source)
+    hurtEnemy(s,e,trainedDamage(n,'technique',s.training)+linkContact(s,e),interrupt,undefined,source==='kiln'?'light':'heavy',source)
   const heavy=tickTechnique(s,i,dt,skillHit,formSignal(s))
   if(s.prismOrder?.phase==='aim' && s.landmark) selectRail(s.prismOrder,s.landmark,p)
   if(i.nova&&p.novaCd===0)nova(s)
@@ -412,6 +422,7 @@ export function step(s:State,i:Input,dt:number) {
   const clasp=s.prismClasp, opening=clasp?.opening
   if (clasp && opening && (s.phase!=='fight' || !s.enemies.some(e=>opening.targets.includes(e.id)))) delete clasp.opening
   if (s.enemies.length === 0 || s.phase !== 'fight') {
+    if (s.link) delete s.link.mark
     delete s.kit.antler
     delete s.kit.decoy
     if (s.kit.active === 'antler' && s.between < 0) {
