@@ -40,7 +40,7 @@
 
 **鹿王首胜 · 霜角扣。** 击败霜冠鹿王，在胜利页选择「装备霜角扣并再出猎」。雾松首波蓄满松手打中敌人，角片会崩落在它身侧。三秒内绕过去拾起，再点一次射击或掷环就能打重击。也可以看清冲锋带，让这枚角化霜。以前赢过鹿王，可直接到猎装工坊佩戴。[12 秒雾松实录](docs/frost-antler.mp4) · [胜利、落角、拾取与命中四帧](docs/frost-antler.webp) · [规则与验收](docs/frost-antler-plan.md)
 
-**巢穴新委托 · 护送萤车。** 雾松清场后选「棘羽巢穴」，勾选护送再领遗物。第二波开始，走到蜜蜡车边就能推车。看到掠翅压低翅尖时，可以贴车截击，也可以抢到车外侧引走俯冲，再沿车辙回来。车壳能挨一次撞击，第二次会破裂。要在这一波清场前把萤卵送进石巢，送达时会有幼萤从车上飞起。[14.3 秒无声实录](docs/firefly-cart.mp4) · [四个战斗时刻](docs/firefly-cart.webp) · [规则与生产包验收](docs/firefly-cart-plan.md)
+**巢穴新委托 · 护送萤车。** 雾松清场后选「棘羽巢穴」，勾选护送再领遗物。第二波开始，走到蜜蜡车边就能推车。看到掠翅压低翅尖时，可以贴车截击，也可以抢到车外侧引走俯冲，再沿车辙回来。车壳能挨一次撞击，第二次会破裂。要在这一波清场前把萤卵送进石巢，救下的幼萤会在巢母战东侧聚成一群。等掠翅的扑线穿过萤群再横移，它会落地失衡 1.8 秒。可以趁机沿铃线追击，也可以拉开距离。[幼萤触发规则](docs/modules/territories.md#巢母战的幼萤群) · [14.3 秒无声实录](docs/firefly-cart.mp4) · [四个战斗时刻](docs/firefly-cart.webp) · [规则与生产包验收](docs/firefly-cart-plan.md)
 
 **环刃新武技 · 悬月铸轮：** 在猎装工坊选「镜月环刃 → 悬月铸轮」并确认。首按 Q 把月炉送到兽群前；横移再按 Q，月刃沿炉心切回你现在的位置。不急着收，炉缘两拍后会在原地合拢。一刀截住两个敌人可刷新闪避；两拍都擦中、再用炉心打中敌人可刷新震荡。两项每局各领一次，暂停可查。[玩法与实测记录](docs/moon-kiln.md)。
 
@@ -172,7 +172,7 @@ python scripts/browser_gear_recap.py
 - `browser_kiln.py --expedition`：旧档、工坊确认／取消、失焦以外的手动暂停、三屏双指、两难度三元素、禁存储重试，以及铸轮经典路线通关。`browser_kiln_book.py --shots 目录 --frames 目录`：同一局实打两种猎谱、检查闪避刷新并导出正常动态画面；无实机钩子。
 - `python3 scripts/browser_roost_growth.py` 用同一梦魇种子从零阶打到一阶，核对弩芯火弩的护卫击杀门槛和首道羽潮。加 `--release` 对照种荚起手接星雨、连续两次满蓄松手的窗口。
 - `python3 scripts/browser_roost.py` 从营地以同一种子打四局梦魇，核对原地吃招、换边续射、震荡和提前击杀护卫的生命差，再领蜕羽披扣、择物并打通王庭。`--shots 目录` 可保存预警和落地画面。
-- `python3 scripts/browser_cart.py` 从营地实打普通巢穴与护送，复核猎弩迎击、双指环刃离车再送达、破壳、清场未送达、巢母收藏及鹿王战绩。`--shots 目录` 导出局内画面，`--frames 目录` 保存护送的连续帧。`--cases wheel --touch-size 320x700` 或 `844x390` 可复测窄屏和横屏。
+- `python3 scripts/browser_cart.py` 从营地实打普通巢穴与护送，复核猎弩迎击、送达后引掠翅穿萤群、双指环刃离车再送达、破壳、清场未送达、巢母收藏及鹿王战绩。`--shots 目录` 导出局内画面，`--frames 目录` 保存护送的连续帧。`--cases wheel --touch-size 320x700` 或 `844x390` 可复测窄屏和横屏。
 - 可选的 WebGL2／音色回归：`YUANQI_LAND_WEBGL=1 YUANQI_SHUTTLE_WEBGL=1 YUANQI_PLUME_WEBGL=1 YUANQI_KILN_WEBGL=1 bun test`（需要 Chromium 和 Python Playwright）。普通 `bun test` 不要求浏览器。
 
 | 位置 | 职责 |

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { FIREFLIES, crossesFireflies, type CartResult } from './cart'
+import { FIREFLIES, crossesFireflies, roostSwarm, type CartResult } from './cart'
 import { chooseRelic, createRun, step } from './sim'
 import { blankInput, FIXED_STEP, type Input, type Mode, type State } from './types'
 
@@ -44,7 +44,8 @@ test('only a delivered cart brings a swarm to the existing boss guard',()=>{
   for(const result of [undefined,'late','broken','delivered'] as const){
     const {s,guard}=roost(result)
     expect(s.enemies.map(e=>e.kind)).toEqual(['matron','skate'])
-    expect(guard.fireflies).toBe(result==='delivered'?'waiting':undefined)
+    if(result==='delivered')expect(guard.fireflies).toBe('waiting')
+    else expect(guard.fireflies).toBeUndefined()
     expect(s.cart).toBeUndefined()
   }
 })
@@ -62,10 +63,12 @@ for(const mode of ['hunt','nightmare'] as const){
       expect(guard.fireflies).toBe('waiting')
       tick(s)
       expect(guard.stun).toBe(FIREFLIES.recovery)
+      expect(s.fx.filter(f=>f.cartCue==='fireflyScatter')).toHaveLength(1)
       expect(guard.x).toBeCloseTo(w.x+w.dx*w.length)
       expect(guard.hp).toBe(guard.maxHp)
       expect(hp-s.player.hp).toBe(evade?0:mode==='hunt'?15:22)
       const spent=guard.fireflies
+      if(typeof spent!=='object')throw new Error('the dive did not scatter the swarm')
       tick(s,60)
       expect(guard.stun).toBeCloseTo(.8)
       expect(s.warnings.some(next=>next.owner===guard.id)).toBe(false)
@@ -142,7 +145,7 @@ test('an interrupt during the opening cannot shorten the existing firefly recove
   const before=guard.stun
   tick(s,1,{nova:true})
   expect(guard.hp).toBeGreaterThan(0)
-  expect(guard.stun).toBeCloseTo(before-FIXED_STEP,1)
+  expect(guard.stun).toBeCloseTo(before-FIXED_STEP,6)
 })
 
 test('a nightmare joint dive can scatter the swarm while the wingbeat still lands',()=>{
@@ -158,4 +161,25 @@ test('a nightmare joint dive can scatter the swarm while the wingbeat still land
   expect(hp-s.player.hp).toBe(38)
   expect(guard.stun).toBe(FIREFLIES.recovery)
   expect(matron.stun).toBe(0)
+})
+
+test('killing the diving guard removes the unused swarm without spending it or changing the boss prize',()=>{
+  const {s,guard,matron}=roost('delivered')
+  tick(s)
+  expect(roostSwarm(s)?.phase).toBe('lined')
+  guard.hp=1
+  tick(s,30,{fire:true,aim:guard})
+  expect(s.enemies).toEqual([matron])
+  expect(s.warnings.some(w=>w.owner===guard.id)).toBe(false)
+  expect(roostSwarm(s)).toBeUndefined()
+  expect(s.fx.some(f=>f.cartCue==='fireflyScatter')).toBe(false)
+  expect(s.kit.owned).toHaveLength(0)
+  matron.hp=1
+  tick(s,120,{fire:true,aim:matron})
+  expect(s.phase).toBe('reward')
+  expect(s.kit.owned).toEqual(['plume'])
+  chooseRelic(s,'huskheart')
+  expect(s.stage).toBe(2)
+  expect(roostSwarm(s)).toBeUndefined()
+  expect(roostSwarm(createRun())).toBeUndefined()
 })

@@ -223,7 +223,13 @@ function applyEnemyHit(s:State,e:Entity,damage:number,interrupt=false,angle=Math
   }
   if (s.cart && e.kind==='skate' && (interrupt || e.hp===0)) interceptCartDive(s,e.id)
   if(interrupt && e.kind==='raven' && s.raven) interruptRaven(s.raven)
-  else if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(typeof e.fireflies==='object'?e.fireflies.until-s.elapsed:0,s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
+  else if(interrupt) {
+    s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide)
+    const recovery=typeof e.fireflies==='object'?e.stun:0
+    const bossStun=e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'
+    e.stun=Math.max(recovery,s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,bossStun?.45:.85)
+    e.wind=0;e.cooldown=Math.max(e.cooldown,1.15)
+  }
   if(e.hp>0)return
   if(s.link?.mark?.target===e.id) delete s.link.mark
   if(s.kit.opening?.enemy===e.id) delete s.kit.opening

@@ -69,6 +69,7 @@ export function sound(c:Cue) {
     case 'antlerHit': rush(.10,1400,.21);note(260,95,.10,.18,'triangle');break
     case 'waxCrack':rush(.07,1620,.22);note(293,112,.12,.16,'triangle');break
     case 'waxBreak':rush(.16,1280,.24);note(224,73,.21,.18,'triangle');note(132,62,.16,.13,'triangle',.055);break
+    case 'fireflyScatter':note(930,1244,.12,.10);note(740,523,.23,.12,'sine',.07);break
     case 'fireflyHatch':note(622,698,.19,.13);note(830,932,.32,.12,'sine',.09);note(1108,1244,.36,.085,'sine',.17);break
     case 'kilnPlant':rush(.073,920,.17);note(211,98,.14,.19,'triangle');note(387,319,.12,.092,'sine',.033);break
     case 'kilnBeat':{

@@ -18,7 +18,8 @@ import { shuttleBatches, shuttleShape, paintWornShuttle, paintShuttleField, pain
 import { forkShape,paintForkTell,paintForkImpact,type ForkShape,type ForkBrush } from './forkArt'
 import { ANTLER, openFrostLine } from './antler'
 import { antlerShardShape, trophyShape, trophyMount, trophyIds } from './trophyShape'
-import { cartBudget, cartShape, paintCart, paintCartCue, type CartPart, type CartBrush } from './cartArt'
+import { roostSwarm } from './cart'
+import { cartBudget, cartShape, paintCart, paintCartCue, paintRoostSwarm, type CartPart, type CartBrush } from './cartArt'
 import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, type MirrorBrush } from './mirrorArt'
 import { plumeBudget, plumeShape, plumeMaterial, paintPlumeAnchor, paintPlumeShoulder, paintPlumeCue, type PlumeShape, type PlumeBrush } from './plumeArt'
 import { kilnBudget, kilnShape, kilnMaterial, paintKiln, paintKilnCue, type KilnBrush, type KilnShape } from './kilnArt'
@@ -429,6 +430,11 @@ export class WorldView {
       else if(w.shape==='cross'){for(const axis of [a,a+Math.PI/2])this.danger.put(frame(w.x,.079,w.z,2*w.radius,1,w.length,axis),w.dodged?jade:'#ef7998',2,progress,w.radius,w.length)}
       else if(w.shape==='disc')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius,a),color,0,progress)
       else {const l=Math.max(.015,w.length);this.danger.put(frame(w.x+Math.sin(a)*l*.5,.079,w.z+Math.cos(a)*l*.5,2*w.radius,1,l,a),color,w.pattern==='volley'?2:1,progress,w.radius,l)}
+    }
+    const swarm=roostSwarm(s)
+    if(swarm){
+      if(!this.cartMeshes)this.prepareCart()
+      paintRoostSwarm(this.cartBrush,swarm,s.elapsed,this.motion)
     }
     if (s.cart) {
       if (!this.cartMeshes) this.prepareCart()
