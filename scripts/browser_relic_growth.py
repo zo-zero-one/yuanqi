@@ -15,7 +15,7 @@ def verify_volley(page, context, case, shots):
     drive = Controls(page, context, False)
     if case == 'twin':
         choice = cards.filter(has_text='双生箭羽')
-        expect(choice).to_contain_text('普通主箭与两侧箭全中 44.1')
+        expect(choice).to_contain_text('普通主箭与两侧箭全中 48.51')
     else:
         spring = cards.filter(has_text='燧火机簧')
         expect(spring).to_contain_text('300 → 217 毫秒')
@@ -24,7 +24,7 @@ def verify_volley(page, context, case, shots):
     take(page, shots, case+'-offer')
     choice.click()
     advance(page, 'reward')
-    # Keep the bow's damage and cadence identical to its first reward loadout.
+    # Choose a second relic that leaves the level-three bow's damage and cadence alone.
     neutral = cards.filter(has_text='狐影披扣').or_(cards.filter(has_text='常青心木')).or_(cards.filter(has_text='小小太阳'))
     neutral.first.click()
     boss = page.get_by_role('meter', name='霜冠鹿王生命')
@@ -39,18 +39,18 @@ def verify_volley(page, context, case, shots):
 
     if case == 'twin':
         burst(3, 31)
-        expect(boss).to_have_attribute('aria-valuenow', '1497')
+        expect(boss).to_have_attribute('aria-valuenow', '1493')
         take(page, shots, 'twin-far')
         drive.play(0, -1, False)
         drive.tick(32)
         drive.reset()
         burst(3, 20)
-        expect(boss).to_have_attribute('aria-valuenow', '1453')
+        expect(boss).to_have_attribute('aria-valuenow', '1440')
         take(page, shots, 'twin-near')
-        print('鹿王，远射 1518 → 1497，靠近再射 1497 → 1453', flush=True)
+        print('鹿王，远射 1518 → 1493，靠近再射 1493 → 1440', flush=True)
     else:
         burst(16, 32)
-        after = '1476' if case == 'flint' else '1497'
+        after = '1468' if case == 'flint' else '1493'
         expect(boss).to_have_attribute('aria-valuenow', after)
         take(page, shots, case+'-burst')
         print(f'{case}，按住 16 步，鹿王 1518 → {after}', flush=True)
@@ -145,20 +145,20 @@ def run_case(page, context, case, shots):
     core = cards.filter(has_text='贯星弩芯')
     root = cards.filter(has_text='常青心木')
     expect(core).to_contain_text('环刃去程伤害' if touch else '普通主箭伤害')
-    expect(core).to_contain_text('18.06 → 22.58' if touch else '21 → 26.25')
+    expect(core).to_contain_text('19.87 → 24.83' if touch else '23.1 → 28.88')
     # The combat HUD remains behind the inert reward dialog.
     meter = page.locator('[role=meter][aria-label=猎人生命]')
     hp = int(meter.get_attribute('aria-valuenow'))
     cap = int(meter.get_attribute('aria-valuemax'))
     supply = min(18, cap-hp)
-    expect(root).to_contain_text(f'{hp}/{cap} → {hp+30+supply}/{cap+30}')
+    expect(root).to_contain_text(f'{hp}/{cap} → {hp+45+supply}/{cap+45}')
     expect(root).to_contain_text(f'其中换区补给 +{supply}')
     if case == 'root':
         assert hp < cap
     twin = cards.filter(has_text='双生箭羽')
     expect(twin).to_contain_text('单支侧箭伤害')
-    expect(twin).to_contain_text('11.55')
-    expect(twin).to_contain_text('去程环刃与两侧箭全中 41.16' if touch else '普通主箭与两侧箭全中 44.1')
+    expect(twin).to_contain_text('12.71')
+    expect(twin).to_contain_text('去程环刃与两侧箭全中 45.28' if touch else '普通主箭与两侧箭全中 48.51')
     option = root if case == 'root' else core
     option.scroll_into_view_if_needed()
     assert option.evaluate('el=>el.scrollWidth<=el.clientWidth')
@@ -168,7 +168,7 @@ def run_case(page, context, case, shots):
     else:
         pick(option)
     expect(page.locator('.ew-sector h1')).to_have_text('沉星祭坛')
-    gain = 30 if case == 'root' else 0
+    gain = 45 if case == 'root' else 15
     expect(meter).to_have_attribute('aria-valuenow', str(hp+gain+supply))
     expect(meter).to_have_attribute('aria-valuemax', str(cap+gain))
     if case == 'root':
@@ -206,7 +206,7 @@ def run_case(page, context, case, shots):
             drive.tick(3)
             if int(boss.get_attribute('aria-valuenow')) != full:
                 break
-        damage = 22.575 if touch else 26.25
+        damage = 27.09 if touch else 31.5
         expect(boss).to_have_attribute('aria-valuenow', str(math.ceil(full-damage)))
         take(page, shots, case+'-boss')
         print(f'{case} 普通直击 {damage:g}，鹿王血条 {full} → {math.ceil(full-damage)}', flush=True)
@@ -218,12 +218,12 @@ def run_case(page, context, case, shots):
         begin(page, 2147483648)
         expect(meter).to_have_attribute('aria-valuemax', '110')
         advance(page, 'reward')
-        expect(core).to_contain_text('22.05 → 27.56')
+        expect(core).to_contain_text('24.26 → 30.32')
         core.scroll_into_view_if_needed()
         take(page, shots, 'rank-one-offer')
         pick(core)
         expect(page.locator('.ew-sector h1')).to_have_text('沉星祭坛')
-        print('一阶兵刃，普通主箭 22.05 → 27.56', flush=True)
+        print('一阶兵刃，普通主箭 24.26 → 30.32', flush=True)
 
 
 if __name__ == '__main__':

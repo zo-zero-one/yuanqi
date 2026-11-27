@@ -6,7 +6,9 @@
 
 工程入口：[系统架构](docs/architecture.md) · [交付看板](docs/progress.md) · [镜月武装与出招](docs/modules/forms.md) · [猎印终式](docs/modules/skills.md) · [元素战斗](docs/modules/combat.md) · [灯台与盾誓](docs/modules/encounters.md) · [工坊、表现与存档](docs/modules/presentation.md)
 
-**梦魇巢穴 · 羽潮合击。** 巢母低于 52% 生命后振翅，存活的掠翅能从一侧扑进内圈。看红色扑线，边射边走向内圈的青色菱形；有震荡也可以近身截断。巢母血条下能看到护卫余血。火弩带贯星弩芯，零阶三箭引爆后还要补一箭，一阶兵刃可以立刻转火。振翅时，首领栏会显示这次羽潮锁定的外沿距离。[合击与打断规则](docs/modules/territories.md#梦魇巢穴--羽潮合击) · [四种打法的战斗画面](docs/roost-wingbeat.webp) · [零阶与一阶的转火对照](docs/modules/hunter-training.md#梦魇巢母战的第一阶兵刃)
+**本局等级。** 每趟从 1 级出发。清完雾松和第二区后，在择物页看到下一等级的生命、普通直击和武技各段伤害。领取遗物进入下一区时生效。零阶猎人到终战已有 130 最大生命，火弩普通主箭由 21 成长到 25.2，星雨每段由 26 成长到 31.2。[完整曲线与遗物叠加](docs/modules/hunter-training.md#本局等级)
+
+**梦魇巢穴 · 羽潮合击。** 巢母低于 52% 生命后振翅，存活的掠翅能从一侧扑进内圈。看红色扑线，边射边走向内圈的青色菱形；有震荡也可以近身截断。巢母血条下能看到护卫余血。本局 2 级的零阶火弩带贯星弩芯，三箭触发爆燃即可击倒 99 血的护卫。振翅时，首领栏会显示这次羽潮锁定的外沿距离。[合击与打断规则](docs/modules/territories.md#梦魇巢穴--羽潮合击) · [四种打法的战斗画面](docs/roost-wingbeat.webp) · [上一版的转火对照](docs/modules/hunter-training.md#梦魇巢母战的第一阶兵刃)
 
 **择物成长预览。** 雾松六件基础遗物都可在领取前比较收益。贯星弩芯显示普通主击伤害，燧火机簧显示连射间隔，双生箭羽显示单支侧箭与近身全中伤害。小小太阳显示震荡半径和直接伤害，狐影披扣显示闪避冷却与起点余焰，常青心木显示下一区的入场生命和换区补给。第二次择物也会按当时的配装重新计算。[规则与战斗画面](docs/modules/hunter-training.md#择物时的成长预览)
 
@@ -156,7 +158,7 @@ python scripts/browser_gear_recap.py
 - `browser_hunt_target.py` 从新藏柜追踪心甲，改走祭坛，再两度讨伐巢母。另查禁存储时中退保留、雾松拾铃即完成。`--mobile` 用 390×844 视口点按工坊和岔路，首胜换戴角扣后去密室取得星织梭。战斗沿用键盘驱动，`--shots 目录` 保存路线卡实帧。
 - `python3 scripts/browser_frost_weave.py` 从经典路线首胜获得配装。用正常方向、蓄力、点射和两次闪避实打星角回步，核对冷却和结算次数。加 `--mobile` 检查模拟触屏，加 `--shots 目录` 导出星结与重击实帧。
 - `browser_gear_recap.py` 从空存档通关经典路线，走结算藏柜戴星织梭和霜角扣。下一趟实打越线与奖励重击，换下星织梭后核对失利复盘、换装与再出猎。可加 `--mobile` 以 390×844 模拟触屏完成第二趟，或加 `--shots 目录` 导出结算实帧。
-- `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。普通路线另用 `bun scripts/compare_mirror_baseline.ts` 与上游基线逐步对照（需本地 Git 历史对象 `f9b2c10`）。
+- `browser_mirrors.py`：真实输入完成普通、撤回、接单、两种碎镜、静音低动态双指环刃、失败重开及领主后退出刷新。`--cases press` 验锁轨、失衡和蓄满，`--nightmare --cases plain press` 对照梦魇；`--shots 目录 --frames 目录` 保存证据。用 `bun scripts/compare_mirror_baseline.ts` 将雾松至首次择物与上游基线逐步对照，再按本版等级规则跑完各路线（需本地 Git 历史对象 `f9b2c10`）。
 - `browser_plume.py`：同一空档验证工坊取消、确认、刷新、切环刃与切回猎弩，实打命中／挥空／超时、失焦重试以及三元素和两难度。`--cases pair field touch --shots 目录 --frames 目录` 取同波证据；`browser_plume_storage.py` 验完全禁用存储；`browser_plume_rails.py` 将开扇与真实双轨预警放在同一帧。
 - `browser_kiln.py --expedition`：旧档、工坊确认／取消、失焦以外的手动暂停、三屏双指、两难度三元素、禁存储重试，以及铸轮经典路线通关。`browser_kiln_book.py --shots 目录 --frames 目录`：同一局实打两种猎谱、检查闪避刷新并导出正常动态画面；无实机钩子。
 - `python3 scripts/browser_roost_growth.py` 用同一梦魇种子从零阶打到一阶，核对弩芯火弩的护卫击杀门槛和首道羽潮。加 `--release` 对照种荚起手接星雨、连续两次满蓄松手的窗口。

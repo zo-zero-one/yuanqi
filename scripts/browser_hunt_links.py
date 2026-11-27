@@ -106,9 +106,10 @@ def expedition(page, context, wheel, shots):
         hp = int(boss.get_attribute('aria-valuenow'))
         drive.play(0, 0, False, ('skill',))
         drive.tick(42)
-        expect(boss).to_have_attribute('aria-valuenow', str(hp - 88))
         after = int(boss.get_attribute('aria-valuenow'))
-        print(f'引弦 · 追斩，两段星雨 {hp} → {after}，共 88 伤害', flush=True)
+        # Two level-three stars at 31.2 plus the flat 36-point finisher, rounded on the HUD.
+        assert hp - after in (98,99), (hp,after)
+        print(f'引弦 · 追斩，两段星雨 {hp} → {after}，共 98.4 伤害', flush=True)
     expect(strip).to_have_attribute('data-link-uses', str(uses + 1))
     expect(strip).to_contain_text('闪避就绪' if wheel else '追伤 +36')
     capture('hit')

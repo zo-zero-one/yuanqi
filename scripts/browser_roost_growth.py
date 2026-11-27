@@ -22,7 +22,7 @@ def compare_rank(page, context, rank, shots, release):
     advance(page, 'reward')
     page.locator('[data-fork=nest]').click()
     core = page.locator('.ew-field-card').filter(has_text='贯星弩芯')
-    expect(core).to_contain_text('22.05 → 27.56' if rank else '21 → 26.25')
+    expect(core).to_contain_text('24.26 → 30.32' if rank else '23.1 → 28.88')
     core.click()
 
     for _ in range(230):
@@ -59,21 +59,23 @@ def compare_rank(page, context, rank, shots, release):
         current = int(guard.get_attribute('aria-valuenow'))
         if current != readings[-1]:
             readings.append(current)
-            if current == 3:
-                take(page, shots, 'rank-0-third')
+            if len(readings) == 3:
+                take(page, shots, f'rank-{rank}-second')
     expect(guard).to_have_count(0)
     expect(kills).to_have_text('19')
     expect(boss).to_have_attribute('aria-valuenow', '842')
-    assert readings == ([99, 72, 44] if rank else [99, 73, 47, 3]), readings
+    assert readings == ([99, 69, 39] if rank else [99, 71, 42]), readings
     if rank:
         take(page, shots, 'rank-1-third')
 
     cast = False
     releases = 0
+    hp_before_cast = 842
     for _ in range(120):
         tell = cue.get_attribute('data-tell')
         if tell == 'wingbeat':
             break
+        hp_before_cast = int(boss.get_attribute('aria-valuenow'))
         use_skill = tell == 'husks' and not cast
         if use_skill:
             expect(page.locator('[data-control=skill]')).to_have_attribute('aria-label', '武技，就绪')
@@ -91,19 +93,19 @@ def compare_rank(page, context, rank, shots, release):
     assert cast
     expect(cue).to_have_attribute('data-tell', 'wingbeat')
     eyebrow = page.locator('.ew-boss > span')
-    expect(eyebrow).to_contain_text('7.35 米' if release and rank else '6.7 米')
+    # The cast locks its radius when the warning is created. Later hits cannot resize it.
+    health = int(boss.get_attribute('aria-valuenow'))
     radius = eyebrow.inner_text()
-    health = boss.get_attribute('aria-valuenow')
+    assert '6.7 米' in radius or '7.35 米' in radius, radius
+    # HUD health rounds up. Check both sides when the threshold did not fall between reads.
+    if hp_before_cast <= 437:
+        expect(eyebrow).to_contain_text('7.35 米')
+    if health >= 439:
+        expect(eyebrow).to_contain_text('6.7 米')
     print(f'兵刃 {rank} 阶，护卫 {readings} → 击倒，巢母 {health}/842，{radius}', flush=True)
     take(page, shots, f'rank-{rank}-wingbeat')
-    if rank and not release:
-        # The phase may change after the ring locks. Its active warning keeps its original size.
-        for _ in range(18):
-            if int(boss.get_attribute('aria-valuenow')) <= 437:
-                break
-            drive.tick(3)
-        assert int(boss.get_attribute('aria-valuenow')) <= 437
-        expect(page.locator('.ew-boss > span')).to_contain_text('6.7 米')
+    drive.tick(9)
+    expect(eyebrow).to_have_text(radius)
     drive.reset()
     advance(page, 'reward')
     page.locator('.ew-field-card').filter(has_text='蜜囊').click()
