@@ -144,6 +144,7 @@ python scripts/browser_hunt_target.py
 python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
+- `python3 scripts/browser_mist_relics.py` 从营地核对三种雾松预兆、跳过遗物及两件遗物的拾取与强化。
 - `python3 scripts/browser_shield_escort.py` 从营地进入梦魇祭坛，验证猎弩正面接招、近身破盾和模拟触屏环刃侧绕。加 `--cases flank blocked` 可单跑左右首扑对照，两局用同一把火弩和贯星弩芯，向右前走相同步数后松手。
 - `python3 scripts/browser_relic_growth.py` 从营地验证六件基础遗物的预览、双武器普通主击和升阶。加 `--cases sun fox fox-touch` 可对照祭坛破盾、断咏和连续闪避；`--cases flint control twin` 对照火弩连射与箭羽远近命中。加 `--shots 目录` 可保存择物卡和战斗画面。
 - `python3 scripts/browser_hunt_links.py` 从营地进入鹿王庭，用键盘猎弩核对追斩伤害，用模拟触屏环刃核对回身刷新闪避及武技专精的冷却返还。
