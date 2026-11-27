@@ -48,7 +48,7 @@ export function ForkDossier({mistGear, nightmare, selected, owned, onPick, contr
         : {classic:'绕开盾面给施法者留钉。带断咏钉头时，三钉齐拔可断裁线。',nest:'巢母与掠翅可分别留钉，近身武技命中两者即可一同拔钉。',vault:'执镜侍起手落晶时，断咏钉头可用满钉打断。'}[selected]}</p>}
     </div>
     <button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}>
-      <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='classic'?'第二波 · 横轨截双狼或斜轨断咏，可择折星扣':selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>
+      <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='classic'?'第二波 · 横轨截双狼或斜轨断咏，可择折星扣':selected==='nest'?'清场前送达萤卵，巢母战可引掠翅穿过萤群':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>
     </button>
   </section>
 }

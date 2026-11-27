@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test'
-import { cartBudget, cartShape, paintCart, paintCartCue, type CartPart, type CartBrush } from './cartArt'
-import { startCart, type CartCue } from './cart'
+import { cartBudget, cartShape, paintCart, paintRoostSwarm, paintCartCue, type CartPart, type CartBrush } from './cartArt'
+import { FIREFLIES, startCart, type CartCue } from './cart'
 import { combatCue } from './sound'
 import type { Effect } from './types'
 
@@ -41,4 +41,30 @@ test('delivered cargo keeps its eggs and releases moths; a swinging near miss re
   paintCartCue(brush,fx,true)
   expect(visible.filter(x=>x==='moth')).toHaveLength(7)
   expect(combatCue(fx,'cinder')).toBe('fireflyHatch')
+})
+
+test('the swarm footprint matches the trigger and its moths move to the landed guard only during recovery',()=>{
+  for(const motion of [false,true]){
+    const parts:CartPart[]=[],rings:number[][]=[],moths:number[][]=[]
+    const brush:CartBrush={stamp:(part,x,_y,z)=>{parts.push(part);moths.push([x,z])},
+      ring:(x,z,r)=>rings.push([x,z,r]),glow(){}}
+    for(const phase of ['ready','lined'] as const){
+      paintRoostSwarm(brush,{phase,at:FIREFLIES,remaining:0},1,motion)
+      expect(rings.pop()).toEqual([FIREFLIES.x,FIREFLIES.z,FIREFLIES.radius])
+      expect(moths).toHaveLength(3)
+      expect(moths.every(([x,z])=>Math.hypot(x-FIREFLIES.x,z-FIREFLIES.z)<FIREFLIES.radius)).toBe(true)
+      parts.length=moths.length=0
+    }
+    const guard={x:-2,z:2}
+    paintRoostSwarm(brush,{phase:'staggered',at:guard,remaining:1.4},1,motion)
+    expect(moths.every(([x,z])=>Math.hypot(x-guard.x,z-guard.z)<.5)).toBe(true)
+    const fx:Effect={id:9,kind:'blast',cartCue:'fireflyScatter',...FIREFLIES,size:FIREFLIES.radius,age:.1,life:.74}
+    paintCartCue(brush,fx,motion)
+    expect(parts.filter(k=>k==='moth')).toHaveLength(cartBudget.moth)
+    expect(combatCue(fx,'arc')).toBe('fireflyScatter')
+    parts.length=0
+    paintRoostSwarm(brush,{phase:'spent',at:guard,remaining:0},3,motion)
+    expect(parts).toHaveLength(0)
+    expect(rings).toHaveLength(0)
+  }
 })

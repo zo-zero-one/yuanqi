@@ -23,7 +23,7 @@ import { bellAim, burstBell, collectBell, dropBell, entryTime, newBell, plantBel
 import { clearThread, collectShuttle, dropShuttle, newShuttle, pinContact, tickShuttle, tripThread } from './shuttle'
 
 import { MIRROR, postFor, pulseMirrors, pressMirrors, clearMirrors, sideSeal, cutsGap } from './mirrors'
-import { interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
+import { landRoostDive, interceptCartDive, moveCart, settleCart, skateTarget, startCart, strikeCart } from './cart'
 import { FORKS, forkCast, isLord, routeWaves, routeGround, type RouteId } from './routes'
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
@@ -155,7 +155,9 @@ function wave(s:State) {
   kinds.forEach((kind,j)=>{
     if(kind==='stag'||kind==='matron'||kind==='orrery') return spawn(s,kind,0,-6.6)
     const {x,z}=scatterPoint(s,s.player,bias,j,kinds.length)
-    spawn(s,kind,x,z,s.stage===1&&s.wave===1&&j===0&&kind==='brute')
+    const enemy=spawn(s,kind,x,z,s.stage===1&&s.wave===1&&j===0&&kind==='brute')
+    if(kind==='skate' && s.stage===1 && s.route==='nest' && s.wave===3 && s.cartOrder==='delivered')
+      enemy.fireflies='waiting'
   })
   s.between=-1
 }
@@ -221,7 +223,13 @@ function applyEnemyHit(s:State,e:Entity,damage:number,interrupt=false,angle=Math
   }
   if (s.cart && e.kind==='skate' && (interrupt || e.hp===0)) interceptCartDive(s,e.id)
   if(interrupt && e.kind==='raven' && s.raven) interruptRaven(s.raven)
-  else if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
+  else if(interrupt) {
+    s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide)
+    const recovery=typeof e.fireflies==='object'?e.stun:0
+    const bossStun=e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'
+    e.stun=Math.max(recovery,s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,bossStun?.45:.85)
+    e.wind=0;e.cooldown=Math.max(e.cooldown,1.15)
+  }
   if(e.hp>0)return
   if(s.link?.mark?.target===e.id) delete s.link.mark
   if(s.kit.opening?.enemy===e.id) delete s.kit.opening
@@ -424,7 +432,11 @@ function resolveWarnings(s:State,dt:number) {
       if(w.pattern==='swoop'||w.pattern==='facet'||w.pattern==='husks'||w.pattern==='wingbeat'||w.pattern==='geode'||w.pattern==='press'){
         const f=effect(s,'blast',w,w.radius,undefined,.72);f.forkCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz);f.reach=w.length;f.inner=w.inner
         if(w.pattern==='press')pressMirrors(s,w,e)
-        if(w.pattern==='swoop'){if(s.cart)strikeCart(s,w);e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37}
+        if(w.pattern==='swoop'){
+          if(s.cart)strikeCart(s,w)
+          e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length)
+          landRoostDive(s,e,w)
+        }
       }else if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
       else if(w.pattern==='pollen'||w.pattern==='lattice'){
         if (w.pattern==='lattice' && s.escort?.caster===e.id && s.escort.phase==='casting') s.escort.phase='released'

@@ -1,5 +1,5 @@
 import { Crosshair, Diamond, Flower2, Flame, ShieldHalf, Snowflake, Zap } from 'lucide-react'
-import { cartResults, CART_LENGTH } from './cart'
+import { cartResults, CART_LENGTH, roostSwarm } from './cart'
 import { ARMAMENTS } from './arsenal'
 import { FORM_RULES, weaponName } from './forms'
 import { exposedCaster } from './shieldEscort'
@@ -22,6 +22,9 @@ export function fieldSnapshot(s:State){
   const terrain=s.stage!==1||s.route==='classic'?null:s.route==='nest'?(s.enemies.some(e=>e.hp>0&&routeGround('nest',e.x,e.z)==='resin')?'resin':null):routeGround('vault',s.player.x,s.player.z)==='glass'?(s.terrainTone>=.35?'focused':'glass'):null
   const field=s.mirror, latest=field?.posts.filter(p=>p.broken).sort((a,b)=>b.at-a.at)[0],seal=s.warnings.find(w=>w.sealSide)?.sealSide, lordAlive=field&&s.enemies.some(e=>e.id===field.lord&&e.hp>0)
   const mirror=field?{left:field.posts[0].broken,right:field.posts[1].broken,window:lordAlive&&field.until>s.elapsed,seal,cause:latest&&s.elapsed-latest.at<2.4?latest.broken:null,lordAlive}:null
+  const swarm=roostSwarm(s)
+  const fireflies=swarm && {phase:swarm.phase,remaining:swarm.remaining,
+    dir:heading(swarm.at.x-s.player.x,swarm.at.z-s.player.z),range:Math.round(Math.hypot(swarm.at.x-s.player.x,swarm.at.z-s.player.z))}
   const cart=s.cartOrder ? {
     defense:s.cart?.defense && s.elapsed-s.cart.defense.at<.9 ? s.cart.defense : undefined,
     status:s.cartOrder, moving:!!s.cart?.moving, shell:s.cart?.shell,
@@ -38,7 +41,7 @@ export function fieldSnapshot(s:State){
   const escort=s.escort && {phase:s.escort.phase,exposed:!!exposedCaster(s),charged:s.technique.held>=FORM_RULES.charge,
     shield:!guard?'已倒':guard.guard>0?'已破':'持盾'}
   const flank=s.warnings.find(w=>w.flankSide!==undefined)?.flankSide
-  return {escort,flank,clasp:claspHint(s),claspUses:s.prismClasp?.uses,prism,cart,mirror,tell,terrain,device,frame:s.frame,element:s.element,procs:s.mastery.procs,breaks:s.mastery.breaks,beacons:s.mastery.beacons,charge:s.arcReady,surge:s.surge,guard:guard?guard.guard:null,
+  return {escort,flank,fireflies,clasp:claspHint(s),claspUses:s.prismClasp?.uses,prism,cart,mirror,tell,terrain,device,frame:s.frame,element:s.element,procs:s.mastery.procs,breaks:s.mastery.breaks,beacons:s.mastery.beacons,charge:s.arcReady,surge:s.surge,guard:guard?guard.guard:null,
     lamp:b?{lit:b.lit,progress:Math.round(b.progress*100),near:distance<=b.radius,dir:heading(dx,dz)}:null}
 }
 export type Tactics=ReturnType<typeof fieldSnapshot>
@@ -75,8 +78,13 @@ export function FieldNotes({f}:{f:Tactics}){const b=f.lamp,m=f.mirror,c=f.cart
   </div>
   if (c && c.shell!==undefined) return <div className="ew-tactics" data-cart={c.status} data-moving={c.moving} data-shell={c.shell} data-progress={c.progress} data-defense={c.defense?.kind}>
     <div className="ew-device-line"><Flower2 aria-hidden="true"/><b>{c.status==='active'?(c.moving?'萤车随行':'萤车 · '+c.dir+' '+c.range+'米'):c.status==='accepted'?'护送萤车':cartResults[c.status]}</b><small>车壳 {c.shell}/2</small></div>
-    <div className="ew-mirror-hint">{c.status==='active' ? (c.defense?.kind==='intercept'?'俯冲已截停':c.defense?.kind==='miss'?'掠翅擦过车侧':'清场前送达') : '继续狩猎'}　·　林道 {c.leg}/2 · {c.progress}%</div>
+    <div className="ew-mirror-hint">{c.status==='active' ? (c.defense?.kind==='intercept'?'俯冲已截停':c.defense?.kind==='miss'?'掠翅擦过车侧':'清场前送达') : c.status==='delivered'?'幼萤飞往巢穴东侧':'继续狩猎'}　·　林道 {c.leg}/2 · {c.progress}%</div>
   </div>
-  if(m)return <div className="ew-tactics" data-mirror-field="" data-left={m.left??'intact'} data-right={m.right??'intact'} data-window={!!m.window}><div className="ew-device-line"><Diamond aria-hidden="true"/><b>{m.window?'仪主失衡 · 蓄力反击':m.cause==='nova'?'震荡拆镜 · 侧翼已开':m.cause==='press'?'借压碎镜':!m.lordAlive?'仪主已倒 · 清除守卫':m.seal?`${m.seal<0?'左':'右'}翼封锁 · 走中缝`:'碎镜围猎'}</b><small>左{m.left?'碎':'◇'} · 右{m.right?'碎':'◇'}</small></div><div className="ew-mirror-hint">{!m.lordAlive?'镜台不阻挡清场':f.terrain==='focused'?'折光台 · 蓄力加快':b?.near&&!b.lit?`守住灯圈 · ${b.progress}%`:'近台震荡拆镜 / 诱双轨压镜'}</div></div>;return <div className="ew-tactics">{b&&<div className={'ew-beacon-line'+(b.lit?' is-lit':'')} data-beacon={b.lit?'lit':b.near?'inside':'away'}><Crosshair aria-hidden="true"/><b>{b.lit?'灯台已燃':b.near?'守住灯圈':`青焰灯台 · ${b.dir}`}</b><small>{f.surge>0?`疾射 ${Math.ceil(f.surge)}s`:b.lit?'已领取':b.near||b.progress>0?b.progress+'%':'可选'}</small>{!b.lit&&<i style={{width:b.progress+'%'}}/>}</div>}<EscortNote pair={f.escort} flank={f.flank}/>
+  const swarm=f.fireflies
+  const swarmNote=swarm && <div className="ew-device-line" data-fireflies={swarm.phase}>
+    <Flower2 aria-hidden="true"/><b>{swarm.phase==='staggered'?'掠翅失衡':swarm.phase==='spent'?'幼萤已散':'幼萤群'}</b>
+    <small>{swarm.phase==='staggered'?`可追击 ${swarm.remaining.toFixed(1)} 秒`:swarm.phase==='lined'?'扑线穿群 · 横移':swarm.phase==='ready'?`${swarm.dir} ${swarm.range}米 · 引掠翅穿群`:''}</small>
+  </div>
+  if(m)return <div className="ew-tactics" data-mirror-field="" data-left={m.left??'intact'} data-right={m.right??'intact'} data-window={!!m.window}><div className="ew-device-line"><Diamond aria-hidden="true"/><b>{m.window?'仪主失衡 · 蓄力反击':m.cause==='nova'?'震荡拆镜 · 侧翼已开':m.cause==='press'?'借压碎镜':!m.lordAlive?'仪主已倒 · 清除守卫':m.seal?`${m.seal<0?'左':'右'}翼封锁 · 走中缝`:'碎镜围猎'}</b><small>左{m.left?'碎':'◇'} · 右{m.right?'碎':'◇'}</small></div><div className="ew-mirror-hint">{!m.lordAlive?'镜台不阻挡清场':f.terrain==='focused'?'折光台 · 蓄力加快':b?.near&&!b.lit?`守住灯圈 · ${b.progress}%`:'近台震荡拆镜 / 诱双轨压镜'}</div></div>;return <div className="ew-tactics">{swarmNote}{b&&<div className={'ew-beacon-line'+(b.lit?' is-lit':'')} data-beacon={b.lit?'lit':b.near?'inside':'away'}><Crosshair aria-hidden="true"/><b>{b.lit?'灯台已燃':b.near?'守住灯圈':`青焰灯台 · ${b.dir}`}</b><small>{f.surge>0?`疾射 ${Math.ceil(f.surge)}s`:b.lit?'已领取':b.near||b.progress>0?b.progress+'%':'可选'}</small>{!b.lit&&<i style={{width:b.progress+'%'}}/>}</div>}<EscortNote pair={f.escort} flank={f.flank}/>
     {!f.escort && f.guard!==null&&<div className="ew-shield-line"><ShieldHalf aria-hidden="true"/><b>{f.guard>0?'盾面已破':'盾誓岩卫'}</b><small>{f.guard>0?`${f.guard.toFixed(1)}s`:'绕侧 / 震荡'}</small></div>}{f.device&&<DeviceNote m={f.device}/>} {f.terrain&&<div className="ew-device-line" data-ground={f.terrain}><Diamond aria-hidden="true"/><b>{f.terrain==='resin'?'蜜洼缠足':'折光台'}</b><small>{f.terrain==='resin'?'追兵减速':f.terrain==='focused'?'蓄力加快':'站稳聚光'}</small></div>}</div>}
 export const encounterTip=`青焰灯台是可选目标。敌人尚在时守圈 ${FIELD.dwell} 秒：恢复 ${FIELD.heal} 生命、获得 ${FIELD.surge} 秒疾射。盾誓岩卫只挡正面；绕侧、贴近震荡或烬返普攻都能应对。`

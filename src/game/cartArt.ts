@@ -1,5 +1,5 @@
 import { Brush, type Pt, TAU } from './art'
-import { CART_LENGTH, CART_RADIUS, cartPosition, type Cart } from './cart'
+import { CART_LENGTH, CART_RADIUS, FIREFLIES, cartPosition, type Cart, type RoostSwarm } from './cart'
 import type { Effect, State } from './types'
 
 const bark='#503a38', jade='#517b68', celadon='#90af82'
@@ -151,10 +151,24 @@ export function paintCart(b:CartBrush,c:Cart,status:State['cartOrder'],elapsed:n
   }
 }
 
+export function paintRoostSwarm(b:CartBrush,swarm:RoostSwarm,elapsed:number,motion:boolean) {
+  if(swarm.phase==='spent')return
+  const {x,z}=swarm.at, onGuard=swarm.phase==='staggered', lined=swarm.phase==='lined'
+  if(!onGuard)b.ring(x,z,FIREFLIES.radius,gild,lined?.85:.57,.023)
+  for(let i=0;i<3;i++){
+    const a=i*TAU/3+(motion?elapsed*1.6:0)
+    const r=onGuard?.43:lined?.31:.67
+    const y=(onGuard?1.28:lined?1.02:.66)+i*.12
+    const px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r
+    b.stamp('moth',px,y,pz,a+Math.PI/2,0,motion?.16*Math.sin(a*3+i):0,.86)
+    b.glow(px,y,pz,.64,pollen,.44)
+  }
+}
+
 export function paintCartCue(b:CartBrush,f:Effect,motion:boolean) {
   const u=f.age/f.life
   if(!f.cartCue||u<0||u>=1)return
-  const hatch=f.cartCue==='fireflyHatch',broken=f.cartCue==='waxBreak'
+  const hatch=f.cartCue==='fireflyHatch' || f.cartCue==='fireflyScatter',broken=f.cartCue==='waxBreak'
   const count=hatch?5:broken?12:7, phase=motion?u:.43
   for(let i=0;i<count;i++){
     const a=i*2.4+(f.angle??0), spread=.32+phase*(.85+.22*(i%4))
