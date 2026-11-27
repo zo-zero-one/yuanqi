@@ -1,3 +1,4 @@
+import { formationForSeed, mistFormations } from './mistEncounters'
 import { FROST_HUNT, inFrostVolley, liveShade, releaseFrostVolley, shadeFoothold, type FrostVolley } from './frostHunt'
 import { abandonHook, clearLane, hookDamage, markLane } from './tidehook'
 import { ferryCue, mooringPosts } from './ferry'
@@ -66,7 +67,7 @@ const clamp = (n:number) => Math.max(-LIMIT, Math.min(LIMIT,n))
 const dist = (a:V,b:V) => Math.hypot(a.x-b.x,a.z-b.z)
 const id = (s:State) => ++s.serial
 const has = (s:State,k:string) => s.relics.includes(k)
-function random(s:State) { s.seed = (Math.imul(s.seed,1664525) + 1013904223) >>> 0; return s.seed / 4294967296 }
+function random(s:Pick<State,'seed'>) { s.seed = (Math.imul(s.seed,1664525) + 1013904223) >>> 0; return s.seed / 4294967296 }
 function effect(s:State,kind:FX,at:V,size=1,value?:number,life=.44) { const fx:Effect={id:id(s),x:at.x,z:at.z,kind,size,value,life,age:0};s.fx.push(fx);return fx }
 function signal(s:State,cue:FieldCue,at:V,size:number,to?:V) {
   const life=cue==='beacon'?.95:cue==='chain'?.32:cue==='parry'?.27:.54
@@ -75,9 +76,25 @@ function signal(s:State,cue:FieldCue,at:V,size:number,to?:V) {
 const formSignal=(s:State)=>(cue:FormCue,at:V,size:number,angle?:number)=>{const f=effect(s,'blast',at,size,undefined,cue==='starAim'?.27:cue==='reversal'?.52:.38);f.formCue=cue;f.angle=angle}
 const emitter=(s:State):Signal=>(cue,at,size,to)=>signal(s,cue,at,size,to)
 const sum = (i:number) => rooms[i].reduce((a,w)=>a+w.length,0)
+const spawnCooldown=(rng:Pick<State,'seed'>)=>.85+random(rng)*.8
+function scatterPoint(rng:Pick<State,'seed'>,player:V,bias:number,index:number,count:number):V {
+  const a=bias+index*2*Math.PI/count+(random(rng)-.5)*.35
+  const x=clamp(Math.sin(a)*(8.7+random(rng)*1.7)),z=clamp(Math.cos(a)*(8.7+random(rng)*1.7))
+  return dist(player,{x,z})<5.3 ? {x:-x,z:-z} : {x,z}
+}
+export function scatteredMothTracks(s:State):V[] {
+  const rng={seed:s.seed}, bias=random(rng)*Math.PI*2, kinds=rooms[0][1]
+  const tracks:V[]=[]
+  kinds.forEach((kind,j)=>{
+    const at=scatterPoint(rng,s.player,bias,j,kinds.length)
+    spawnCooldown(rng)
+    if(kind==='moth')tracks.push(at)
+  })
+  return tracks
+}
 function spawn(s:State,kind:Foe,x:number,z:number,elite=false) {
   const maxHp = enemyHealth(kind,s.stage,s.mode,elite)
-  const e: Entity = { id:id(s),kind,x,z,heat:0,chill:0,elite,guard:0,guardAngle:Math.atan2(s.player.x-x,s.player.z-z),hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:.85+random(s)*.8,flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
+  const e: Entity = { id:id(s),kind,x,z,heat:0,chill:0,elite,guard:0,guardAngle:Math.atan2(s.player.x-x,s.player.z-z),hp:maxHp,maxHp,angle:Math.atan2(s.player.x-x,s.player.z-z),radius:radius[kind],cooldown:spawnCooldown(s),flash:0,wind:0,turn:0,stun:.5,target:{x:s.player.x,z:s.player.z} }
   s.enemies.push(e); effect(s,'spawn',e,e.radius*1.6,undefined,.6);return e
 }
 function wave(s:State) {
@@ -90,6 +107,11 @@ function wave(s:State) {
   s.landmark=landmarkFor(s.stage===1&&s.route==='nest'?0:s.stage)
   const waves=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage]
   const kinds=waves[s.wave++]; const bias=random(s)*Math.PI*2
+  if (s.stage===0 && s.wave===2 && s.mistFormation) {
+    for(const at of mistFormations[s.mistFormation])spawn(s,at.kind,at.x,at.z).cooldown=at.cooldown
+    s.between=-1
+    return
+  }
   if (s.cartOrder === 'accepted' && s.route === 'nest' && s.stage === 1 && s.wave === 2) {
     s.cart = startCart()
     s.cartOrder = 'active'
@@ -132,9 +154,7 @@ function wave(s:State) {
   }
   kinds.forEach((kind,j)=>{
     if(kind==='stag'||kind==='matron'||kind==='orrery') return spawn(s,kind,0,-6.6)
-    const a=bias+j*2*Math.PI/kinds.length+(random(s)-.5)*.35
-    let x=clamp(Math.sin(a)*(8.7+random(s)*1.7)),z=clamp(Math.cos(a)*(8.7+random(s)*1.7))
-    if (dist(s.player,{x,z})<5.3) { x=-x;z=-z }
+    const {x,z}=scatterPoint(s,s.player,bias,j,kinds.length)
     spawn(s,kind,x,z,s.stage===1&&s.wave===1&&j===0&&kind==='brute')
   })
   s.between=-1
@@ -143,6 +163,8 @@ export function createRun(mode:Mode='hunt',seed=(Math.random()*2**32)>>>0,elemen
   const health=startingHealth(training?.rank??0)
   const s:State={...(training ? {training:{...training}} : {}),...(frame==='wheel'&&wheelSkill==='moonKiln'?{wheelSkill,kilnBook:{doubleCut:false,fullSeal:false}}:{}),bowSkill:asBowSkill(bowSkill),mirrorOrder:false,mirror:null,aidKills:0,route:'classic',terrainTone:0,honeyWard:false,kit:newSpoils(spoils), shuttle:newShuttle(bellLoadout==='worn'&&shuttleLoadout==='worn'?'stored':shuttleLoadout),bell:newBell(bellLoadout),landmark:null,frame:asFrame(frame),technique:newTechnique(),art:{focus:0,uses:0,cast:null},element:asElement(element),mastery:{procs:0,beacons:0,breaks:0},beacon:beaconFor(0),surge:0,arcReady:0,phase:'fight',mode,stage:0,wave:0,waves:rooms[0].length,stageTotal:sum(0),stageKills:0,kills:0,embers:0,elapsed:0,between:0,stagger:0,seed,serial:0,
     player:{x:0,z:2,hp:health,maxHp:health,angle:Math.PI,invul:0,dash:0,dashCd:0,dashMax:1.8,dx:0,dz:-1,cd:0,riposte:0,novaCd:0,novaMax:7,moving:false},enemies:[],shots:[],warnings:[],drops:[],fx:[],relics:[],choices:[],combo:0,comboTime:0,bestCombo:0,perfects:0 }
+  const formation=formationForSeed(seed)
+  if(formation)s.mistFormation=formation
   wave(s);return s
 }
 function shoot(s:State,at:V,a:number,speed:number,damage:number,hostile:boolean,pierce=0,charged=false,primary=false) {
