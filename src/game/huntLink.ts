@@ -1,3 +1,4 @@
+import { isReleasedPrimary } from './forms'
 import type { Entity, Shot, State } from './types'
 
 export const LINK = { window:3, weaponDamage:18, skillRefund:1.5, pursuitDamage:18 } as const
@@ -19,14 +20,10 @@ export type HuntLink = {
   last?: number
 }
 
-export function isLinkShot(shot:Shot) {
-  return shot.primary && shot.flourish==='release' && shot.wheel!=='back'
-}
-
 // Called only at a real, unguarded contact. Delayed Q hits use their impact time.
 export function linkContact(s:State,e:Entity,shot?:Shot) {
   const link=s.link
-  if (!link || s.phase!=='fight' || e.hp<=0 || (shot && (!isLinkShot(shot)||shot.linkUsed))) return 0
+  if (!link || s.phase!=='fight' || e.hp<=0 || (shot && (!isReleasedPrimary(shot)||shot.linkUsed))) return 0
   if (link.mark && link.mark.until<=s.elapsed) delete link.mark
   const opens=(link.style==='drawFirst')===!!shot
   if (opens) {

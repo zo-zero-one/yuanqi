@@ -10,7 +10,7 @@ import { gainFocus, startArt, tickArt } from './skills'
 import type { BowSkill, WheelSkill } from './types'
 import { resolveKiln } from './kiln'
 import { resolvePlume } from './plume'
-import { asBowSkill, asFrame, FORM_RULES, newTechnique } from './forms'
+import { asBowSkill, asFrame, isReleasedPrimary, primaryRadius, FORM_RULES, newTechnique } from './forms'
 import { aimAt, nextBeat, returnWheel, steerWheel, tickTechnique } from './technique'
 import type { FormCue, FrameId } from './types'
 import { FIELD, beaconFor, updateBeacon, turnGuard, guarded, breakGuard } from './field'
@@ -26,10 +26,11 @@ import { FORKS, forkCast, routeWaves, routeGround, type RouteId } from './routes
 import { antlerCue, antlerPending, collectAntler, frostAim, openFrostLine, shedAntler, strikeFrostLine } from './antler'
 import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoilHit, spoilPending, spoilNova, spoilPerfect, spoilRelease, tickSpoils, type SpoilsSave } from './spoils'
 
-import { isLinkShot, linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
+import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
 import { startingHealth, trainedDamage, type Training } from './training'
 import { CLASP, claspHit, novaRadius, recordInterrupt, windingUp } from './prismClasp'
+import { exposedCaster, holdingFormation } from './shieldEscort'
 import { selectRail } from './prismOrder'
 
 type Relic = { name: string; en: string; desc: string; icon: 'split' | 'pierce' | 'rapid' | 'nova' | 'dash' | 'heart' }
@@ -76,6 +77,7 @@ function wave(s:State) {
     s.landmark=null
     s.wave++; spawn(s,'raven',0,-6.6); s.between=-1; return
   }
+  if (s.escort) delete s.escort
   if (s.cart) delete s.cart
   s.landmark=landmarkFor(s.stage===1&&s.route==='nest'?0:s.stage)
   const waves=s.stage===1&&s.route!=='classic'?routeWaves[s.route]:rooms[s.stage]
@@ -88,6 +90,17 @@ function wave(s:State) {
     const lord=spawn(s,'orrery',0,-6.6)
     const posts=([-1,1] as const).map(side=>{const p=postFor(side,0),g=spawn(s,'cantor',p.x,p.z-1.7);p.guard=g.id;g.cooldown=side<0?.85:2.05;g.reinforcement=side===1;return p})
     s.mirror={lord:lord.id,posts,cast:-1,until:0};s.between=-1;return
+  }
+  if (s.mode==='nightmare' && s.stage===1 && s.route==='classic' && s.wave===1) {
+    const guard=spawn(s,'brute',0,-3.9,true)
+    const caster=spawn(s,'weaver',0,-6.65)
+    caster.cooldown=1.25
+    s.escort={guard:guard.id,caster:caster.id,phase:'forming'}
+    spawn(s,'hound',-8.4,-6.5)
+    spawn(s,'hound',8.4,-6.5)
+    spawn(s,'hex',6.8,-9)
+    s.between=-1
+    return
   }
   if (s.prismOrder && s.stage===1 && s.route==='classic') {
     if (s.wave===2) {
@@ -126,7 +139,7 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   const p=s.player,wheel=s.frame==='wheel'
   const opening=s.kit.opening
   const target=opening && s.enemies.find(e=>e.id===opening.enemy && e.hp>0)
-  p.angle=aimAt(s,i.aim ?? target ?? (antler ? frostAim(s) : bellAim(s)))
+  p.angle=aimAt(s,i.aim ?? target ?? (flourish==='release' ? exposedCaster(s) : undefined) ?? (antler ? frostAim(s) : bellAim(s)))
   const kit=ARMAMENTS[s.element],charged=p.riposte>0,damage=trainedDamage(kit.damage,'weapon',s.training)*(has(s,'thread')?1.25:1),pierce=has(s,'thread')?1:0
   const fullPower = antler || flourish === 'release'
   const heavyShot = antler || !!flourish
@@ -143,9 +156,9 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   }
   if (flourish === 'release' && s.kit.active === 'antler') main.antlerStamp = s.kit.revision
   if(flourish==='release'&&s.shuttle.worn)main.shuttleStamp=s.shuttle.revision
-  if(wheel){main.wheel='out';main.travel=0;main.radius=.31}
-  if (antler) main.radius += .1
-  if(flourish){main.flourish=flourish;main.radius+=.1;formSignal(s)(flourish,p,flourish==='release'?1.7:1.3,p.angle)}
+  if(wheel){main.wheel='out';main.travel=0}
+  main.radius=primaryRadius(s.frame,charged,flourish,antler)
+  if(flourish){main.flourish=flourish;formSignal(s)(flourish,p,flourish==='release'?1.7:1.3,p.angle)}
   if(flourish==='release')spoilRelease(s,main)
   p.riposte=0
   if(has(s,'twin')) for(const sign of [-1,1]) shoot(s,p,p.angle+sign*.17,23,damage*.55,false,pierce)
@@ -154,6 +167,10 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
 function hurtEnemy(s:State,e:Entity,damage:number,interrupt=false,angle=Math.atan2(e.x-s.player.x,e.z-s.player.z),tone:Contact['tone']=damage>=50?'heavy':'light',source?:'plume'|'kiln') {
   if(e.hp<=0)return
   e.hp=Math.max(0,e.hp-damage);e.flash=tone==='guard'?.04:.12;effect(s,'hit',e,e.radius,Math.round(damage),.49).contact={target:e.id,angle,tone,...(source?{[source]:true}:{})}
+  if (s.escort?.caster===e.id) {
+    if (s.escort.phase==='casting' && (interrupt || e.hp===0)) s.escort.phase='stopped'
+    else if (s.escort.phase==='forming' && e.hp===0) s.escort.phase='slain'
+  }
   if (s.cart && e.kind==='skate' && (interrupt || e.hp===0)) interceptCartDive(s,e.id)
   if(interrupt && e.kind==='raven' && s.raven) interruptRaven(s.raven)
   else if(interrupt) { s.warnings=s.warnings.filter(w=>w.owner!==e.id||w.sealSide);e.stun=Math.max(s.mirror?.lord===e.id?s.mirror.until-s.elapsed:0,e.kind==='stag'||e.kind==='matron'||e.kind==='orrery'?.45:.85);e.wind=0;e.cooldown=Math.max(e.cooldown,1.15) }
@@ -191,7 +208,7 @@ function hurtPlayer(s:State,amount:number) {
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
   abandonHook(s)
   const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
-  if(p.hp===0){s.phase='lost';delete s.raven;delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
+  if(p.hp===0){s.phase='lost';delete s.escort;delete s.raven;delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
@@ -224,7 +241,12 @@ function act(s:State,e:Entity,d:number,p:V) {
   else if(e.kind==='hex') { if(d>12)return;warn(s,e,'lane','volley',e,.36,13,.82,13);e.cooldown=2.85 }
   else if(e.kind==='moth'||e.kind==='weaver'){
     const c=frontierCast(e,p,d);if(!c)return
-    warn(s,e,c.shape,c.pattern,c,c.radius,c.length,c.wind,c.damage,c.angle,c.inner);e.cooldown=BROODS[e.kind].rest
+    const pair=s.escort
+    const pairedCast=pair?.phase==='forming' && pair.caster===e.id
+    const opening=pairedCast && s.enemies.some(guard=>guard.id===pair.guard && guard.hp>0)
+    if (opening) pair.phase='casting'
+    else if (pairedCast) delete s.escort
+    warn(s,e,c.shape,c.pattern,c,c.radius,c.length,opening?2.4:c.wind,c.damage,c.angle,c.inner);e.cooldown=BROODS[e.kind].rest
   }
   else {
     const f=e.hp/e.maxHp<.52,turn=e.turn%3
@@ -255,7 +277,7 @@ function driveEnemies(s:State,dt:number,previous:V) {
     if(s.stage===1&&s.route==='nest'&&routeGround('nest',e.x,e.z)==='resin')speed*=.56
     speed*=chillSpeed(e); if(s.mode==='nightmare')speed*=1.1
     if(e.cooldown===0)act(s,e,d,p)
-    if(e.wind>0)continue
+    if(e.wind>0 || (holdingFormation(s,e) && d<=12))continue
     const sidestep=e.kind==='skate'?Math.sin(s.elapsed*1.15+e.id)*1.25:e.kind==='hex'?Math.sin(s.elapsed*.9+e.id)*.8:0
     e.x=clamp(e.x+(dx*speed+dz*sidestep)*dt);e.z=clamp(e.z+(dz*speed-dx*sidestep)*dt)
   }
@@ -284,6 +306,7 @@ function resolveWarnings(s:State,dt:number) {
         if(w.pattern==='swoop'){if(s.cart)strikeCart(s,w);e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37}
       }else if(w.pattern==='charge'){e.x=clamp(w.x+w.dx*w.length);e.z=clamp(w.z+w.dz*w.length);e.stun=.37;effect(s,'blast',e,e.radius*1.55,undefined,.34)}
       else if(w.pattern==='pollen'||w.pattern==='lattice'){
+        if (w.pattern==='lattice' && s.escort?.caster===e.id && s.escort.phase==='casting') s.escort.phase='released'
         borrowCast(s,w,inside)
         const f=effect(s,'blast',w,w.shape==='ring'?w.radius:w.length/2,undefined,.46);f.frontierCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz)
       }else effect(s,'blast',w,w.radius,undefined,.38)
@@ -298,7 +321,7 @@ function advanceShots(s:State,dt:number) {
     if(sh.hostile) { if(hit(s.player,.38)){hurtPlayer(s,sh.damage);sh.ttl=0} }
     else {
       const from={x:ox,z:oz};let seedAt=seedContact(s,sh,from)
-      const crossed=(Number.isFinite(seedAt)||(s.link&&isLinkShot(sh))||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
+      const crossed=(Number.isFinite(seedAt)||(s.link&&isReleasedPrimary(sh))||(sh.shuttleStamp!==undefined&&!sh.pinSpent)||spoilPending(s,sh)||antlerPending(s,sh))?s.enemies.map(e=>({e,t:entryTime(from,sh,e,sh.radius+e.radius)})).filter(c=>Number.isFinite(c.t)).sort((a,b)=>a.t-b.t):null
       const ignite=()=>{burstBell(s,(e,n)=>hurtEnemy(s,e,n));seedAt=Infinity}
       let stopped=false
       for(let j=0;j<(crossed??s.enemies).length;j++){
@@ -320,8 +343,11 @@ function advanceShots(s:State,dt:number) {
       if(sh.primary)gainFocus(s,Math.min(e.hp,sh.damage)*.36)
       const bonus=hookDamage(s,sh,e.id)
       if (bonus) ferryCue(s,e,'hookStrike')
-      const linked=s.link && isLinkShot(sh) ? linkContact(s,e,sh) : 0
-      hurtEnemy(s,e,sh.damage+bonus+linked,false,heading,bonus||sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
+      const linked=s.link && isReleasedPrimary(sh) ? linkContact(s,e,sh) : 0
+      const pair=s.escort
+      const cut=pair?.phase==='casting' && pair.caster===e.id && isReleasedPrimary(sh)
+      if (cut) pair.phase='cut'
+      hurtEnemy(s,e,sh.damage+bonus+linked,cut,heading,bonus||sh.charged||sh.flourish||sh.antlerShot||sh.damage>=50?'heavy':'light');if(sh.primary)onPrimary(s,e,(target,n)=>hurtEnemy(s,target,n),emitter(s))
       if(sh.pierce--<=0){if(sh.wheel==='out')returnWheel(sh);else sh.ttl=0;stopped=true;break}
       }
       if(!stopped&&Number.isFinite(seedAt))ignite()

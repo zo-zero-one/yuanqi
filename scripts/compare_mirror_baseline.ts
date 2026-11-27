@@ -12,7 +12,7 @@ function git(args:string[]){const r=Bun.spawnSync(['git',...args],{cwd:root});if
 try {
   const dir=join(tmp,'src/game');mkdirSync(dir,{recursive:true})
   for(const path of git(['ls-tree','-r','--name-only',base,'src/game']).toString().trim().split('\n').filter(p=>p.endsWith('.ts')&&!p.endsWith('.test.ts')))writeFileSync(join(tmp,path),git(['show',`${base}:${path}`]))
-  const old=await import(pathToFileURL(join(dir,'sim.ts')).href) as typeof now;let ticks=0,wins=0,runs=0
+  const old=await import(pathToFileURL(join(dir,'sim.ts')).href) as typeof now;let ticks=0,wins=0,runs=0,openers=0
   for(const route of ['classic','nest','vault'] as const)for(const order of (((kiln||plume)&&route==='vault'||antler&&route==='nest')?[false,true]:[false]))for(const mode of ['hunt','nightmare'] as const)for(const frame of ['bow','wheel'] as const)for(const element of ['cinder','rime','arc'] as const)for(const bowQ of kiln&&frame==='bow'?(['starRain','reversePlume'] as const):(['starRain'] as const)){
     for (const wheelQ of cart && frame==='wheel' ? ['recall','moonKiln'] as const : ['recall'] as const) {
       const run=(module:typeof now)=>module.createRun(mode,102,element,frame,'unseen','unseen',undefined,bowQ,wheelQ)
@@ -33,13 +33,16 @@ try {
       compare(0)
       for(let n=1;n<=18000;n++){
         if(a.phase==='won'||a.phase==='lost')break
+        // The nightmare shrine now has a different first wave. Its approach still matches.
+        if(a.phase==='reward' && a.stage===0 && route==='classic' && mode==='nightmare')break
         if(a.phase==='reward'){const k=a.choices.find(k=>['twin','flint','thread'].includes(k))??a.choices[0];old.chooseRelic(a,k,route,order&&route==='vault',order&&route==='nest');now.chooseRelic(b,k,route,order&&route==='vault',order&&route==='nest');compare(n);continue}
         const p=a.player,x=Math.sin(a.elapsed*.65)*6.6-p.x,z=Math.cos(a.elapsed*.65)*6.6-p.z,d=Math.hypot(x,z)||1
         const input={...blankInput(),mx:x/d,mz:z/d,fire:n%78<64,released:n%78===64,pressed:n%78===0,nova:a.enemies.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<4.1),skill:n%49===0,dash:a.warnings.some(w=>w.time<.13&&old.inside(w,p,.2))}
         old.step(a,input,1/60);now.step(b,input,1/60);compare(n);ticks++
       }
+      if(a.phase==='reward' && a.stage===0 && route==='classic' && mode==='nightmare'){openers++;continue}
       if(!(['won','lost'] as State['phase'][]).includes(a.phase))throw Error('run did not finish');if(a.phase==='won')wins++;runs++;console.log(`${route}${order?'(order)':''}/${mode}/${frame}/${element}${kiln&&frame==='bow'?'/'+bowQ:''}: ${a.phase}, ${checks} snapshots`)
     }
   }
-  console.log(`PASS ${runs} runs; ${ticks} identical simulation steps; ${wins} victories; baseline ${base}`)
+  console.log(`PASS ${runs} full runs + ${openers} nightmare shrine approaches; ${ticks} identical simulation steps; ${wins} victories; baseline ${base}`)
 }finally{rmSync(tmp,{recursive:true,force:true})}
