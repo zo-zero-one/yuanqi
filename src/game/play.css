@@ -126,6 +126,9 @@
 .ew-play .ew-field-card > strong { font: 650 18px/1.35 var(--sans); letter-spacing: .08em; margin-top: 16px; }
 .ew-play .ew-field-card > small { color: var(--gold); font: 500 9px/1.4 var(--num); letter-spacing: .11em; }
 .ew-play .ew-field-card p { color: var(--silver); font-size: 12px; line-height: 1.7; padding: 12px 0 14px; }
+.ew-play .ew-relic-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 6px; }
+.ew-play .ew-relic-change b { color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ew-play .ew-relic-change small { flex-basis: 100%; font-size: 11px; }
 .ew-play .ew-field-card-claim { margin-top: auto; border-top: 1px solid var(--etch); padding-top: 8px; font-size: 11px; }
 @media (hover:hover) {
   .ew-play .ew-field-tools button:hover, .ew-play .ew-field-dialog-actions button:hover, .ew-play .ew-field-card:hover, .ew-play .ew-action:hover { border-color: var(--gold); filter: brightness(1.17); }
