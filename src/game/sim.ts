@@ -223,7 +223,7 @@ function hurtPlayer(s:State,amount:number,breakDraw=false) {
   }
   if(p.hp===0){s.phase='lost';delete s.escort;delete s.raven;delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
-export function inside(w:Warning,p:V,pad=0) {
+export function inside(w:Pick<Warning,'shape'|'x'|'z'|'radius'|'inner'|'length'|'dx'|'dz'>,p:V,pad=0) {
   if(w.shape==='cross')return inCross(w,p,w.dx,w.dz,w.length/2,w.radius,pad)
   if(w.shape==='ring'){const d=dist(w,p);return d>=(w.inner??0)-pad&&d<=w.radius+pad}
   if(w.shape==='disc')return dist(w,p)<=w.radius+pad
@@ -238,6 +238,31 @@ function warn(s:State,e:Entity,shape:Warning['shape'],pattern:Warning['pattern']
   }
   return w
 }
+function callRoostGuard(s:State,ring:Warning,wind:number) {
+  const guard=s.enemies.find(e=>e.kind==='skate' && e.hp>0 && e.stun<=0 && e.wind<=0)
+  if (!guard || s.warnings.some(w=>w.owner===guard.id)) return
+
+  // Check eight footholds inside the ring, including when the matron is against a wall.
+  const footholds:V[]=[]
+  for (let i=0;i<8;i++) {
+    const angle=i*Math.PI/4
+    const x=ring.x+1.7*Math.sin(angle), z=ring.z+1.7*Math.cos(angle)
+    if (Math.abs(x)<=LIMIT && Math.abs(z)<=LIMIT) footholds.push({x,z})
+  }
+  // A guard crowded onto the matron flies out to a flank instead of diving in place.
+  const end=dist(guard,ring)>=1.2 ? ring : footholds.reduce((a,b)=>dist(guard,a)<dist(guard,b)?a:b)
+  const angle=Math.atan2(end.x-guard.x,end.z-guard.z)
+  const lane={shape:'lane' as const,x:guard.x,z:guard.z,dx:Math.sin(angle),dz:Math.cos(angle),radius:.71,length:dist(guard,end)}
+  const middle={x:(guard.x+end.x)/2,z:(guard.z+end.z)/2}
+  const open=footholds.filter(p=>!inside(lane,p,.45))
+  if (!open.length) return
+  const opening=open.reduce((a,b)=>dist(middle,a)>dist(middle,b)?a:b)
+  const flight=warn(s,guard,'lane','swoop',guard,lane.radius,lane.length,wind,13,angle)
+  guard.angle=angle
+  guard.target={x:end.x,z:end.z}
+  guard.cooldown=flight.total+2.1
+  ring.roost={lane:flight.id,opening}
+}
 function act(s:State,e:Entity,d:number,p:V) {
   e.angle=Math.atan2(p.x-e.x,p.z-e.z);e.target={x:p.x,z:p.z}
   if(e.kind==='skate'||e.kind==='cantor'||e.kind==='matron'||e.kind==='orrery'){
@@ -246,7 +271,9 @@ function act(s:State,e:Entity,d:number,p:V) {
     const seal=s.mirror&&e.kind==='cantor'?sideSeal(s,e):null
     const press=s.mirror&&moves[0].pattern==='press',cast=s.serial+1
     if(press && s.warnings.some(w=>w.sealSide&&cutsGap({...moves[0],dx:Math.sin(moves[0].angle),dz:Math.cos(moves[0].angle)},moves[1],w,w.radius)))return
-    for(const c of moves){const w=warn(s,e,c.shape,c.pattern,seal??c,seal?MIRROR.seal:c.radius,c.length,c.wind,c.damage,c.angle,c.inner);if(s.cartOrder==='active'&&c.pattern==='swoop')w.cartTarget=p===s.cart?'cart':'hunter';if(seal)w.sealSide=seal.side;if(press)w.cast=cast}
+    for(const c of moves){const w=warn(s,e,c.shape,c.pattern,seal??c,seal?MIRROR.seal:c.radius,c.length,c.wind,c.damage,c.angle,c.inner);if(s.cartOrder==='active'&&c.pattern==='swoop')w.cartTarget=p===s.cart?'cart':'hunter';if(seal)w.sealSide=seal.side;if(press)w.cast=cast
+      if(c.pattern==='wingbeat' && s.mode==='nightmare' && s.stage===1 && s.route==='nest' && s.wave===3 && e.hp<e.maxHp*.52) callRoostGuard(s,w,c.wind)
+    }
     e.cooldown=(e.kind==='matron'||e.kind==='orrery')?(e.hp/e.maxHp<.52?1.86:2.52):e.kind==='skate'?2.1:2.7;e.turn++;return
   }
   if(e.kind==='hound') { if(d>4.5)return;warn(s,e,'lane','charge',e,.62,Math.min(d+1.25,5.6),.57,13);e.cooldown=1.6 }
