@@ -19,7 +19,7 @@ import { mirrorShape, mirrorBudget, paintPost, paintBreak, type MirrorShape, typ
 import { plumeBudget, plumeShape, plumeMaterial, paintPlumeAnchor, paintPlumeShoulder, paintPlumeCue, type PlumeShape, type PlumeBrush } from './plumeArt'
 import { kilnBudget, kilnShape, kilnMaterial, paintKiln, paintKilnCue, type KilnBrush, type KilnShape } from './kilnArt'
 import type { SpoilId } from './spoils'
-import { isLord, type RouteId } from './routes'
+import { isLord, roostRefuge, type RouteId } from './routes'
 import type { Effect, Foe, State, V } from './types'
 
 const clamp=(v:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
@@ -93,6 +93,22 @@ export class WorldView {
   private ray=new T.Raycaster();private point=new T.Vector2();private batches:Batch[]=[];private materials:T.Material[]=[];private actors:Record<Model,Batch[]>
   private shapes:Record<'arrow'|'curse'|'ember'|'heart'|'spark',Batch>;private shadows:Batch;private glows:Batch;private signals:Batch;private bars:Batch;private digits:Batch;private glyphs:T.CanvasTexture;private preference=window.matchMedia('(prefers-reduced-motion: reduce)'); private get motion(){return !this.preference.matches}
   private field:Record<FieldShape,Batch>; private danger:Batch; private contacts=new Map<number,Effect>(); private aimCamera=new T.OrthographicCamera()
+  private roostMarker?:Batch
+  private markRoostOpening(x:number,z:number) {
+    if (!this.roostMarker) {
+      const material=decals(`vec2 p=abs(coord*2.-1.);float d=p.x+p.y;float aa=fwidth(d);
+        float alpha=1.-smoothstep(.93-aa,.93+aa,d);
+        vec3 color=mix(vec3(.015,.07,.075),ink,1.-smoothstep(.69-aa,.69+aa,d));
+        color=mix(color,vec3(.96,1.,.91),1.-smoothstep(.26-aa,.26+aa,d));
+        gl_FragColor=vec4(color,alpha);`)
+      // The inner ring is small enough for the matron's wings to cover this waypoint.
+      material.depthTest=false
+      this.roostMarker=new Batch(this.scene,groundQuad(),material,1,7)
+      this.batches.push(this.roostMarker)
+      this.materials.push(material)
+    }
+    this.roostMarker.put(frame(x,.08,z,.78,1,.78),jade)
+  }
   private mooringMeshes?: [Batch,Batch]
   private drawMoorings(posts: NonNullable<State['moorings']>) {
     if (!this.mooringMeshes) {
@@ -242,13 +258,17 @@ export class WorldView {
   }
   private enemy(s:State,dt:number){const t=this.time;this.tick++
     const frostLine = openFrostLine(s)
+    const pouncing=s.warnings.find(w=>w.flankSide!==undefined)?.owner
     for(const e of s.enemies){if(e.hp<=0)continue;let m=this.walkers.get(e.id);if(!m){m={x:e.x,z:e.z,speed:0,tick:0};this.walkers.set(e.id,m)}if(dt>0)m.speed+=(clamp(Math.hypot(m.x-e.x,m.z-e.z)/dt/2.6)-m.speed)*(1-Math.exp(-14*dt));m.x=e.x;m.z=e.z;m.tick=this.tick
       const contact=this.contacts.get(e.id),customHit=contact?.contact?.plume||contact?.contact?.kiln
       const k=e.kind,body=this.actors[k],wind=e.wind>0,stun=e.stun>0,hit=customHit?0:clamp(e.flash/.12)*(k==='raven'||k==='matron'||k==='orrery'?(this.motion?.24:.10):1),gait=Math.sin(t*(k==='hound'?13:k==='stag'?6:7)+e.id*1.7)*m.speed,phase=t*2.8+e.id*4.3
+      const braced=e.id===pouncing
       const offAxis=k==='orrery'&&s.mirror?.lord===e.id&&s.mirror.until>s.elapsed
       const hover=k==='raven'&&s.raven?.phase==='fly'?.31:k==='moth'?.17+(this.motion?.085*Math.sin(phase*1.4):0):k==='hex'?.12+.094*Math.sin(phase):0, lean=wind?(k==='stag'?.25:k==='hound'?.20:k==='brute'?-.14:-.07):0
       const magnitude=contact?.contact?.tone==='heavy'?.29:.115,kick=this.motion&&!customHit&&contact?(1-clamp(contact.age/.16))**2*magnitude*(k==='stag'?.48:1):0,angle=contact?.contact?.angle??0
-      pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02);pose.updateMatrix()
+      pose.position.set(e.x+Math.sin(angle)*kick,.014+hover+Math.abs(gait)*(k==='hound'?.087:.045)+kick*.16,e.z+Math.cos(angle)*kick);pose.rotation.set(lean-hit*.12,e.angle,gait*.035+(stun?Math.sin(phase*3)*.024:0),'YXZ');pose.scale.setScalar(k==='stag'?1.14:1.02)
+      if (braced) pose.scale.set(1.16,.73,1.14)
+      pose.updateMatrix()
       this.part(body[0],hit);const py=k==='hex'?1.1:k==='stag'?1.03:.54
       for(let i=1;i<=2;i++){const d=i===1?1:-1;if(k==='raven'){
         if (s.moorings) this.drawMoorings(s.moorings)
@@ -261,7 +281,7 @@ export class WorldView {
         const oneFoot=s.raven?.phase==='wind' && s.raven.second
         this.part(body[3],hit,-.33,.76,0,flight?.78:0)
         this.part(body[4],hit,.33,.76,0,flight?.78:oneFoot?1.12:0,0,0,0,oneFoot?.18:0)
-      }else if(k==='orrery')this.part(body[3],hit,0,1.73,0,offAxis?.58:0,offAxis?.24:this.motion?phase*.65:0,offAxis?-.52:0,0,offAxis?-.48:wind?.27:0);else if(k==='matron'||k==='skate'||k==='cantor')this.part(body[3],hit,0,k==='matron'?1.45:1.05,0,wind?-.21:0);else if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,Math.sin(phase)*.07,Math.sin(phase*2)*.22)
+      }else if(k==='orrery')this.part(body[3],hit,0,1.73,0,offAxis?.58:0,offAxis?.24:this.motion?phase*.65:0,offAxis?-.52:0,0,offAxis?-.48:wind?.27:0);else if(k==='matron'||k==='skate'||k==='cantor')this.part(body[3],hit,0,k==='matron'?1.45:1.05,0,wind?-.21:0);else if(k==='moth')this.part(body[3],hit,0,.88,-.15,this.motion?.16*Math.sin(phase*2):0);else if(k==='weaver')this.part(body[3],hit,0,1.94,.29,0,0,0,this.motion?.29*Math.sin(phase*(wind?3:1)):0);else if(k==='hound')this.part(body[3],hit,0,.55,-.43,braced?.58:Math.sin(phase)*.07,braced?0:Math.sin(phase*2)*.22)
       else if(k==='hex')this.part(body[3],hit,0,1.57,-.17,0,Math.sin(phase*.46)*.4,Math.sin(phase*.55)*.26)
       else if(k==='brute')this.part(body[3],hit,0,1.6,0,wind?-.77:Math.sin(phase)*.058,0,gait*.04)
       else this.part(body[3],hit,0,1.7,.62,Math.sin(phase)*.05)
@@ -271,6 +291,16 @@ export class WorldView {
       this.shadow(e.x+.04,e.z+.055,e.radius*2.48,e.radius*(k==='hound'||k==='stag'?3.05:2.45),e.angle,k==='hex'?.42:.65)
       if(k==='hex')this.glow(e.x,1.54+hover,e.z,.88,'#ef9dfb',.32+(wind?.24:0));if(wind&&k!=='hex')this.glow(e.x,.77,e.z,1.65,rose,.17+.12*Math.sin(t*16)**2)
       const w=isLord(k)?1.84:k==='brute'?1.26:.96,h=.085,ratio=clamp(e.hp/Math.max(1,e.maxHp)),y=tall[k]*(k==='stag'?1.14:1.02)+hover+.13
+      if (s.escort?.phase==='casting' && s.escort.caster===e.id) {
+        for (const side of [-1,1]) {
+          this.field.shard.put(frame(e.x+side*.32,y+.43,e.z,.09,.26,.09,0,0,side*.55),'#9ee9dd')
+        }
+      }
+      if (s.link?.mark?.target===e.id) {
+        const x=e.x+w*.5+.28
+        this.field.shard.put(frame(x,y+.1,e.z,.22,.33,.22),'#916928')
+        this.field.shard.put(frame(x,y+.12,e.z+.1,.16,.22,.16),'#fff0ac')
+      }
       if (frostLine?.tripped.has(e.id)) {
         const x = e.x - w*.5 - .46
         this.shuttleBrush.stamp('knot',x,y+.11,e.z,1.06,.82,1.06,0,.84,0,'#8572db',1)
@@ -359,6 +389,8 @@ export class WorldView {
       if(old?.age===f.age&&!!old.contact?.kiln!==!!f.contact.kiln){if(!f.contact.kiln)this.contacts.set(f.contact.target,f);continue}
       if(!old||old.age>f.age||f.contact.tone==='heavy')this.contacts.set(f.contact.target,f)
     }
+    const refuge=roostRefuge(s.warnings)
+    if (refuge) this.markRoostOpening(refuge.opening.x,refuge.opening.z)
     for(const w of s.warnings){const progress=1-clamp(w.time/Math.max(.001,w.total)),color=w.dodged?jade:w.pattern==='volley'?'#f078b8':'#ff775c',a=Math.atan2(w.dx,w.dz)
       paintForkTell(this.forkBrush,w,this.motion)
       if(w.shape==='ring')this.danger.put(frame(w.x,.077,w.z,2*w.radius,1,2*w.radius),color,6,progress,(w.inner??0)/w.radius)

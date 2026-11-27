@@ -18,7 +18,7 @@ describe('战场互动 / real fixed-step encounters',()=>{
   })
   test('no charge while in menus or between waves; no lamp in the court; recovery never exceeds max HP',()=>{
     const s=createRun();let b=s.beacon!;Object.assign(s.player,{x:b.x,z:b.z});s.phase='reward';ticks(s,140);expect(b.progress).toBe(0);s.phase='fight';s.enemies=[];s.between=5;ticks(s,120);expect(b.progress).toBe(0)
-    reward(s);b=s.beacon!;expect(b.x).toBeGreaterThan(0);for(const e of s.enemies)e.stun=100;Object.assign(s.player,{hp:98,x:b.x,z:b.z});ticks(s,120);expect(s.player.hp).toBe(100);expect(s.mastery.beacons).toBe(1);reward(s);expect(s.surge).toBe(0);expect(s.beacon).toBeNull();expect(s.mastery.beacons).toBe(1)
+    reward(s);b=s.beacon!;expect(b.x).toBeGreaterThan(0);for(const e of s.enemies)e.stun=100;Object.assign(s.player,{hp:s.player.maxHp-2,x:b.x,z:b.z});ticks(s,120);expect(s.player.hp).toBe(s.player.maxHp);expect(s.mastery.beacons).toBe(1);reward(s);expect(s.surge).toBe(0);expect(s.beacon).toBeNull();expect(s.mastery.beacons).toBe(1)
   })
   test('one shield brute in shrine opener: front chips and stops penetration; flank bypasses and primes fire',()=>{
     const s0=createRun();expect(s0.enemies.some(e=>e.elite)).toBe(false);reward(s0);expect(s0.enemies.filter(e=>e.elite).map(e=>e.kind)).toEqual(['brute']);const {s,e}=duel()

@@ -1,4 +1,5 @@
 import type { AntlerState } from './antler'
+import { novaStats } from './relicGrowth'
 import { LIMIT, type Effect, type Entity, type Shot, type State, type V } from './types'
 
 export type SpoilId = 'plume' | 'shell' | 'lens' | 'facetguard' | 'antler' | 'whistle' | 'tidehook'
@@ -98,7 +99,7 @@ export function spoilNova(s: Battle, hit: Hit) {
   if (s.phase !== 'fight') return
   const k = s.kit, p = s.player, id = k.active
   if (id === null || id === 'lens' || id === 'antler' || id === 'whistle' || id === 'tidehook') return
-  const base = s.relics.includes('sun') ? 6.4 : 4.6
+  const base = novaStats(s.relics).radius
   if (id === 'shell') {
     if (!k.ready && s.enemies.some(e => e.hp > 0 && distance(p, e) < base + e.radius)) {
       k.ready = SPOIL_RULES.shell.life; cue(s, id, p, 1.1)

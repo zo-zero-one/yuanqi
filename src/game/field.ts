@@ -15,7 +15,7 @@ export function updateBeacon(s:State,dt:number,signal:Signal) {
 export function turnGuard(e:Entity,s:State,dt:number) {
   if(!e.elite)return
   if(e.guard>0){e.guard=Math.max(0,e.guard-dt);return}
-  if(e.wind>0||e.stun>0)return
+  if(e.wind>0||e.stun>0||(s.escort?.phase==='casting' && s.escort.guard===e.id))return
   const to=Math.atan2(s.player.x-e.x,s.player.z-e.z),delta=Math.atan2(Math.sin(to-e.guardAngle),Math.cos(to-e.guardAngle)),max=FIELD.guardRate*dt
   e.guardAngle+=Math.max(-max,Math.min(max,delta))
 }

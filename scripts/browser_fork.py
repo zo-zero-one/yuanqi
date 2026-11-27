@@ -1,8 +1,9 @@
 """Exercise real frontier expeditions with keyboard inputs; never change game state or storage."""
 import argparse
 import json
+import re
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from browser_smoke import load
 from browser_win import DRIVER
 from browser_shuttle import RNG
@@ -25,6 +26,7 @@ def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=
     try: page.locator('[data-screen="fight"]').wait_for(timeout=15000)
     except Exception as exc: raise AssertionError((route,page.url,errors,page.evaluate('({visibility:document.visibilityState,body:document.body?.innerText?.slice(0,500)})'))) from exc
     page.evaluate(PILOT)
+    forecast_hp=None
     claims=0; seen=set(); photographed=set(); clips=set(); ticks=0
     def photo(key):
         if shots and key not in photographed:
@@ -38,6 +40,10 @@ def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=
                 opts=page.locator('[data-fork]'); assert opts.count()==3 and page.locator('[data-fork=classic]').get_attribute('aria-pressed')=='true'
                 if route!='classic':
                     opt=page.locator(f'[data-fork={route}]'); action(opt); assert opt.get_attribute('aria-pressed')=='true'; assert AREAS[route] in page.locator('.ew-lede').inner_text()
+                    preview=page.get_by_role('list',name='路线敌方强度').get_by_role('listitem')
+                    expect(preview).to_have_count(2)
+                    expect(preview.first).to_contain_text(BOSSES[route])
+                    forecast_hp=re.search(r'(\d+) 生命', preview.first.inner_text()).group(1)
                     page.keyboard.press('Escape'); page.keyboard.press('Escape'); assert opt.get_attribute('aria-pressed')=='true'
                 photo('departure'); preferred=cards.filter(has_text='双生箭羽').or_(cards.filter(has_text='贯星弩芯')).or_(cards.filter(has_text='燧火机簧'))
             else:
@@ -59,7 +65,9 @@ def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=
         if route!='classic' and title==AREAS[route]:
             boss=page.get_by_role('meter',name=BOSSES[route]+'生命'); tell=page.locator('.ew-objective strong').get_attribute('data-tell')
             if boss.count():
-                seen.add(BOSSES[route]);
+                if BOSSES[route] not in seen:
+                    expect(boss).to_have_attribute('aria-valuemax',forecast_hp)
+                seen.add(BOSSES[route])
                 if mobile:
                     lower=page.locator('.ew-objective').bounding_box(); upper=page.locator('.ew-boss').bounding_box(); assert lower['y']+lower['height']<upper['y'],(route,lower,upper)
                 if tell in ('husks','wingbeat','geode','press'):
@@ -105,6 +113,12 @@ def trip(page, errors, route, shots, mobile=False, frames=None, stay_on_victory=
 def run(routes,shots,mobile,frames=None):
     with sync_playwright() as p:
         b=p.chromium.launch(args=['--enable-unsafe-swiftshader']);ctx=b.new_context(viewport={'width':390 if mobile else 1040,'height':844 if mobile else 680}, is_mobile=mobile,has_touch=mobile,locale='zh-CN');ctx.add_init_script(f'({RNG})(123456789)'); errors=[]; page=load(ctx,errors)
+        page.get_by_role('button',name='猎人修习').click()
+        table=page.get_by_role('table',name='标准敌方强度')
+        for name,stats in [('琥珀巢母',['638','羽潮','26']),('棘羽掠翅',['75','俯冲','15']),
+                           ('碎曜仪主',['737','双轨单侧','30']),('执镜侍',['97','落晶','18'])]:
+            expect(table.get_by_role('row').filter(has=page.get_by_role('rowheader',name=name)).get_by_role('cell')).to_have_text(stats)
+        page.get_by_role('button',name='关闭',exact=True).click()
         for route in routes: print('PASS',trip(page,errors,route,shots,mobile,frames),flush=True)
         ctx.close();b.close()
 

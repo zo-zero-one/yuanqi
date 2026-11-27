@@ -1,6 +1,6 @@
 import { ARMAMENTS } from './arsenal'
 import { KILN } from './kiln'
-import type { BowSkill, ElementId, FrameId, Technique, WheelSkill } from './types'
+import type { BowSkill, ElementId, FrameId, Shot, Technique, WheelSkill } from './types'
 
 export const FORMS = {
   bow: {name:'猎弩', skill:'星雨钉阵', skillHint:'在最近敌人脚下钉下星标，延迟落下两阵星雨。', cd:4.8},
@@ -21,5 +21,11 @@ export const PLUME={life:2.5,travel:3,radius:4.5,halfAngle:50*Math.PI/180,damage
 const wheels:Record<ElementId,string>={cinder:'焰纹月轮',rime:'霜棱月轮',arc:'鸣雷月轮'}
 export const weaponName=(frame:FrameId,element:ElementId)=>frame==='wheel'?wheels[element]:ARMAMENTS[element].name
 export const asFrame=(raw:unknown):FrameId=>raw==='wheel'?'wheel':'bow'
-export const FORM_RULES={charge:.85,window:.78,starRadius:2.8,recallRadius:3.4,reverseRadius:4.2,wheelRange:9,returnScale:.45} as const
+export function primaryRadius(frame:FrameId,counter:boolean,flourish?:Shot['flourish'],antler=false) {
+  return (frame==='wheel'?.31:counter?.33:.14)+(antler?.1:0)+(flourish?.1:0)
+}
+export function isReleasedPrimary(shot:Shot) {
+  return shot.primary && shot.flourish==='release' && shot.wheel!=='back'
+}
+export const FORM_RULES={wheelDamage:.86,starDamage:26,recallDamage:36,charge:.85,window:.78,starRadius:2.8,recallRadius:3.4,reverseRadius:4.2,wheelRange:9,returnScale:.45} as const
 export const newTechnique=():Technique=>({held:0,beat:0,window:0,buffer:0,skillCd:0,stars:[]})

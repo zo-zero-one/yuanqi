@@ -1,5 +1,6 @@
 import { Check, Compass } from 'lucide-react'
-import { FORKS, type RouteId } from './routes'
+import { enemyHealth, enemyHit } from './enemyStats'
+import { FORKS, routeOpponents, type RouteId } from './routes'
 import { SPOILS, TROPHIES, type SpoilId } from './spoils'
 import { huntingStep, itemArt, itemName, pairingHint, targetRoutes, type HuntTarget } from './huntTarget'
 import type { CharmId } from './charmVault'
@@ -13,13 +14,15 @@ export function nextPrize(route:RouteId, owned:readonly SpoilId[]) {
   return id ? `下件 · ${SPOILS[id].name}` : '已集齐 · 额外 3 余烬'
 }
 type Props = {
-  selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
+  nightmare:boolean; selected: RouteId; owned: readonly SpoilId[]; onPick: (r: RouteId) => void
   contract: boolean; onToggle: () => void
   target: HuntTarget; charm: CharmId | null; trophy: SpoilId | null
 }
-export function ForkDossier({selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
+export function ForkDossier({nightmare, selected, owned, onPick, contract, onToggle, target, charm, trophy}: Props) {
   const spec = FORKS[selected], markedRoutes = target ? targetRoutes(target) : []
   const commission = selected==='classic' ? '转棱截阵' : selected==='nest' ? '护送萤车' : '碎镜围猎'
+  const mode=nightmare?'nightmare':'hunt'
+  const nestHint=selected==='nest' && nightmare ? '巢母半血后振翅时，掠翅会封内圈一侧。走向青色落脚点，或用震荡打断。提前击倒掠翅也能拆散合击。' : spec.line
   return <section className="ew-fork-dossier" aria-label="第二地区路线">
     <header><Compass size={16}/><b>选择去向</b><small>领取下方遗物后出发</small></header>
     <div className="ew-fork-options" role="group" aria-label="选择第二地区">
@@ -34,7 +37,12 @@ export function ForkDossier({selected, owned, onPick, contract, onToggle, target
       <img src={itemArt(target)} width="48" height="48" alt=""/>
       <div><strong>{itemName(target)}</strong><span>{huntingStep(target, owned)}</span><p>{pairingHint(target, charm, trophy)}</p></div>
     </aside>}
-    <p aria-live="polite"><b>{spec.boss}</b> · {selected==='classic'?'绕侧击破盾誓，前往第三地区。':spec.line}</p>
+    <div className="ew-fork-opponents" aria-live="polite">
+      <ul aria-label="路线敌方强度">{routeOpponents[selected].map(({kind,name,move,damage,elite})=>
+        <li key={kind}><b>{name}</b> {enemyHealth(kind,1,mode,elite)} 生命 · {move} {enemyHit(damage,mode)} 伤害</li>
+      )}</ul>
+      <p>{selected==='classic'?(nightmare?'首波盾卫护阵。先手狼压低身子，首扑能打断蓄力。可从另一翼绕盾，满蓄打断织星司。':'绕侧击破盾誓，前往第三地区。'):nestHint}</p>
+    </div>
     <button type="button" className="ew-mirror-contract" data-contract={selected} aria-label={'接受'+commission} aria-pressed={contract} onClick={onToggle}>
       <span aria-hidden="true">{contract?'◆':'◇'}</span><span><strong>{commission}</strong><small>{selected==='classic'?'第二波 · 横轨截双狼或斜轨断咏，可择折星扣':selected==='nest'?'第二波 · 清场前护送萤卵':'领主战改变，掉落不变'}</small></span><b>{contract?'已接受 · 可撤回':'接受委托'}</b>
     </button>
