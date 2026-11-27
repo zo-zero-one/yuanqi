@@ -96,8 +96,14 @@ function wave(s:State) {
     const caster=spawn(s,'weaver',0,-6.65)
     caster.cooldown=1.25
     s.escort={guard:guard.id,caster:caster.id,phase:'forming'}
-    spawn(s,'hound',-8.4,-6.5)
-    spawn(s,'hound',8.4,-6.5)
+    const side=bias<Math.PI?-1:1
+    const lead=spawn(s,'hound',side*3,-5.4)
+    const reserve=spawn(s,'hound',-side*8.4,-6.5)
+    lead.angle=0
+    const pounce=warn(s,lead,'lane','charge',lead,.70,7.25,2.32,13,lead.angle)
+    pounce.flankSide=side
+    lead.cooldown=pounce.total+1.6
+    reserve.prowlAt=s.elapsed+pounce.total+.3
     spawn(s,'hex',6.8,-9)
     s.between=-1
     return
@@ -203,11 +209,16 @@ function nova(s:State) {
   s.shots=s.shots.filter(k=>!k.hostile||dist(p,k)>r)
 }
 function perfect(s:State) { if(s.stagger>0)return; s.stagger=.45;s.perfects++;leaveDecoy(s);spoilPerfect(s);if(has(s,'mirrorstep'))s.technique.skillCd=0;plantBell(s);gainFocus(s,20);s.player.novaCd=0;s.player.riposte=3;s.player.cd=0;effect(s,'perfect',s.player,2.4,undefined,.75) }
-function hurtPlayer(s:State,amount:number) {
+function hurtPlayer(s:State,amount:number,breakDraw=false) {
   const p=s.player;if(p.dash>0){perfect(s);return}if(p.invul>0)return
   if(s.honeyWard){amount=Math.max(1,amount-10);s.honeyWard=false}
   abandonHook(s)
-  const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0;effect(s,'hurt',p,1.3,damage,.48)
+  const damage=Math.round(spoilHurt(s,amount)*(s.mode==='nightmare'?1.45:1));p.hp=Math.max(0,p.hp-damage);p.invul=.62;s.combo=0;s.comboTime=0
+  const hit=effect(s,'hurt',p,1.3,damage,.48)
+  if (breakDraw && damage>0 && p.hp>0 && s.technique.held>0) {
+    s.technique.held=0
+    hit.brokeDraw=true
+  }
   if(p.hp===0){s.phase='lost';delete s.escort;delete s.raven;delete s.cart;delete s.cartOrder;clearMirrors(s);clearSpoilTemps(s);s.terrainTone=0;clearThread(s);s.bell.seed=null;s.bell.origin=null;s.art.cast=null;s.technique=newTechnique()}
 }
 export function inside(w:Warning,p:V,pad=0) {
@@ -262,6 +273,10 @@ function act(s:State,e:Entity,d:number,p:V) {
 function driveEnemies(s:State,dt:number,previous:V) {
   for(const e of s.enemies) {
     if(e.hp<=0)continue;turnGuard(e,s,dt);e.chill=Math.max(0,e.chill-dt);e.flash=Math.max(0,e.flash-dt);e.stun=Math.max(0,e.stun-dt);e.wind=Math.max(0,e.wind-dt);e.cooldown=Math.max(0,e.cooldown-dt)
+    if (e.prowlAt!==undefined) {
+      if (s.elapsed<e.prowlAt && s.kit.decoy?.target!==e.id) continue
+      delete e.prowlAt
+    }
     if(e.stun>0||e.wind>0)continue
     if (e.kind==='raven') {
       moveRaven(s,e,previous,dt,()=>hurtPlayer(s,22),angle=>{
@@ -298,7 +313,7 @@ function resolveWarnings(s:State,dt:number) {
       const a=Math.atan2(w.dx,w.dz),stag=e.kind==='stag',count=stag?(e.hp<e.maxHp*.52?9:5):1
       for(let i=0;i<count;i++) shoot(s,e,a+(i-(count-1)/2)*(stag?.205:0),stag?6.7:6.1,w.damage,true)
     }else{
-      if(inside(w,s.player,.25))hurtPlayer(s,w.damage)
+      if(inside(w,s.player,.25))hurtPlayer(s,w.damage,w.flankSide!==undefined)
       else if (w.hookLock) clearLane(s,w.hookLock,w,{x:w.x+w.dx*w.length,z:w.z+w.dz*w.length},w.radius,e.id)
       if(w.pattern==='swoop'||w.pattern==='facet'||w.pattern==='husks'||w.pattern==='wingbeat'||w.pattern==='geode'||w.pattern==='press'){
         const f=effect(s,'blast',w,w.radius,undefined,.72);f.forkCue=w.pattern;f.angle=Math.atan2(w.dx,w.dz);f.reach=w.length;f.inner=w.inner

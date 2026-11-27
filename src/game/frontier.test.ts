@@ -8,7 +8,7 @@ const dt=1/60
 function tick(s:State,n:number){for(let i=0;i<n;i++)step(s,blankInput(),dt)}
 function duel(kind:'moth'|'weaver',mode:Mode='hunt'){
   const s=createRun(mode,55);if(kind==='weaver'){s.phase='reward';s.choices=['thread'];chooseRelic(s,'thread')}
-  const e=s.enemies.find(e=>e.kind===kind)!;s.enemies=[e];Object.assign(e,{x:0,z:0,stun:0,cooldown:0});Object.assign(s.player,{x:0,z:4,invul:0});tick(s,1)
+  const e=s.enemies.find(e=>e.kind===kind)!;s.enemies=[e];s.warnings=[];Object.assign(e,{x:0,z:0,stun:0,cooldown:0});Object.assign(s.player,{x:0,z:4,invul:0});tick(s,1)
   return {s,e,w:s.warnings[0]}
 }
 test('the pollen ring has two safe sides and hits only once in the band',()=>{

@@ -8,8 +8,8 @@ const dt=1/60
 function ticks(s:State,n:number,input:Partial<Input>={}) {
   for (let i=0;i<n;i++) step(s,{...blankInput(),...input},dt)
 }
-function shrine(frame:FrameId='bow',mode:Mode='nightmare',route:RouteId='classic') {
-  const s=createRun(mode,21,'cinder',frame)
+function shrine(frame:FrameId='bow',mode:Mode='nightmare',route:RouteId='classic',seed=21) {
+  const s=createRun(mode,seed,'cinder',frame)
   s.phase='reward';s.choices=['flint']
   chooseRelic(s,'flint',{route,style:'drawFirst'})
   return s
@@ -51,8 +51,9 @@ for (const frame of ['bow','wheel'] as const) {
   test(frame+' full releases hit the physical shield from the front and interrupt from the flank',()=>{
     for (const flank of [false,true]) {
       const s=shrine(frame),[guard,caster]=s.enemies
+      const lane=s.warnings.find(w=>w.flankSide)!
       ticks(s,80,{fire:true})
-      ticks(s,50,{fire:true,mx:flank?1:0,mz:flank?-1:0})
+      ticks(s,50,{fire:true,mx:flank?-lane.flankSide!:0,mz:flank?-1:0})
       ticks(s,1,{released:true});ticks(s,30)
       expect(s.escort?.phase).toBe(flank?'cut':'casting')
       expect(s.warnings.some(w=>w.owner===caster.id)).toBe(!flank)
@@ -112,16 +113,18 @@ test('the first real caster death grants the shuttle, and a loss or a fresh hunt
 
 test('same fire bow and flintspring, first 3.6 seconds: first casualty, first cross and actual health spent',()=>{
   for (const plan of ['front','flank','break']) {
-    const s=shrine(),caster=s.enemies[1]
+    const s=shrine(),[guard,caster]=s.enemies
+    const openSide=-s.warnings.find(w=>w.flankSide)!.flankSide!
     let first:string|undefined,damage=0
     for(let n=0;n<216;n++) {
       const input={...blankInput(),fire:true}
       if (plan==='flank' && n>=78) {
-        input.mx=1;input.mz=-1
+        input.mx=openSide;input.mz=-1
         if (n===130) {input.fire=false;input.released=true}
         if (n>130) input.aim=caster
       }
       if (plan==='break') {
+        if (guard.hp>0) input.aim=guard
         if(n<19) input.mz=-1
         input.nova=n===80
         if(n>=182 && n<202){input.mx=1;input.mz=1;input.dash=n===182}
@@ -132,7 +135,7 @@ test('same fire bow and flintspring, first 3.6 seconds: first casualty, first cr
       first??=live.find(e=>e.hp===0)?.kind
     }
     expect([first,s.escort?.phase,damage]).toEqual(plan==='front'?['hound','released',25]:
-      plan==='flank'?['weaver','cut',19]:['brute','released',19])
+      plan==='flank'?['weaver','cut',19]:['brute','released',0])
   }
 })
 
@@ -171,4 +174,75 @@ test('killing the shield before the ritual restores a solo cast, and a late heav
   ticks(late,1)
   expect(late.player.hp).toBe(75);expect(target.hp).toBe(target.maxHp-9)
   expect(late.escort?.phase).toBe('released')
+})
+
+test('both seeded openings show a fixed lane before the cross and release the second wolf after the pounce',()=>{
+  for(const [seed,side] of [[1,-1],[21,1]]) {
+    const s=shrine('bow','nightmare','classic',seed)
+    const lane=s.warnings.find(w=>w.flankSide)!
+    const lead=s.enemies.find(e=>e.id===lane.owner)!
+    const reserve=s.enemies.find(e=>e.kind==='hound' && e!==lead)!
+    expect([lane.flankSide,Math.sign(lead.x),Math.sign(reserve.x)]).toEqual([side,side,-side])
+    expect(s.warnings.map(w=>w.pattern)).toEqual(['charge'])
+    const origin={x:lane.x,z:lane.z},post={x:reserve.x,z:reserve.z}
+    const landing={x:origin.x+lane.dx*lane.length,z:origin.z+lane.dz*lane.length}
+    ticks(s,82,{mx:-side})
+    expect(lane).toMatchObject(origin)
+    expect(s.escort?.phase).toBe('casting')
+    expect(inside(lane,landing)).toBe(true)
+    ticks(s,37)
+    expect(lead).toMatchObject(landing)
+    expect(reserve).toMatchObject(post)
+    expect(s.warnings.some(w=>w.flankSide)).toBe(false)
+    ticks(s,30)
+    expect(reserve.prowlAt).toBeUndefined()
+    expect(Math.hypot(reserve.x-post.x,reserve.z-post.z)).toBeGreaterThan(.1)
+  }
+})
+
+test('same diagonal on mirrored openings: real pounce damage breaks a held release and changes the cast outcome',()=>{
+  for (const frame of ['bow','wheel'] as const) for (const [seed,leadSide] of [[1,-1],[21,1]]) {
+    for (const runSide of [-1,1]) {
+      const s=shrine(frame,'nightmare','classic',seed),hunter=s.player
+      ticks(s,78,{fire:true})
+      ticks(s,52,{mx:runSide,mz:-1,fire:true})
+      const impact=s.fx.find(f=>f.brokeDraw)
+      const contested=runSide===leadSide
+      expect(!!impact).toBe(contested)
+      if (impact) {
+        expect(impact.x).toBeCloseTo(runSide*2.73,1)
+        expect(impact.z).toBeCloseTo(-.73,1)
+        expect(impact.value).toBe(19)
+      }
+      ticks(s,1,{released:true});ticks(s,67)
+      expect(s.escort?.phase).toBe(contested?'released':'cut')
+      expect(hunter.hp).toBe(contested?81:100)
+    }
+  }
+})
+
+test('a pulse cancels the real windup and a surviving lead wolf only uses ordinary charges afterwards',()=>{
+  const s=shrine(),lane=s.warnings.find(w=>w.flankSide)!,lead=s.enemies.find(e=>e.id===lane.owner)!
+  s.player.x=lane.x;s.player.z=lane.z+2
+  ticks(s,1,{nova:true})
+  expect(s.warnings.some(w=>w.owner===lead.id)).toBe(false)
+  expect(lead.hp).toBeGreaterThan(0)
+  ticks(s,120)
+  expect(lead.z).toBeLessThan(lane.z+lane.length-1)
+  lead.cooldown=0;ticks(s,1)
+  const next=s.warnings.find(w=>w.owner===lead.id)!
+  expect(next.pattern).toBe('charge');expect(next.flankSide).toBeUndefined()
+})
+
+test('invulnerability prevents draw loss; holding through an actual hit can rebuild the charge in time to cut',()=>{
+  for(const immune of [false,true]) {
+    const s=shrine()
+    ticks(s,78,{fire:true});ticks(s,37,{mx:1,mz:-1,fire:true})
+    if(immune)s.player.invul=.35
+    ticks(s,15,{mx:1,mz:-1,fire:true})
+    expect(s.fx.some(f=>f.brokeDraw)).toBe(!immune)
+    if(!immune)ticks(s,43,{fire:true})
+    ticks(s,1,{released:true});ticks(s,22)
+    expect(s.escort?.phase).toBe('cut')
+  }
 })
