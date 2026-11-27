@@ -12,6 +12,8 @@
 
 **本局等级。** 每趟从 1 级出发。清完雾松和第二区后，在择物页看到下一等级的生命、普通直击和武技各段伤害。领取遗物进入下一区时生效。零阶猎人到终战已有 130 最大生命，火弩普通主箭由 21 成长到 25.2，星雨每段由 26 成长到 31.2。[完整曲线与遗物叠加](docs/modules/hunter-training.md#本局等级)
 
+**终战前的护符选择。** 巢穴清场后，可拿复鸣换佩棘羽铃，也可拿蜜囊，保留星织梭进终战。密室的续织同样支持领取时换佩星织梭。缺少对应护符时，这一格给本趟未持有的基础遗物。卡面会随试戴更新，换佩结果记入营地收藏。[领地择物规则](docs/modules/territories.md)
+
 **支线领主。** 雾松择物时切换去向，可以先看到当地首领和随从的生命与代表招式伤害。标准难度下，琥珀巢母的羽潮打 26，碎曜仪主的双轨单侧打 30。2 级零阶火弩持续普通射击，分别需要 23 箭和 26 箭击倒首领。[两条路线的强度与配装对照](docs/modules/territories.md#2-级猎人的领地强度)
 
 **敌方成长。** 营地「猎人修习」可查看当前难度下的敌人生命和代表招式伤害。标准雾松的咒灵有 72 血，一发咒灵弹打 13；祭坛咒灵有 88 血，一发打 17。零阶火弩打祭坛咒灵要四箭，在雾松选贯星弩芯可减到三箭。进终战时，零阶猎人有 130 最大生命，满血能承受三次鹿王冲锋或五次渡火鸦掠袭。[敌方强度与普通火弩击杀门槛](docs/modules/encounters.md#区域与精英强度)
@@ -144,6 +146,7 @@ python scripts/browser_hunt_target.py
 python scripts/browser_hunt_target.py --mobile
 python scripts/browser_gear_recap.py
 ```
+- `python3 scripts/browser_finale_choices.py` 从空收藏取得两枚护符，核对终战择物的试戴、键盘与点击领取，以及刷新后再出征的佩戴状态。
 - `python3 scripts/browser_mist_relics.py` 从营地核对三种雾松预兆、跳过遗物及两件遗物的拾取与强化。
 - `python3 scripts/browser_shield_escort.py` 从营地进入梦魇祭坛，验证猎弩正面接招、近身破盾和模拟触屏环刃侧绕。加 `--cases flank blocked` 可单跑左右首扑对照，两局用同一把火弩和贯星弩芯，向右前走相同步数后松手。
 - `python3 scripts/browser_relic_growth.py` 从营地验证六件基础遗物的预览、双武器普通主击和升阶。加 `--cases sun fox fox-touch` 可对照祭坛破盾、断咏和连续闪避；`--cases flint control twin` 对照火弩连射与箭羽远近命中。加 `--shots 目录` 可保存择物卡和战斗画面。
