@@ -47,7 +47,7 @@ test('a resolving enemy cast can be baited onto its local landmark; the player c
     const s=createRun('hunt',71);if(kind==='weaver')next(s);const m=s.landmark!,e=s.enemies.find(e=>e.kind===kind)!;s.enemies=[e]
     Object.assign(e,{x:m.x-3.6,z:m.z,cooldown:0,stun:0,hp:250,maxHp:250});Object.assign(s.player,{x:m.x,z:m.z,invul:0});ticks(s,1)
     expect(m.phase).toBe('ready');expect(s.warnings).toHaveLength(1);Object.assign(s.player,{x:10,z:10});ticks(s,69)
-    expect([m.phase,m.source,s.player.hp]).toEqual(['primed','enemy',100]);ticks(s,40);expect(m.phase).toBe('spent');expect(s.fx.filter(f=>f.frontierCue===m.kind)).toHaveLength(1)
+    expect([m.phase,m.source,s.player.hp]).toEqual(['primed','enemy',s.player.maxHp]);ticks(s,40);expect(m.phase).toBe('spent');expect(s.fx.filter(f=>f.frontierCue===m.kind)).toHaveLength(1)
   }
 })
 test('the quiet center, diagonal gaps and an interrupted cast never spend a ready device',()=>{

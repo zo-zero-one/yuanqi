@@ -172,7 +172,7 @@ test('killing the shield before the ritual restores a solo cast, and a late heav
   late.shots.push({id:++late.serial,x:target.x,z:target.z,vx:1,vz:0,damage:9,radius:.24,
     touched:[],ttl:1,pierce:0,hostile:false,primary:true,flourish:'release'})
   ticks(late,1)
-  expect(late.player.hp).toBe(75);expect(target.hp).toBe(target.maxHp-9)
+  expect(late.player.maxHp-late.player.hp).toBe(25);expect(target.hp).toBe(target.maxHp-9)
   expect(late.escort?.phase).toBe('released')
 })
 
@@ -216,7 +216,7 @@ test('same diagonal on mirrored openings: real pounce damage breaks a held relea
       }
       ticks(s,1,{released:true});ticks(s,67)
       expect(s.escort?.phase).toBe(contested?'released':'cut')
-      expect(hunter.hp).toBe(contested?81:100)
+      expect(hunter.maxHp-hunter.hp).toBe(contested?19:0)
     }
   }
 })

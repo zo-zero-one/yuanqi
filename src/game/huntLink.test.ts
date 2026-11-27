@@ -48,7 +48,7 @@ for(const frame of ['bow','wheel'] as const) {
       expect(s.link?.uses).toBe(1)
       const base=frame==='bow'?32*1.8+52:32*1.8*.86+36
       const wheelReturn=frame==='wheel'?32*1.8*.86*FORM_RULES.returnScale:0
-      expect(e.hp).toBeCloseTo(1000-base-wheelReturn-36)
+      expect(e.hp).toBeCloseTo(1000-(base+wheelReturn)*1.2-36)
     }
   })
 }
@@ -99,10 +99,10 @@ test('repeated hits cannot extend a mark; expiry, death and wave clear discard i
 })
 test('the second impact of a preplaced star rain can finish a mark applied after the first',()=>{
   const {s,e}=trial('drawFirst')
-  q(s);frames(s,16);expect(e.hp).toBe(974)
+  q(s);frames(s,16);expect(e.hp).toBeCloseTo(1000-26*1.1)
   release(s);frames(s,22)
   expect(s.link?.uses).toBe(1)
-  expect(e.hp).toBeCloseTo(1000-52-32*1.8-18)
+  expect(e.hp).toBeCloseTo(1000-(52+32*1.8)*1.1-18)
 })
 
 test('taking the next reward keeps completed links and clears the previous hit feedback',()=>{

@@ -1,8 +1,8 @@
 import { primaryDamage, weaponDamage } from './relicGrowth'
 import { enemyHealth } from './enemyHealth'
-import { FORM_RULES, PLUME, skillFor, weaponName } from './forms'
-import { KILN } from './kiln'
-import { nextTraining, startingHealth, trainedDamage, trainingRank, TRAINING_FOCUS, TRAINING_MARKS, type Focus } from './training'
+import { skillFor, weaponName } from './forms'
+import { directDamage, skillSegments } from './runGrowth'
+import { nextTraining, startingHealth, trainingRank, TRAINING_FOCUS, TRAINING_MARKS, type Focus } from './training'
 import type { BowSkill, ElementId, FrameId, Mode, WheelSkill } from './types'
 
 type Props = { embers:number; focus:Focus; onTrain:(focus:Focus)=>void; frame:FrameId; element:ElementId; bowSkill:BowSkill; wheelSkill:WheelSkill; mode:Mode }
@@ -10,12 +10,10 @@ const format=(n:number)=>Number(n.toFixed(2)).toString()
 
 export function TrainingPanel({embers,focus,onTrain,frame,element,bowSkill,wheelSkill,mode}:Props) {
   const rank=trainingRank(embers), training={rank,focus}
-  const hit=primaryDamage(frame,weaponDamage(element,training,false))
-  const skill=(n:number)=>format(trainedDamage(n,'technique',training))
+  const hit=primaryDamage(frame,weaponDamage(element,training,false,1))
   const technique=skillFor(frame,bowSkill,wheelSkill)
-  let move=skill(FORM_RULES.recallDamage)+' 范围伤害'
-  if (frame==='bow') move=bowSkill==='starRain' ? skill(FORM_RULES.starDamage)+' × 2 段' : skill(PLUME.damage)+' 扇扫'
-  else if (wheelSkill==='moonKiln') move=`炉缘 ${skill(KILN.beatDamage)} × 2，引月 ${skill(KILN.drawDamage)}，合炉 ${skill(KILN.closeDamage)}`
+  const move=skillSegments(frame,bowSkill,wheelSkill).map(({label,base,count})=>
+    `${label} ${format(directDamage(base,'technique',training,1))}${count>1 ? ' × '+count : ''}`).join('，')
   return <section className="ew-training">
     <h2 id="ew-dialog-title">猎人修习</h2>
     <p data-training-rank={rank}>当前 {rank} 阶　·　出征生命 <strong>{startingHealth(rank)}</strong></p>

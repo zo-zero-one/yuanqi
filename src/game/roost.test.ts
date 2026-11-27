@@ -29,9 +29,9 @@ test('the existing guard locks one side at the enraged nightmare wingbeat and la
     expect(lane.total).toBeCloseTo(.952)
     expect(lane.time).toBe(ring.time)
     tick(s,56)
-    expect(s.player.hp).toBe(100)
+    expect(s.player.hp).toBe(s.player.maxHp)
     tick(s)
-    expect(s.player.hp).toBe(81)
+    expect(s.player.maxHp-s.player.hp).toBe(19)
     expect(guard.x).toBeCloseTo(0)
     expect(s.warnings).toHaveLength(0)
   }
@@ -49,7 +49,7 @@ test('walking across the inner ring while firing avoids the locked dive and keep
   expect([lane.x,lane.z,lane.dx,lane.dz,lane.length]).toEqual(original)
   expect(s.player.x).toBeCloseTo(ring.roost!.opening.x,1)
   tick(s,24,{fire:true})
-  expect(s.player.hp).toBe(100)
+  expect(s.player.hp).toBe(s.player.maxHp)
   expect(matron.hp).toBeLessThan(hp)
 })
 
@@ -62,7 +62,7 @@ test('a pulse from the threatened inner flank stops both attacks; a pulse by the
     expect(guard.hp).toBeGreaterThan(0)
     expect(guard.stun).toBeGreaterThan(0)
     tick(s,56)
-    expect(s.player.hp).toBe(inner?100:68)
+    expect(s.player.maxHp-s.player.hp).toBe(inner?0:32)
   }
 })
 
@@ -76,7 +76,7 @@ test('killing the guard before the wingbeat leaves the same inner position safe 
   expect(s.kit.owned).toEqual([])
   tick(s,51,{mx:-1}); tick(s,6)
   expect(s.player.x).toBeCloseTo(1.4,1)
-  expect(s.player.hp).toBe(100)
+  expect(s.player.hp).toBe(s.player.maxHp)
   matron.hp=1; tick(s,20,{fire:true})
   expect(s.kit.owned).toEqual(['plume'])
 })
@@ -104,7 +104,7 @@ test('the guard finishes an already locked dive if the matron alone is interrupt
   tick(s); tick(s,1,{nova:true})
   expect(s.warnings.map(w=>w.pattern)).toEqual(['swoop'])
   tick(s,56)
-  expect(s.player.hp).toBe(81)
+  expect(s.player.maxHp-s.player.hp).toBe(19)
 })
 
 test('the indicated foothold stays on the board and outside both hitboxes near edges, corners and overlapping starts',()=>{

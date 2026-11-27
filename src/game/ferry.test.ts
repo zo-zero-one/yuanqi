@@ -9,7 +9,8 @@ import { addEntry, decodeBook } from './logbook'
 function terminal(unlocked=true) {
   const s=createRun('hunt',341)
   if(unlocked)s.kit.owned.push('antler')
-  s.stage=1; s.phase='reward'; s.choices=['root']
+  s.phase='reward'; s.choices=['thread']; chooseRelic(s,'thread')
+  s.phase='reward'; s.choices=['root']
   chooseRelic(s,'root','classic',false,false,true)
   return s
 }
@@ -19,7 +20,7 @@ test('only a prior stag win opens the ferry at the second relic',()=>{
   const s=terminal()
   expect(s.enemies.map(e=>e.kind)).toEqual(['raven'])
   expect(s.stage).toBe(2);expect(s.route).toBe('classic')
-  expect(s.player.maxHp).toBe(130); expect(s.stageTotal).toBe(1)
+  expect(s.player.maxHp).toBe(160); expect(s.stageTotal).toBe(1)
 })
 test('clipped flight keeps its heading and turns back into the arena near a corner',()=>{
   expect(ravenLanding({x:0,z:-6},{x:0,z:2})).toEqual({x:0,z:4})

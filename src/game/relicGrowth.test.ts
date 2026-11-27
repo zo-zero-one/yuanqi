@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { relicPreview } from './relicGrowth'
+import { levelPreview, relicPreview } from './relicGrowth'
 import { chooseRelic, createRun, step } from './sim'
 import type { Training } from './training'
 import { blankInput, type ElementId, type FrameId } from './types'
@@ -63,23 +63,25 @@ test('evergreen previews both health values after the relic and capped travel he
     const preview=relicPreview(s,'root')
     if (preview?.kind!=='health') throw new Error('Missing health preview')
     const supply=Math.min(18,missing)
-    expect(preview.before).toEqual({hp:130-missing,maxHp:130})
-    expect(preview.after).toEqual({hp:160-missing+supply,maxHp:160})
+    const cap=first ? 130 : 145
+    expect(preview.before).toEqual({hp:cap-missing,maxHp:cap})
+    expect(preview.after).toEqual({hp:cap+45-missing+supply,maxHp:cap+45})
     expect(preview.supply).toBe(supply)
     chooseRelic(s,'root')
     expect(s.player).toMatchObject(preview.after)
   }
 })
 
-test('reading all offers leaves the run intact and taking another relic only heals travel damage',()=>{
+test('reading all offers leaves the run intact and taking another relic adds just the level and travel heal',()=>{
   const s=mistpineReward()
   s.player.hp=59
   const saved=structuredClone(s)
+  levelPreview(s)
   for (const choice of s.choices) relicPreview(s,choice)
   expect(relicPreview(s,'resound')).toBeUndefined()
   expect(s).toEqual(saved)
   chooseRelic(s,'flint')
-  expect(s.player).toMatchObject({hp:77,maxHp:100})
+  expect(s.player).toMatchObject({hp:92,maxHp:115})
 })
 
 test('Foxstep burns at takeoff once, including a wolf at the edge, and never along the dash path',()=>{
@@ -164,6 +166,6 @@ test('one ordinary shot hits the stag with just the primary at range and both si
       expect(hits).toHaveLength(near?3:1)
       expect(stag.maxHp-stag.hp).toBeCloseTo(near?preview.all:preview.all-2*preview.side,9)
       const base={cinder:21,rime:32,arc:14}[element]*(focus==='weapon'?1.1:1)*(threaded?1.25:1)
-      expect(preview.side).toBeCloseTo(base*.55,9)
+      expect(preview.side).toBeCloseTo(base*1.2*.55,9)
     }
 })

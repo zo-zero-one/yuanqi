@@ -35,40 +35,40 @@ function guardFirst({rank,relic,starRain=false,lateSwitch=false,seed=9}:Volley) 
   throw new Error('The guard, phase transition and first wingbeat did not all resolve')
 }
 
-test('a held fire bow needs four hits with springs at either rank; the trained piercing core kills on its third ignition',()=>{
+test('at level two, springs still take four hits on the guard and either core kills on the third ignition',()=>{
   for(const rank of [0,1] as const) {
     const spring=guardFirst({rank,relic:'flint'})
     const core=guardFirst({rank,relic:'thread'})
+    const hit=21*1.1*(rank===1 ? 1.05 : 1)
     expect(spring.guardHealth).toHaveLength(4)
-    expect(spring.guardHealth[2]).toBeCloseTo(rank===0?18:14.85)
-    expect(core.guardHealth[0]).toBeCloseTo(rank===0?72.75:71.4375)
-    expect(core.guardHealth[1]).toBeCloseTo(rank===0?46.5:43.875)
-    expect(core.guardHealth).toHaveLength(rank===0?4:3)
-    expect(core.guardHealth[2]).toBeCloseTo(rank===0?2.25:0)
+    expect(spring.guardHealth[2]).toBeCloseTo(99-3*hit-18)
+    expect(core.guardHealth[0]).toBeCloseTo(99-hit*1.25)
+    expect(core.guardHealth[1]).toBeCloseTo(99-2*hit*1.25)
+    expect(core.guardHealth).toHaveLength(3)
+    expect(core.guardHealth[2]).toBe(0)
     expect(core.phaseAt).toBeGreaterThan(core.lockAt)
     expect(core.lockedRadius).toBe(6.7)
   }
 })
 
-test('redirecting the saved arrow with star rain changes which wingbeat actually locks',()=>{
+test('the level-two bow and star rain can cross the phase threshold before the first wingbeat',()=>{
   const base=guardFirst({rank:0,relic:'thread',starRain:true})
   const trained=guardFirst({rank:1,relic:'thread',starRain:true})
-  const late=guardFirst({rank:1,relic:'thread',starRain:true,lateSwitch:true})
-  expect(trained.guardDown).toBeLessThan(base.guardDown)
-  expect([base.skillAt,trained.skillAt,late.skillAt]).toEqual([97,97,97])
-  expect([base.lockAt,trained.lockAt,late.lockAt]).toEqual([248,248,248])
-  expect([base.phaseAt,trained.phaseAt,late.phaseAt]).toEqual([275,240,257])
-  expect([base.lockedRadius,trained.lockedRadius,late.lockedRadius]).toEqual([6.7,7.35,6.7])
-  expect(base.lockHealth).toBeCloseTo(473.5)
-  expect(trained.lockHealth).toBeCloseTo(432.8125)
-  expect(late.lockHealth).toBeCloseTo(460.375)
+  const late=guardFirst({rank:0,relic:'thread',starRain:true,lateSwitch:true})
+  expect(trained.guardDown).toBe(base.guardDown)
+  expect(late.skillAt).toBe(base.skillAt)
+  expect(late.lockAt).toBe(base.lockAt)
+  expect(trained.lockHealth).toBeLessThan(base.lockHealth)
+  expect(base.phaseAt).toBeLessThan(base.lockAt)
+  expect(late.phaseAt).toBeGreaterThan(late.lockAt)
+  expect([base.lockedRadius,trained.lockedRadius,late.lockedRadius]).toEqual([7.35,7.35,6.7])
 })
 
-test('an earlier first wingbeat can still lock its regular radius at both ranks with the same play',()=>{
+test('at an earlier first cast, rank still matters for the locked radius',()=>{
   for(const rank of [0,1] as const) {
     const early=guardFirst({rank,relic:'thread',starRain:true,seed:1})
     expect(early.skillAt).toBeGreaterThan(0)
-    expect(early.phaseAt).toBeGreaterThan(early.lockAt)
-    expect(early.lockedRadius).toBe(6.7)
+    expect(early.phaseAt<early.lockAt).toBe(rank===1)
+    expect(early.lockedRadius).toBe(rank===1?7.35:6.7)
   }
 })

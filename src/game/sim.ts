@@ -28,7 +28,8 @@ import { newSpoils, recordSpoilUse, awardSpoil, clearSpoilTemps, spoilHurt, spoi
 
 import { linkContact, LINK_STYLES, LINK_FINISHES, type LinkStyle, type LinkFinish } from './huntLink'
 import { enemyHealth } from './enemyHealth'
-import { startingHealth, trainedDamage, type Training } from './training'
+import { startingHealth, type Training } from './training'
+import { directDamage, runLevel } from './runGrowth'
 import { departureHealth, EVERGREEN_HEALTH, FOXSTEP, novaStats, primaryDamage, shotCooldown, sideArrowDamage, weaponDamage } from './relicGrowth'
 import { CLASP, claspHit, recordInterrupt, windingUp } from './prismClasp'
 import { exposedCaster, holdingFormation } from './shieldEscort'
@@ -147,7 +148,7 @@ function attack(s:State,i:Input,flourish?:Shot['flourish'], antler = false) {
   const opening=s.kit.opening
   const target=opening && s.enemies.find(e=>e.id===opening.enemy && e.hp>0)
   p.angle=aimAt(s,i.aim ?? target ?? (flourish==='release' ? exposedCaster(s) : undefined) ?? (antler ? frostAim(s) : bellAim(s)))
-  const threaded=has(s,'thread'),charged=p.riposte>0,damage=weaponDamage(s.element,s.training,threaded),pierce=threaded?1:0
+  const threaded=has(s,'thread'),charged=p.riposte>0,damage=weaponDamage(s.element,s.training,threaded,runLevel(s.stage)),pierce=threaded?1:0
   const fullPower = antler || flourish === 'release'
   const heavyShot = antler || !!flourish
   const mult = charged ? 3 : fullPower ? 1.8 : flourish === 'finisher' ? 1.45 : 1
@@ -489,7 +490,7 @@ export function step(s:State,i:Input,dt:number) {
   if (loaded && i.pressed) loaded.tap = true
   const recastKiln=!!(i.skill&&s.technique.kiln)
   const skillHit = (e:Entity,n:number,interrupt=false,source?:'plume'|'kiln')=>
-    hurtEnemy(s,e,trainedDamage(n,'technique',s.training)+linkContact(s,e),interrupt,undefined,source==='kiln'?'light':'heavy',source)
+    hurtEnemy(s,e,directDamage(n,'technique',s.training,runLevel(s.stage))+linkContact(s,e),interrupt,undefined,source==='kiln'?'light':'heavy',source)
   const heavy=tickTechnique(s,i,dt,skillHit,formSignal(s))
   if(s.prismOrder?.phase==='aim' && s.landmark) selectRail(s.prismOrder,s.landmark,p)
   if(i.nova&&p.novaCd===0)nova(s)
